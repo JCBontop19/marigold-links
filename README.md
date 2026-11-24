@@ -159,3 +159,8 @@ in Project Settings > Game > Golf Game. Console: `golf.RebuildShapes`, `golf.Sha
 - `RakeSand(hole)` / `CleanWater(hole)` are for the Blueprint interact spots. `GetAttentionCount()` is for a HUD.
 - Saved in `UGolfSaveGame.hazardStates`. Older saves load with everything clean.
 - Console: `golf.MessHazards`, `golf.HazardStatus`. GolfSystemTest has a Hazards section.
+
+## Main menu and Continue
+- `GolfSaveSubsystem::SetPendingLoadSlot(slot)` remembers a slot across the level change (subsystems live on the GameInstance).
+- The course level calls `LoadPendingSlot()` in BeginPlay: loads once and clears. New Game leaves it empty, so nothing loads.
+- Subsystems keep their state across levels, so a reset-all function is needed before New Game after playing.
