@@ -11,7 +11,7 @@ Moving from Godot 4.5 (2D pixel art) to Unreal Engine 5.8 (stylized low-poly, fi
 - **Done and working in the project:** first-person character, mowing system (mower, cut-mask, travel-direction stripes, daily regrowth), stylized turf material, lighting and the day/night sun, the full nine-hole course (landscape, layers, bunkers, ponds, trees, flags, tee markers), paved cart paths as spline meshes, crisp fairway and green shapes from the coverage zones (shape mask), mowing linked to hole condition (all nine holes have coverage zones), DayCycle clock, HUD widget, clubhouse exterior and interior blockouts with a working fade door, desks interactable, interior lighting and materials, locked Kitchen/Bar door, exterior polish (pitched tiled roof, framed windows with glass, sign, corner posts, stone base, porch with steps, cream walls).
 - **Done and passing `GolfSystemTest` (66/66):** the data layer and Data Assets, CourseManager, StaffSystem, DayCycle, ClubhouseSystem.
 - **Code written, needs confirming in the project:** the interaction component, the UI manager and panel base classes.
-- **Next:** furniture actors rebuilding on load, Kitchen/Bar unlock hookup, main menu with Continue, GDD update for Unreal.
+- **Next:** reset-all-systems function (so New Game and Quit to Menu start clean), furniture actors rebuilding on load, Kitchen/Bar unlock hookup, GDD update for Unreal.
 
 ---
 
@@ -155,7 +155,7 @@ Base classes written in `Phase5Source/` (interaction component, `IInteractable`,
   - [x] Call `Configure` (cut mask, MowOrigin (-5000, -5000), MowSize 63000) from a Blueprint at BeginPlay.
   - [x] Place `HoleCoverageZone` boxes over each hole's fairway and green (hole 1 first), then verify with `force = true` and the `LogGolfCoverage` output.
 - [x] Equipment tiers affect the mower (done Nov 13): `UEquipmentData` has Cut Radius Cm and Move Speed Multiplier, `UCourseManager::GetOwnedEquipmentData()`, the mower BP binds to `onEquipmentTierChanged` and captures Base Speed once at BeginPlay. Debug: `golf.SetTier <n>`.
-- [x] Hazard system (Nov 24): `UHazardSystem` saves and loads (sand flag with a 50% daily chance per unlocked hole, water condition -0.04 a day, satisfaction penalty of 0.10 for unraked sand and up to 0.15 for foul water, `golf.MessHazards`, `golf.HazardStatus`). `BP_HazardSpot` implements the Interactable interface; raking and pond cleaning tested, all 11 spots placed (sand: holes 2, 4, 5, 7, 8, 9; water: holes 3, 4, 6, 8, 9), real daily roll checked, and the HUD "Hazards to Tend" counter works (unlocked holes only). Open: keep the player out of ponds and bunkers except to rake.
+- [x] Hazard system (Nov 24): `UHazardSystem` saves and loads (sand flag with a 50% daily chance per unlocked hole, water condition -0.04 a day, satisfaction penalty of 0.10 for unraked sand and up to 0.15 for foul water, `golf.MessHazards`, `golf.HazardStatus`). `BP_HazardSpot` implements the Interactable interface; raking and pond cleaning tested, all 11 spots placed (sand: holes 2, 4, 5, 7, 8, 9; water: holes 3, 4, 6, 8, 9), and the HUD "Hazards to Tend" counter works (unlocked holes only). Real daily roll checked. Open: keep the player out of ponds and bunkers except to rake.
 - [ ] Player movement speed upgrades.
 
 ---
@@ -174,7 +174,7 @@ Base classes written in `Phase5Source/` (interaction component, `IInteractable`,
 - [x] `UGolfSaveGame` covers cash, day and time, hole states, equipment tier, roster and staff state, rejected applicants and clubhouse state (done Nov 15). The cut mask is not saved: it is cleared daily, and the autosave happens at day start when it is empty.
 - [x] `UGolfSaveSubsystem`: `SaveToSlot`, `LoadFromSlot`, `GetSaveInfo`, autosave to slot `Auto` at the start of each day, `onGameLoaded` event, console `golf.Save` / `golf.Load`. Tested with a real round trip.
 - [x] Pause menu (Resume, Auto and Slot1-3 rows with Save and Load, labels from `GetSlotLabel`), built and tested Nov 19. The day clock now stops while the game is paused.
-- [ ] Main menu with Continue (`GetMostRecentSlot`), later.
+- [x] Main menu with Continue (Nov 24): `MainMenu` level and `WBP_MainMenu` (Continue shows the latest slot's label, disabled with no save; New Game; Quit). Continue calls `SetPendingLoadSlot`, opens `Lvl_Course`, and the course BeginPlay calls `LoadPendingSlot`, then sets Game Only input. Pause menu Quit to Menu now opens `MainMenu`. **Still to do:** a reset-all-systems function, because subsystems survive level changes and New Game after playing keeps old state.
 - [ ] Furniture actors rebuild from the clubhouse's placed items on `onGameLoaded` (data restores, actors don't yet).
 - [ ] Because definitions are read-only and all runtime state sits in structs, saving is mostly serializing those structs.
 
@@ -261,7 +261,7 @@ Run these against each ported system. If a number doesn't match, the port is wro
 
 ## Notes added Nov 19
 
-- Done this stretch: equipment tiers driving the mower, hardware store, applications and hole unlock panels, save/load with daily autosave, guests and reputation, pause menu, and the hazard system (all 11 spots placed, daily roll and HUD counter working).
+- Done this stretch: equipment tiers driving the mower, hardware store, applications and hole unlock panels, save/load with daily autosave, guests and reputation, pause menu, and the hazard system (all 11 spots placed, HUD counter working; real daily roll checked).
 - Still open from the hazard backlog: keep the player out of ponds and bunkers except to rake (blocking or a penalty trigger).
 - Gotcha: a Blueprint implementing the Interactable interface must return true from `CanInteract`, or the player's E press is ignored.
 - Gotcha: `FTickableGameObject` ignores the pause flag for a GameInstance subsystem, so `UDayCycleSubsystem::Tick` checks `World->IsPaused()` itself.

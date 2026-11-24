@@ -60,7 +60,19 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Save")
 	FString GetMostRecentSlot() const;
 
+	// Continue button: remember a slot, open the course level, and the course calls
+	// LoadPendingSlot() in its BeginPlay. The subsystem survives the level change.
+	UFUNCTION(BlueprintCallable, Category = "Save")
+	void SetPendingLoadSlot(const FString& slotName);
+
+	// Loads the remembered slot (once) and clears it. Returns false if nothing was pending
+	// or the load failed. Safe to call on every course BeginPlay.
+	UFUNCTION(BlueprintCallable, Category = "Save")
+	bool LoadPendingSlot();
+
 private:
+	FString pendingLoadSlot;
+
 	UFUNCTION()
 	void HandleDayStarted(int32 newDay);
 };

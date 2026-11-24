@@ -177,6 +177,19 @@ FText UGolfSaveSubsystem::GetSlotLabel(const FString& slotName) const
 		FText::AsNumber(day), FText::AsNumber(cash), FText::FromString(savedAt));
 }
 
+void UGolfSaveSubsystem::SetPendingLoadSlot(const FString& slotName)
+{
+	pendingLoadSlot = slotName;
+}
+
+bool UGolfSaveSubsystem::LoadPendingSlot()
+{
+	if (pendingLoadSlot.IsEmpty()) { return false; }
+	const FString slot = pendingLoadSlot;
+	pendingLoadSlot.Empty();
+	return LoadFromSlot(slot);
+}
+
 FString UGolfSaveSubsystem::GetMostRecentSlot() const
 {
 	FString best;

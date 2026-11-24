@@ -22,7 +22,7 @@ Everything floated during design and build sessions that isn't built yet. Rewrit
 
 - [ ] **Course condition from coverage:** working on all nine holes (`HoleCoverageZone`, `CourseCoverageSubsystem`); satisfaction and revenue now read the condition (Nov 15); still to do: tune restore strength and the guest numbers by feel
 - [ ] Equipment tiers change the mower (cut width, speed) and unlock new tools (weed whacker, aerator, sprayer)
-- [x] Hazard system (Nov 24): C++ system, satisfaction penalty, save, bunker raking and pond cleaning, all 11 spots placed, real daily roll, HUD counter. Remaining: blocking the player from ponds and bunkers (see Hazards behave as hazards).
+- [x] Hazard system (Nov 24): C++ system, satisfaction penalty, save, bunker raking and pond cleaning, all 11 spots placed, HUD counter. Remaining: blocking the player from ponds and bunkers (see Hazards behave as hazards).
 - [ ] Grass tufts on neglected holes, player collects them
 - [ ] Compost bin: raw grass converts over time; compost spent on flower beds (ties into the `flowerBedTheme` field)
 - [ ] Open design question: does collecting overgrowth also restore the hole's condition, or are they independent systems?
