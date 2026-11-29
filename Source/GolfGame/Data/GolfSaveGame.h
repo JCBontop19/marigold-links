@@ -113,4 +113,11 @@ public:
 
 	UPROPERTY()
 	TArray<FSavedPlacedItem> placedItems;
+
+	// --- Cut mask (mowing progress), downsampled single channel. Empty = nothing mowed. ---
+	UPROPERTY()
+	int32 cutMaskResolution = 0;
+
+	UPROPERTY()
+	TArray<uint8> cutMaskData;
 };

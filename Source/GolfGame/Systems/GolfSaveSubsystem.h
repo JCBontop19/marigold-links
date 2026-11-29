@@ -70,6 +70,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Save")
 	bool LoadPendingSlot();
 
+	// New Game button: resets every system to its starting state and fires onGameLoaded so the
+	// HUD and actors refresh. Call it before Open Level on New Game (and after Quit to Menu is fine).
+	UFUNCTION(BlueprintCallable, Category = "Save")
+	void StartNewGame();
+
 private:
 	FString pendingLoadSlot;
 

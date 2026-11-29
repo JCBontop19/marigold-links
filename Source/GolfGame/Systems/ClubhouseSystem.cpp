@@ -213,3 +213,10 @@ void UClubhouseSystem::ReadFromSave(const UGolfSaveGame& save)
 		placedItems.Add(placed);
 	}
 }
+
+void UClubhouseSystem::ResetToNewGame()
+{
+	clubhouseTier = 0;
+	builtRooms.Reset();
+	placedItems.Reset();
+}

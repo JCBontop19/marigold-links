@@ -9,6 +9,7 @@
 #include "Systems/ClubhouseSystem.h"
 #include "Systems/GuestSystem.h"
 #include "Systems/HazardSystem.h"
+#include "Systems/CourseCoverageSubsystem.h"
 #include "Data/GolfData.h"
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
@@ -34,6 +35,7 @@ void AGolfSystemTest::BeginPlay()
 	RunDayCycleTests();
 	RunClubhouseTests();
 	RunHazardTests();
+	RunMaskTests();
 
 	UE_LOG(LogTemp, Display, TEXT("[GolfTest] --- Done: %d passed, %d failed ---"), passCount, failCount);
 }
@@ -377,4 +379,38 @@ void AGolfSystemTest::RunHazardTests()
 		ExpectTrue(TEXT("Cleaning clean water does nothing"), !hazards->CleanWater(waterHole));
 		ExpectFloat(TEXT("Clean water costs nothing"), 0.0f, hazards->GetSatisfactionPenalty(waterHole));
 	}
+}
+
+// ---------------------------------------------------------------- cut mask save
+
+void AGolfSystemTest::RunMaskTests()
+{
+	UE_LOG(LogTemp, Display, TEXT("[GolfTest] -- Cut mask downsample --"));
+
+	// 4 x 4 mask, left half fully cut (255), right half uncut. Down to 2 x 2: left column 255, right 0.
+	TArray<FColor> pixels;
+	for (int32 y = 0; y < 4; ++y)
+	{
+		for (int32 x = 0; x < 4; ++x)
+		{
+			const uint8 v = (x < 2) ? 255 : 0;
+			pixels.Add(FColor(v, 0, 0, 255));
+		}
+	}
+	TArray<uint8> out;
+	UCourseCoverageSubsystem::DownsampleMask(pixels, 4, 4, 2, out);
+	ExpectInt(TEXT("Downsampled size"), 4, out.Num());
+	if (out.Num() == 4)
+	{
+		ExpectInt(TEXT("Top-left is cut"), 255, out[0]);
+		ExpectInt(TEXT("Top-right is uncut"), 0, out[1]);
+		ExpectInt(TEXT("Bottom-left is cut"), 255, out[2]);
+		ExpectInt(TEXT("Bottom-right is uncut"), 0, out[3]);
+	}
+
+	// Half-cut block averages to about half.
+	pixels.Reset();
+	for (int32 i = 0; i < 4; ++i) { pixels.Add(FColor(i < 2 ? 200 : 0, 0, 0, 255)); }
+	UCourseCoverageSubsystem::DownsampleMask(pixels, 2, 2, 1, out);
+	ExpectInt(TEXT("Half-cut block averages"), 100, out.Num() == 1 ? out[0] : -1);
 }

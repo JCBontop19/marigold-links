@@ -8,6 +8,7 @@
 #include "Systems/DayCycleSubsystem.h"
 #include "Systems/GuestSystem.h"
 #include "Systems/HazardSystem.h"
+#include "Systems/CourseCoverageSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -77,6 +78,13 @@ bool UGolfSaveSubsystem::SaveToSlot(const FString& slotName)
 	clubhouse->WriteToSave(*save);
 	guests->WriteToSave(*save);
 	hazards->WriteToSave(*save);
+	if (UWorld* world = gameInstance->GetWorld())
+	{
+		if (UCourseCoverageSubsystem* coverage = world->GetSubsystem<UCourseCoverageSubsystem>())
+		{
+			coverage->WriteMaskToSave(*save);
+		}
+	}
 
 	const bool ok = UGameplayStatics::SaveGameToSlot(save, slotName, 0);
 	UE_LOG(LogGolfSave, Display, TEXT("Save '%s': %s (day %d, cash %d)"),
@@ -126,6 +134,13 @@ bool UGolfSaveSubsystem::LoadFromSlot(const FString& slotName)
 	clubhouse->ReadFromSave(*save);
 	guests->ReadFromSave(*save);
 	hazards->ReadFromSave(*save);
+	if (UWorld* world = gameInstance->GetWorld())
+	{
+		if (UCourseCoverageSubsystem* coverage = world->GetSubsystem<UCourseCoverageSubsystem>())
+		{
+			coverage->ApplyMaskFromSave(*save);
+		}
+	}
 
 	UE_LOG(LogGolfSave, Display, TEXT("Loaded '%s' (day %d, cash %d)"), *slotName, save->currentDay, save->playerCash);
 	onGameLoaded.Broadcast();
@@ -175,6 +190,39 @@ FText UGolfSaveSubsystem::GetSlotLabel(const FString& slotName) const
 	}
 	return FText::Format(NSLOCTEXT("GolfSave", "SlotLabel", "Day {0} - ${1} - {2}"),
 		FText::AsNumber(day), FText::AsNumber(cash), FText::FromString(savedAt));
+}
+
+void UGolfSaveSubsystem::StartNewGame()
+{
+	pendingLoadSlot.Empty();
+
+	UGameInstance* gameInstance = GetGameInstance();
+	if (!gameInstance) { return; }
+
+	UCourseManager* course = gameInstance->GetSubsystem<UCourseManager>();
+	UStaffSystem* staff = gameInstance->GetSubsystem<UStaffSystem>();
+	UClubhouseSystem* clubhouse = gameInstance->GetSubsystem<UClubhouseSystem>();
+	UDayCycleSubsystem* dayCycle = gameInstance->GetSubsystem<UDayCycleSubsystem>();
+	UGuestSystem* guests = gameInstance->GetSubsystem<UGuestSystem>();
+	UHazardSystem* hazards = gameInstance->GetSubsystem<UHazardSystem>();
+	if (!course || !staff || !clubhouse || !dayCycle || !guests || !hazards) { return; }
+
+	course->ResetToNewGame();
+	dayCycle->ResetToNewGame();
+	staff->ResetToNewGame();
+	clubhouse->ResetToNewGame();
+	guests->ResetToNewGame();
+	hazards->ResetToNewGame();
+	if (UWorld* world = gameInstance->GetWorld())
+	{
+		if (UCourseCoverageSubsystem* coverage = world->GetSubsystem<UCourseCoverageSubsystem>())
+		{
+			coverage->ClearMask();
+		}
+	}
+
+	UE_LOG(LogGolfSave, Display, TEXT("New game started"));
+	onGameLoaded.Broadcast();
 }
 
 void UGolfSaveSubsystem::SetPendingLoadSlot(const FString& slotName)

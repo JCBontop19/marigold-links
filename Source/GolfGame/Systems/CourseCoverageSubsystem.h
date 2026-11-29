@@ -18,6 +18,8 @@
 
 class AHoleCoverageZone;
 class UTextureRenderTarget2D;
+class UTexture2D;
+class UGolfSaveGame;
 
 UCLASS()
 class GOLFGAME_API UCourseCoverageSubsystem : public UWorldSubsystem
@@ -33,6 +35,18 @@ public:
 	// mowOrigin and mowSize must match MPC_Course: (-5000, -5000) and 63000.
 	UFUNCTION(BlueprintCallable, Category = "Coverage")
 	void Configure(UTextureRenderTarget2D* inCutMask, FVector2D inMowOrigin, float inMowSize);
+
+	// Mowing progress in saves. The mask is downsampled to saveResolution x saveResolution, one byte
+	// per pixel (the R channel), about 1 MB. Configure() also applies any mask waiting from a load,
+	// or clears the mask, so do NOT clear the render target in Blueprint after Configure.
+	static constexpr int32 saveResolution = 1024;
+
+	void WriteMaskToSave(UGolfSaveGame& save) const;
+	void ApplyMaskFromSave(const UGolfSaveGame& save);
+	void ClearMask();
+
+	// Averages width x height pixels (R channel) down to dstRes x dstRes bytes. Public for tests.
+	static void DownsampleMask(const TArray<FColor>& pixels, int32 width, int32 height, int32 dstRes, TArray<uint8>& out);
 
 	void RegisterZone(AHoleCoverageZone* zone);
 	void UnregisterZone(AHoleCoverageZone* zone);
@@ -61,6 +75,17 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UTextureRenderTarget2D> cutMask;
+
+	// Keeps the upload texture alive until the draw has finished.
+	UPROPERTY()
+	TObjectPtr<UTexture2D> restoreTexture;
+
+	// A load that arrived before Configure(): applied (or cleared) when Configure runs.
+	TArray<uint8> pendingMask;
+	int32 pendingMaskResolution = 0;
+	bool hasPendingMask = false;
+
+	void ApplyMaskData(const TArray<uint8>& data, int32 resolution);
 
 	FVector2D mowOrigin = FVector2D(-5000.0, -5000.0);
 	float mowSize = 63000.0f;

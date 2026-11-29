@@ -71,6 +71,9 @@ public:
 
 	// Save and load (called by UGolfSaveSubsystem). ReadFromSave restores the data only; it does not
 	// fire onRoomBuilt / onItemPlaced, so furniture actors must be rebuilt from onGameLoaded.
+	// New Game: put this system back to its starting state (subsystems survive level changes).
+	void ResetToNewGame();
+
 	void WriteToSave(UGolfSaveGame& save) const;
 	void ReadFromSave(const UGolfSaveGame& save);
 

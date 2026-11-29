@@ -6,6 +6,10 @@
 #include "Systems/DayCycleSubsystem.h"
 #include "Data/GolfData.h"
 #include "Data/GolfSettings.h"
+#include "Data/GolfSaveGame.h"
+#include "Engine/Texture2D.h"
+#include "Engine/Canvas.h"
+#include "Kismet/KismetRenderingLibrary.h"
 #include "Engine/GameInstance.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
@@ -54,6 +58,159 @@ void UCourseCoverageSubsystem::Configure(UTextureRenderTarget2D* inCutMask, FVec
 	cutMask = inCutMask;
 	mowOrigin = inMowOrigin;
 	mowSize = FMath::Max(inMowSize, 1.0f);
+
+	// A fresh level starts with an empty mask, unless a load is waiting to put mowing back.
+	if (hasPendingMask)
+	{
+		ApplyMaskData(pendingMask, pendingMaskResolution);
+		pendingMask.Reset();
+		hasPendingMask = false;
+	}
+	else
+	{
+		ClearMask();
+	}
+}
+
+void UCourseCoverageSubsystem::DownsampleMask(const TArray<FColor>& pixels, int32 width, int32 height, int32 dstRes, TArray<uint8>& out)
+{
+	out.Reset();
+	if (width <= 0 || height <= 0 || dstRes <= 0 || pixels.Num() != width * height)
+	{
+		return;
+	}
+
+	out.SetNumUninitialized(dstRes * dstRes);
+	for (int32 dy = 0; dy < dstRes; ++dy)
+	{
+		const int32 y0 = static_cast<int32>(static_cast<int64>(dy) * height / dstRes);
+		const int32 y1 = FMath::Max(y0 + 1, static_cast<int32>(static_cast<int64>(dy + 1) * height / dstRes));
+		for (int32 dx = 0; dx < dstRes; ++dx)
+		{
+			const int32 x0 = static_cast<int32>(static_cast<int64>(dx) * width / dstRes);
+			const int32 x1 = FMath::Max(x0 + 1, static_cast<int32>(static_cast<int64>(dx + 1) * width / dstRes));
+
+			int64 sum = 0;
+			for (int32 y = y0; y < y1; ++y)
+			{
+				for (int32 x = x0; x < x1; ++x)
+				{
+					sum += pixels[y * width + x].R;
+				}
+			}
+			const int64 count = static_cast<int64>(y1 - y0) * (x1 - x0);
+			out[dy * dstRes + dx] = static_cast<uint8>((sum + count / 2) / count);
+		}
+	}
+}
+
+void UCourseCoverageSubsystem::ClearMask()
+{
+	hasPendingMask = false;
+	pendingMask.Reset();
+	if (cutMask)
+	{
+		UKismetRenderingLibrary::ClearRenderTarget2D(GetWorld(), cutMask, FLinearColor::Black);
+	}
+}
+
+void UCourseCoverageSubsystem::WriteMaskToSave(UGolfSaveGame& save) const
+{
+	save.cutMaskResolution = 0;
+	save.cutMaskData.Reset();
+
+	if (!cutMask)
+	{
+		return;
+	}
+	FTextureRenderTargetResource* resource = cutMask->GameThread_GetRenderTargetResource();
+	if (!resource)
+	{
+		return;
+	}
+
+	TArray<FColor> pixels;
+	FReadSurfaceDataFlags readFlags(RCM_UNorm);
+	readFlags.SetLinearToGamma(false);
+	if (!resource->ReadPixels(pixels, readFlags))
+	{
+		UE_LOG(LogGolfCoverage, Warning, TEXT("Could not read the cut mask for the save."));
+		return;
+	}
+
+	const int32 dstRes = FMath::Min(saveResolution, FMath::Min(cutMask->SizeX, cutMask->SizeY));
+	TArray<uint8> data;
+	DownsampleMask(pixels, cutMask->SizeX, cutMask->SizeY, dstRes, data);
+
+	// An untouched mask stays empty in the save.
+	bool anyCut = false;
+	for (const uint8 value : data)
+	{
+		if (value != 0) { anyCut = true; break; }
+	}
+	if (anyCut)
+	{
+		save.cutMaskResolution = dstRes;
+		save.cutMaskData = MoveTemp(data);
+	}
+}
+
+void UCourseCoverageSubsystem::ApplyMaskFromSave(const UGolfSaveGame& save)
+{
+	lastAppliedDay = -1;
+
+	if (!cutMask)
+	{
+		// Configure() has not run yet (level still starting): hold it for then.
+		pendingMask = save.cutMaskData;
+		pendingMaskResolution = save.cutMaskResolution;
+		hasPendingMask = true;
+		return;
+	}
+	ApplyMaskData(save.cutMaskData, save.cutMaskResolution);
+}
+
+void UCourseCoverageSubsystem::ApplyMaskData(const TArray<uint8>& data, int32 resolution)
+{
+	UWorld* world = GetWorld();
+	if (!cutMask || !world)
+	{
+		return;
+	}
+
+	ClearMask();
+	if (resolution <= 0 || data.Num() != resolution * resolution)
+	{
+		return;   // nothing mowed in that save
+	}
+
+	restoreTexture = UTexture2D::CreateTransient(resolution, resolution, PF_B8G8R8A8);
+	if (!restoreTexture || !restoreTexture->GetPlatformData() || restoreTexture->GetPlatformData()->Mips.Num() == 0)
+	{
+		return;
+	}
+	restoreTexture->SRGB = false;
+	restoreTexture->Filter = TF_Bilinear;
+
+	FTexture2DMipMap& mip = restoreTexture->GetPlatformData()->Mips[0];
+	FColor* dest = static_cast<FColor*>(mip.BulkData.Lock(LOCK_READ_WRITE));
+	for (int32 i = 0; i < data.Num(); ++i)
+	{
+		dest[i] = FColor(data[i], data[i], data[i], 255);
+	}
+	mip.BulkData.Unlock();
+	restoreTexture->UpdateResource();
+
+	UCanvas* canvas = nullptr;
+	FVector2D canvasSize;
+	FDrawToRenderTargetContext context;
+	UKismetRenderingLibrary::BeginDrawCanvasToRenderTarget(world, cutMask, canvas, canvasSize, context);
+	if (canvas)
+	{
+		canvas->K2_DrawTexture(restoreTexture, FVector2D::ZeroVector, canvasSize, FVector2D::ZeroVector,
+			FVector2D::UnitVector, FLinearColor::White, BLEND_Opaque, 0.0f, FVector2D(0.5, 0.5));
+	}
+	UKismetRenderingLibrary::EndDrawCanvasToRenderTarget(world, context);
 }
 
 void UCourseCoverageSubsystem::RegisterZone(AHoleCoverageZone* zone)

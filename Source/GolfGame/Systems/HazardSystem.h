@@ -92,6 +92,9 @@ public:
 
 	// Save and load (called by UGolfSaveSubsystem). Loading resets every hazard to clean first,
 	// so an older save without hazard data comes back clean.
+	// New Game: put this system back to its starting state (subsystems survive level changes).
+	void ResetToNewGame();
+
 	void WriteToSave(UGolfSaveGame& save) const;
 	void ReadFromSave(const UGolfSaveGame& save);
 

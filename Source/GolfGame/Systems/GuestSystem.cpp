@@ -150,3 +150,9 @@ static FAutoConsoleCommandWithWorldAndArgs GolfSetReputationCmd(
 			guests->DebugSetReputation(FCString::Atof(*args[0]));
 		}
 	}));
+
+void UGuestSystem::ResetToNewGame()
+{
+	reputation = startingReputation;
+	lastResult = FGuestDayResult();
+}

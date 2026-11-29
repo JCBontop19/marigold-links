@@ -205,3 +205,10 @@ void UStaffSystem::ReadFromSave(const UGolfSaveGame& save)
 
 	onRosterChanged.Broadcast();
 }
+
+void UStaffSystem::ResetToNewGame()
+{
+	roster.Reset();
+	rejectedApplicants.Reset();
+	onRosterChanged.Broadcast();
+}

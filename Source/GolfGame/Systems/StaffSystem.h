@@ -70,6 +70,9 @@ public:
 	const FStaffState* FindStaffState(const UStaffData* staff) const;
 
 	// Save and load (called by UGolfSaveSubsystem).
+	// New Game: put this system back to its starting state (subsystems survive level changes).
+	void ResetToNewGame();
+
 	void WriteToSave(UGolfSaveGame& save) const;
 	void ReadFromSave(const UGolfSaveGame& save);
 

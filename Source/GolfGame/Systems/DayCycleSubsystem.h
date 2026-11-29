@@ -103,6 +103,9 @@ public:
 
 	// Save and load (called by UGolfSaveSubsystem). ReadFromSave sets the phase directly and does
 	// NOT run phase events, so loading never triggers close processing or coverage.
+	// New Game: put this system back to its starting state (subsystems survive level changes).
+	void ResetToNewGame();
+
 	void WriteToSave(UGolfSaveGame& save) const;
 	void ReadFromSave(const UGolfSaveGame& save);
 

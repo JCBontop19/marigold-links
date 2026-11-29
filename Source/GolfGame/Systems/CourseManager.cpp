@@ -310,3 +310,24 @@ void UCourseManager::ReadFromSave(const UGolfSaveGame& save)
 	onCashChanged.Broadcast(playerCash);
 	onEquipmentTierChanged.Broadcast(ownedEquipmentTier);
 }
+
+void UCourseManager::ResetToNewGame()
+{
+	playerCash = startingCash;
+	ownedEquipmentTier = 0;
+
+	holeStates.Reset();
+	for (const UHoleData* hole : holeDataList)
+	{
+		FHoleState state;
+		state.holeNumber = hole->holeNumber;
+		state.isUnlocked = hole->startsUnlocked;
+		state.fairwayCondition = hole->startingFairwayCondition;
+		state.roughCondition = hole->startingRoughCondition;
+		state.greenCondition = hole->startingGreenCondition;
+		holeStates.Add(state);
+	}
+
+	onCashChanged.Broadcast(playerCash);
+	onEquipmentTierChanged.Broadcast(ownedEquipmentTier);
+}

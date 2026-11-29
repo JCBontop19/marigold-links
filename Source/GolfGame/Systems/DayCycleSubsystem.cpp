@@ -216,3 +216,14 @@ void UDayCycleSubsystem::ReadFromSave(const UGolfSaveGame& save)
 	lastReport = save.lastReport;
 	tickAccumulator = 0.0f;
 }
+
+void UDayCycleSubsystem::ResetToNewGame()
+{
+	// Sets fields directly (no onDayStarted), so it does not trigger an autosave.
+	currentDay = 1;
+	currentTimeMinutes = dayStartMinutes;
+	closeElapsedMinutes = 0.0f;
+	currentPhase = EDayPhase::MorningPrep;
+	lastReport = FDayReport();
+	tickAccumulator = 0.0f;
+}

@@ -277,3 +277,16 @@ static FAutoConsoleCommandWithWorldAndArgs GolfHazardStatusCmd(
 			hazards->LogStatus();
 		}
 	}));
+
+void UHazardSystem::ResetToNewGame()
+{
+	for (FHazardState& state : states)
+	{
+		state.sandNeedsRaking = false;
+		state.waterCondition = 1.0f;
+	}
+	for (const FHazardState& state : states)
+	{
+		onHazardChanged.Broadcast(state.holeNumber);
+	}
+}
