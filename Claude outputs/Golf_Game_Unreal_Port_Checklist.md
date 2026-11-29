@@ -155,7 +155,7 @@ Base classes written in `Phase5Source/` (interaction component, `IInteractable`,
   - [x] Call `Configure` (cut mask, MowOrigin (-5000, -5000), MowSize 63000) from a Blueprint at BeginPlay.
   - [x] Place `HoleCoverageZone` boxes over each hole's fairway and green (hole 1 first), then verify with `force = true` and the `LogGolfCoverage` output.
 - [x] Equipment tiers affect the mower (done Nov 13): `UEquipmentData` has Cut Radius Cm and Move Speed Multiplier, `UCourseManager::GetOwnedEquipmentData()`, the mower BP binds to `onEquipmentTierChanged` and captures Base Speed once at BeginPlay. Debug: `golf.SetTier <n>`.
-- [x] Hazard system (Nov 24): `UHazardSystem` saves and loads (sand flag with a 50% daily chance per unlocked hole, water condition -0.04 a day, satisfaction penalty of 0.10 for unraked sand and up to 0.15 for foul water, `golf.MessHazards`, `golf.HazardStatus`). `BP_HazardSpot` implements the Interactable interface; raking and pond cleaning tested, all 11 spots placed (sand: holes 2, 4, 5, 7, 8, 9; water: holes 3, 4, 6, 8, 9), and the HUD "Hazards to Tend" counter works (unlocked holes only). Real daily roll checked. Open: keep the player out of ponds and bunkers except to rake.
+- [x] Hazard system (Nov 24): `UHazardSystem` saves and loads (sand flag with a 50% daily chance per unlocked hole, water condition -0.04 a day, satisfaction penalty of 0.10 for unraked sand and up to 0.15 for foul water, `golf.MessHazards`, `golf.HazardStatus`). `BP_HazardSpot` implements the Interactable interface; raking and pond cleaning tested, all 11 spots placed (sand: holes 2, 4, 5, 7, 8, 9; water: holes 3, 4, 6, 8, 9), and the HUD "Hazards to Tend" counter works (unlocked holes only). Real daily roll checked. Player is kept out of ponds and bunkers (Nov 28): the `BP_HazardSpot` box blocks Pawn, is tall, and interact works from the edge.
 - [ ] Player movement speed upgrades.
 
 ---
@@ -262,7 +262,7 @@ Run these against each ported system. If a number doesn't match, the port is wro
 ## Notes added Nov 19
 
 - Done this stretch: equipment tiers driving the mower, hardware store, applications and hole unlock panels, save/load with daily autosave, guests and reputation, pause menu, and the hazard system (all 11 spots placed, HUD counter working; real daily roll checked).
-- Still open from the hazard backlog: keep the player out of ponds and bunkers except to rake (blocking or a penalty trigger).
+- Hazard backlog is closed: the player can't enter ponds or bunkers (Nov 28).
 - Gotcha: a Blueprint implementing the Interactable interface must return true from `CanInteract`, or the player's E press is ignored.
 - Gotcha: `FTickableGameObject` ignores the pause flag for a GameInstance subsystem, so `UDayCycleSubsystem::Tick` checks `World->IsPaused()` itself.
 - Gotcha: the `backup` git remote moved from `E:/GolfGame.git` to `D:/GolfGame.git` when Windows changed the drive letter; it needed `git config --global --add safe.directory D:/GolfGame.git`.

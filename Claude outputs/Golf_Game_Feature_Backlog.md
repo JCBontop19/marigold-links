@@ -14,7 +14,7 @@ Everything floated during design and build sessions that isn't built yet. Rewrit
 - [ ] Hole-by-hole detail pass using Hole 1 as the template (props, tee signs with hole number and par, benches, ball washers)
 - [ ] Marigold flower patches around the greens and clubhouse (foliage tool)
 - [x] Remove the temporary viewing platform; PlayerStart on the ground near the clubhouse
-- [ ] Hazards behave as hazards: block the player from wading into ponds (or add a penalty trigger), keep the player out of bunkers except to rake
+- [x] Hazards behave as hazards (Nov 28, hazard spot boxes now block the player, raking and cleaning still work from the edge): block the player from wading into ponds (or add a penalty trigger), keep the player out of bunkers except to rake
 - [ ] Town scene with a hardware store for equipment purchases (or a stand at the clubhouse if scope needs trimming)
 - [ ] Ambient audio (birds, wind, mower) and a warm music loop
 
@@ -22,7 +22,7 @@ Everything floated during design and build sessions that isn't built yet. Rewrit
 
 - [ ] **Course condition from coverage:** working on all nine holes (`HoleCoverageZone`, `CourseCoverageSubsystem`); satisfaction and revenue now read the condition (Nov 15); still to do: tune restore strength and the guest numbers by feel
 - [ ] Equipment tiers change the mower (cut width, speed) and unlock new tools (weed whacker, aerator, sprayer)
-- [x] Hazard system (Nov 24): C++ system, satisfaction penalty, save, bunker raking and pond cleaning, all 11 spots placed, HUD counter. Remaining: blocking the player from ponds and bunkers (see Hazards behave as hazards).
+- [x] Hazard system (Nov 24): C++ system, satisfaction penalty, save, bunker raking and pond cleaning, all 11 spots placed, HUD counter. 
 - [ ] Grass tufts on neglected holes, player collects them
 - [ ] Compost bin: raw grass converts over time; compost spent on flower beds (ties into the `flowerBedTheme` field)
 - [ ] Open design question: does collecting overgrowth also restore the hole's condition, or are they independent systems?
