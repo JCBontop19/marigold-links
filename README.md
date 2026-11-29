@@ -164,3 +164,7 @@ in Project Settings > Game > Golf Game. Console: `golf.RebuildShapes`, `golf.Sha
 - `GolfSaveSubsystem::SetPendingLoadSlot(slot)` remembers a slot across the level change (subsystems live on the GameInstance).
 - The course level calls `LoadPendingSlot()` in BeginPlay: loads once and clears. New Game leaves it empty, so nothing loads.
 - Subsystems keep their state across levels, so a reset-all function is needed before New Game after playing.
+
+## New Game reset and saved mowing
+- `UGolfSaveSubsystem::StartNewGame()` calls `ResetToNewGame()` on Course, DayCycle, Staff, Clubhouse, Guest and Hazard, clears the cut mask and fires `onGameLoaded`. It does not fire `onDayStarted`, so it never autosaves.
+- The cut mask is saved downsampled (1024x1024, R channel, one byte each) in `UGolfSaveGame::cutMaskData`; empty if nothing is mowed. `CourseCoverageSubsystem::Configure` restores a pending mask or clears it, so Blueprints must not clear the render target after Configure.
