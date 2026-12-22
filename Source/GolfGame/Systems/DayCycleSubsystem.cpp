@@ -7,6 +7,7 @@
 #include "Systems/GuestSystem.h"
 #include "Systems/HazardSystem.h"
 #include "Engine/GameInstance.h"
+#include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
 
 void UDayCycleSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -33,6 +34,12 @@ void UDayCycleSubsystem::Tick(float deltaTime)
 	UGameInstance* gameInstance = GetGameInstance();
 	const UWorld* world = gameInstance ? gameInstance->GetWorld() : nullptr;
 	if (!world || world->IsPaused())
+	{
+		return;
+	}
+
+	// No time passes on the main menu (or any level that is not the course).
+	if (UGameplayStatics::GetCurrentLevelName(world, true) != courseLevelName)
 	{
 		return;
 	}

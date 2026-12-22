@@ -43,6 +43,13 @@ public:
 	static constexpr int32 minutesPerTick = 15;
 	static constexpr float closeDeadlineMinutes = 300.0f; // close-phase minutes until midnight penalty
 
+	// Real minutes from dayStart (5 AM) to closeStart (7 PM). This is the day length knob.
+	static constexpr float realMinutesPerDay = 15.0f;
+
+	// The clock only runs in this level. The subsystem lives on the GameInstance, so without the
+	// check it would also run on the main menu, closing days and overwriting the autosave.
+	static constexpr const TCHAR* courseLevelName = TEXT("Lvl_Course");
+
 	// --- Economy constants ---
 	// Revenue now comes from UGuestSystem (guests x green fee, driven by hole condition and reputation).
 	static constexpr float naturalDecayAmount = -0.05f;
@@ -51,7 +58,7 @@ public:
 
 	// Real seconds per clock tick. Lower it to test quickly.
 	UPROPERTY(BlueprintReadWrite, Category = "Day Cycle")
-	float tickIntervalSeconds = 10.0f;
+	float tickIntervalSeconds = realMinutesPerDay * 60.0f / ((closeStartMinutes - dayStartMinutes) / minutesPerTick);
 
 	// --- Events ---
 	UPROPERTY(BlueprintAssignable, Category = "Day Cycle")
