@@ -1,0 +1,122 @@
+// GuestCrowdSubsystem.cpp
+
+#include "World/GuestCrowdSubsystem.h"
+#include "World/GolferPath.h"
+#include "World/GuestGolfer.h"
+#include "Data/GolfSettings.h"
+#include "Systems/CourseManager.h"
+#include "Systems/DayCycleSubsystem.h"
+#include "Systems/GuestSystem.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+
+bool UGuestCrowdSubsystem::ShouldCreateSubsystem(UObject* outer) const
+{
+	const UWorld* world = Cast<UWorld>(outer);
+	return world && world->IsGameWorld() && Super::ShouldCreateSubsystem(outer);
+}
+
+void UGuestCrowdSubsystem::RegisterPath(AGolferPath* path)
+{
+	FRoute route;
+	route.path = path;
+	routes.Add(route);
+}
+
+void UGuestCrowdSubsystem::UnregisterPath(AGolferPath* path)
+{
+	routes.RemoveAll([path](const FRoute& route) { return route.path == path; });
+}
+
+int32 UGuestCrowdSubsystem::GetGolferCount() const
+{
+	int32 count = 0;
+	for (const TWeakObjectPtr<AGuestGolfer>& golfer : golfers)
+	{
+		count += golfer.IsValid() ? 1 : 0;
+	}
+	return count;
+}
+
+void UGuestCrowdSubsystem::Tick(float deltaTime)
+{
+	Super::Tick(deltaTime);
+
+	const UGameInstance* gameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	const UDayCycleSubsystem* dayCycle = gameInstance ? gameInstance->GetSubsystem<UDayCycleSubsystem>() : nullptr;
+	const UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr;
+	const UGuestSystem* guests = gameInstance ? gameInstance->GetSubsystem<UGuestSystem>() : nullptr;
+	if (!dayCycle || !course || !guests || routes.Num() == 0)
+	{
+		return;
+	}
+
+	golfers.RemoveAll([](const TWeakObjectPtr<AGuestGolfer>& golfer) { return !golfer.IsValid(); });
+
+	const bool isOpen = dayCycle->GetCurrentPhase() == EDayPhase::OpenHours;
+	if (isOpen != wasOpen)
+	{
+		wasOpen = isOpen;
+		if (isOpen)
+		{
+			for (FRoute& route : routes)
+			{
+				route.timer = FMath::FRandRange(0.0f, 12.0f);   // the first groups are waiting at the gate
+			}
+		}
+		else
+		{
+			for (const TWeakObjectPtr<AGuestGolfer>& golfer : golfers)
+			{
+				golfer->HurryUp();
+			}
+		}
+	}
+	if (!isOpen)
+	{
+		return;
+	}
+
+	const float openTicks = (UDayCycleSubsystem::closeStartMinutes - UDayCycleSubsystem::openStartMinutes) / UDayCycleSubsystem::minutesPerTick;
+	const float openSeconds = openTicks * dayCycle->tickIntervalSeconds;
+	for (FRoute& route : routes)
+	{
+		const AGolferPath* path = route.path.Get();
+		if (!path || !course->IsHoleUnlocked(path->holeNumber))
+		{
+			continue;
+		}
+		route.timer -= deltaTime;
+		if (route.timer <= 0.0f)
+		{
+			SpawnGroup(route, openSeconds / FMath::Max(1, guests->GetExpectedGuests(path->holeNumber)));
+		}
+	}
+}
+
+void UGuestCrowdSubsystem::SpawnGroup(FRoute& route, float secondsPerGuest)
+{
+	const int32 groupSize = FMath::RandRange(1, 3);
+	route.timer = FMath::Max(8.0f, secondsPerGuest * groupSize);
+
+	const UGolfSettings* settings = GetDefault<UGolfSettings>();
+	UClass* golferClass = settings ? settings->golferClass.LoadSynchronous() : nullptr;
+	AGolferPath* path = route.path.Get();
+	if (!golferClass || !path)
+	{
+		return;
+	}
+
+	FActorSpawnParameters params;
+	params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	for (int32 i = 0; i < groupSize && golfers.Num() < maxGolfers; ++i)
+	{
+		AGuestGolfer* golfer = GetWorld()->SpawnActor<AGuestGolfer>(golferClass, path->GetActorTransform(), params);
+		if (golfer)
+		{
+			// Side by side, and one at a time on the tee.
+			golfer->StartRound(path, (i - (groupSize - 1) * 0.5f) * 130.0f, i * 4.0f);
+			golfers.Add(golfer);
+		}
+	}
+}

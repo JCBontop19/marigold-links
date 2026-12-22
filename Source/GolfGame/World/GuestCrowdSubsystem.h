@@ -1,0 +1,45 @@
+// GuestCrowdSubsystem.h
+// Puts the day's guests on the course during open hours. Each golfer stands for one guest the
+// hole is expected to draw, so a better course and reputation really do look busier.
+// Visual only: money and satisfaction still come from UGuestSystem.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "GuestCrowdSubsystem.generated.h"
+
+class AGolferPath;
+class AGuestGolfer;
+
+UCLASS()
+class GOLFGAME_API UGuestCrowdSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* outer) const override;
+	virtual void Tick(float deltaTime) override;
+	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UGuestCrowdSubsystem, STATGROUP_Tickables); }
+
+	static constexpr int32 maxGolfers = 40;
+
+	void RegisterPath(AGolferPath* path);
+	void UnregisterPath(AGolferPath* path);
+
+	UFUNCTION(BlueprintPure, Category = "Guests")
+	int32 GetGolferCount() const;
+
+private:
+	struct FRoute
+	{
+		TWeakObjectPtr<AGolferPath> path;
+		float timer = 0.0f;
+	};
+
+	void SpawnGroup(FRoute& route, float secondsPerGuest);
+
+	TArray<FRoute> routes;
+	TArray<TWeakObjectPtr<AGuestGolfer>> golfers;
+	bool wasOpen = false;
+};

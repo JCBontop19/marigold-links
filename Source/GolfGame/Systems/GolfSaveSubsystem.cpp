@@ -8,6 +8,8 @@
 #include "Systems/DayCycleSubsystem.h"
 #include "Systems/GuestSystem.h"
 #include "Systems/HazardSystem.h"
+#include "Systems/GardenSystem.h"
+#include "Systems/GoalSystem.h"
 #include "Systems/CourseCoverageSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -26,6 +28,8 @@ void UGolfSaveSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Collection.InitializeDependency<UDayCycleSubsystem>();
 	Collection.InitializeDependency<UGuestSystem>();
 	Collection.InitializeDependency<UHazardSystem>();
+	Collection.InitializeDependency<UGardenSystem>();
+	Collection.InitializeDependency<UGoalSystem>();
 	Super::Initialize(Collection);
 
 	if (UGameInstance* gameInstance = GetGameInstance())
@@ -78,6 +82,14 @@ bool UGolfSaveSubsystem::SaveToSlot(const FString& slotName)
 	clubhouse->WriteToSave(*save);
 	guests->WriteToSave(*save);
 	hazards->WriteToSave(*save);
+	if (UGardenSystem* garden = gameInstance->GetSubsystem<UGardenSystem>())
+	{
+		garden->WriteToSave(*save);
+	}
+	if (UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>())
+	{
+		goals->WriteToSave(*save);
+	}
 	if (UWorld* world = gameInstance->GetWorld())
 	{
 		if (UCourseCoverageSubsystem* coverage = world->GetSubsystem<UCourseCoverageSubsystem>())
@@ -134,6 +146,14 @@ bool UGolfSaveSubsystem::LoadFromSlot(const FString& slotName)
 	clubhouse->ReadFromSave(*save);
 	guests->ReadFromSave(*save);
 	hazards->ReadFromSave(*save);
+	if (UGardenSystem* garden = gameInstance->GetSubsystem<UGardenSystem>())
+	{
+		garden->ReadFromSave(*save);
+	}
+	if (UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>())
+	{
+		goals->ReadFromSave(*save);
+	}
 	if (UWorld* world = gameInstance->GetWorld())
 	{
 		if (UCourseCoverageSubsystem* coverage = world->GetSubsystem<UCourseCoverageSubsystem>())
@@ -213,6 +233,14 @@ void UGolfSaveSubsystem::StartNewGame()
 	clubhouse->ResetToNewGame();
 	guests->ResetToNewGame();
 	hazards->ResetToNewGame();
+	if (UGardenSystem* garden = gameInstance->GetSubsystem<UGardenSystem>())
+	{
+		garden->ResetToNewGame();
+	}
+	if (UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>())
+	{
+		goals->ResetToNewGame();
+	}
 	if (UWorld* world = gameInstance->GetWorld())
 	{
 		if (UCourseCoverageSubsystem* coverage = world->GetSubsystem<UCourseCoverageSubsystem>())

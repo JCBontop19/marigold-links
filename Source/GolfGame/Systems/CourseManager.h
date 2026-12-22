@@ -70,6 +70,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Course|Debug")
 	void DebugSetEquipmentTier(int32 newTier);
 
+	// Debug and testing: unlock every hole for free. Console: golf.UnlockAll
+	UFUNCTION(BlueprintCallable, Category = "Course|Debug")
+	void DebugUnlockAllHoles();
+
 	// --- Holes ---
 	UFUNCTION(BlueprintCallable, Category = "Course")
 	TArray<UHoleData*> GetAllHoleData() const;

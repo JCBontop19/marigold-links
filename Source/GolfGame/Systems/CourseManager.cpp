@@ -272,6 +272,30 @@ void UCourseManager::DebugSetEquipmentTier(int32 newTier)
 	onEquipmentTierChanged.Broadcast(ownedEquipmentTier);
 }
 
+void UCourseManager::DebugUnlockAllHoles()
+{
+	for (FHoleState& state : holeStates)
+	{
+		if (!state.isUnlocked)
+		{
+			state.isUnlocked = true;
+			onHoleUnlocked.Broadcast(state.holeNumber);
+		}
+	}
+}
+
+static FAutoConsoleCommandWithWorld GolfUnlockAllCmd(
+	TEXT("golf.UnlockAll"),
+	TEXT("golf.UnlockAll: unlock every hole for testing (free)."),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* world)
+	{
+		UGameInstance* gameInstance = world ? world->GetGameInstance() : nullptr;
+		if (UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr)
+		{
+			course->DebugUnlockAllHoles();
+		}
+	}));
+
 static FAutoConsoleCommandWithWorldAndArgs GolfSetTierCmd(
 	TEXT("golf.SetTier"),
 	TEXT("golf.SetTier <n>: set the owned equipment tier for testing (free)."),

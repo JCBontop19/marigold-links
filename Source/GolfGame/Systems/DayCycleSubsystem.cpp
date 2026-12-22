@@ -6,6 +6,9 @@
 #include "Systems/StaffSystem.h"
 #include "Systems/GuestSystem.h"
 #include "Systems/HazardSystem.h"
+#include "Systems/GardenSystem.h"
+#include "Systems/GoalSystem.h"
+#include "HAL/IConsoleManager.h"
 #include "Engine/GameInstance.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
@@ -16,6 +19,7 @@ void UDayCycleSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Collection.InitializeDependency<UStaffSystem>();
 	Collection.InitializeDependency<UGuestSystem>();
 	Collection.InitializeDependency<UHazardSystem>();
+	Collection.InitializeDependency<UGoalSystem>();
 	Super::Initialize(Collection);
 
 	currentDay = 1;
@@ -133,7 +137,13 @@ void UDayCycleSubsystem::RunCloseProcessing()
 		course->ApplyConditionChange(holeNumber, EConditionStat::Green, naturalDecayAmount);
 	}
 
-	const int32 net = revenue - wages;
+	// Everyone was paid and the day finished, so spirits lift a little.
+	staff->RecoverMorale(UStaffSystem::moraleRecoveryPerDay);
+
+	UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>();
+	const int32 goalBonus = goals ? goals->EvaluateDay(guestResult) : 0;
+
+	const int32 net = revenue - wages + goalBonus;
 	course->AddCash(net);
 
 	FDayReport report;
@@ -141,9 +151,10 @@ void UDayCycleSubsystem::RunCloseProcessing()
 	report.revenue = revenue;
 	report.wages = wages;
 	report.net = net;
+	report.goalBonus = goalBonus;
 	report.guests = guestResult.guests;
 	report.satisfaction = guestResult.satisfaction;
-	report.reputation = guestResult.reputation;
+	report.reputation = guestSystem->GetReputation();   // includes any goal bonus
 	lastReport = report;
 
 	onDayReportReady.Broadcast(lastReport);
@@ -186,6 +197,15 @@ bool UDayCycleSubsystem::CloseOutDay()
 		if (UHazardSystem* hazards = gameInstance->GetSubsystem<UHazardSystem>())
 		{
 			hazards->StartNewDay();
+		}
+		if (UGardenSystem* garden = gameInstance->GetSubsystem<UGardenSystem>())
+		{
+			garden->StartNewDay();
+		}
+		// After the hazards and weeds, so the goals can ask for work that exists today.
+		if (UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>())
+		{
+			goals->StartNewDay();
 		}
 	}
 
@@ -234,3 +254,25 @@ void UDayCycleSubsystem::ResetToNewGame()
 	lastReport = FDayReport();
 	tickAccumulator = 0.0f;
 }
+
+// ---------------------------------------------------------------- Testing
+
+void UDayCycleSubsystem::DebugSkipToClose()
+{
+	for (int32 i = 0; i < 200 && currentPhase != EDayPhase::Close; ++i)
+	{
+		AdvanceOneTick();
+	}
+}
+
+static FAutoConsoleCommandWithWorld GolfSkipToCloseCmd(
+	TEXT("golf.SkipToClose"),
+	TEXT("golf.SkipToClose: jump to 7 PM and run the end of the day."),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* world)
+	{
+		UGameInstance* gameInstance = world ? world->GetGameInstance() : nullptr;
+		if (UDayCycleSubsystem* dayCycle = gameInstance ? gameInstance->GetSubsystem<UDayCycleSubsystem>() : nullptr)
+		{
+			dayCycle->DebugSkipToClose();
+		}
+	}));

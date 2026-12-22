@@ -52,7 +52,7 @@ public:
 
 	// --- Economy constants ---
 	// Revenue now comes from UGuestSystem (guests x green fee, driven by hole condition and reputation).
-	static constexpr float naturalDecayAmount = -0.05f;
+	static constexpr float naturalDecayAmount = -0.03f;   // per stat, per day
 	static constexpr int32 midnightCashPenalty = 100;
 	static constexpr float midnightMoralePenalty = 0.15f;
 
@@ -107,6 +107,10 @@ public:
 	// Called when the player closes the report. Only valid during the Close phase.
 	UFUNCTION(BlueprintCallable, Category = "Day Cycle")
 	bool CloseOutDay();
+
+	// Testing: jump straight to 7 PM and run the normal close. Console: golf.SkipToClose
+	UFUNCTION(BlueprintCallable, Category = "Day Cycle|Debug")
+	void DebugSkipToClose();
 
 	// Save and load (called by UGolfSaveSubsystem). ReadFromSave sets the phase directly and does
 	// NOT run phase events, so loading never triggers close processing or coverage.

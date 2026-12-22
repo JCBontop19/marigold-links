@@ -46,6 +46,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Hazards")
 	FOnHazardChanged onHazardChanged;
 
+	// Fires only when the player rakes or cleans something that needed it (daily goals count these).
+	UPROPERTY(BlueprintAssignable, Category = "Hazards")
+	FOnHazardChanged onHazardTended;
+
 	UFUNCTION(BlueprintPure, Category = "Hazards")
 	bool HasSand(int32 holeNumber) const;
 

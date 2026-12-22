@@ -1,0 +1,136 @@
+// GardenSpot.cpp
+
+#include "World/GardenSpot.h"
+#include "Systems/GardenSystem.h"
+#include "Systems/CourseManager.h"
+#include "Components/BoxComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/GameInstance.h"
+
+AGardenSpot::AGardenSpot()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	USceneComponent* root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(root);
+
+	baseMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BaseMesh"));
+	baseMesh->SetupAttachment(root);
+	baseMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	flowersMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FlowersMesh"));
+	flowersMesh->SetupAttachment(root);
+	flowersMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	interactBox = CreateDefaultSubobject<UBoxComponent>(TEXT("InteractBox"));
+	interactBox->SetupAttachment(root);
+	interactBox->SetBoxExtent(FVector(45.0f, 45.0f, 40.0f));
+	interactBox->SetRelativeLocation(FVector(0.0f, 0.0f, 35.0f));
+	interactBox->SetCollisionResponseToAllChannels(ECR_Ignore);
+	interactBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	interactBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+}
+
+UGardenSystem* AGardenSpot::GetGarden() const
+{
+	const UGameInstance* gameInstance = GetGameInstance();
+	return gameInstance ? gameInstance->GetSubsystem<UGardenSystem>() : nullptr;
+}
+
+void AGardenSpot::BeginPlay()
+{
+	Super::BeginPlay();
+	if (UGardenSystem* garden = GetGarden())
+	{
+		garden->onGardenChanged.AddDynamic(this, &AGardenSpot::HandleGardenChanged);
+	}
+	Refresh();
+}
+
+void AGardenSpot::EndPlay(const EEndPlayReason::Type endPlayReason)
+{
+	if (UGardenSystem* garden = GetGarden())
+	{
+		garden->onGardenChanged.RemoveDynamic(this, &AGardenSpot::HandleGardenChanged);
+	}
+	Super::EndPlay(endPlayReason);
+}
+
+void AGardenSpot::HandleGardenChanged(int32 changedHole)
+{
+	if (changedHole == holeNumber)
+	{
+		Refresh();
+	}
+}
+
+void AGardenSpot::Refresh()
+{
+	const UGardenSystem* garden = GetGarden();
+	if (isFlowerBed)
+	{
+		flowersMesh->SetVisibility(garden && garden->IsBedPlanted(holeNumber));
+		return;
+	}
+	const bool hasWeed = garden && garden->HasWeed(holeNumber, slot);
+	baseMesh->SetVisibility(hasWeed);
+	flowersMesh->SetVisibility(false);
+	interactBox->SetCollisionEnabled(hasWeed ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+}
+
+bool AGardenSpot::CanInteract_Implementation(APawn* interactor) const
+{
+	const UGardenSystem* garden = GetGarden();
+	if (!garden)
+	{
+		return false;
+	}
+	if (!isFlowerBed)
+	{
+		return garden->HasWeed(holeNumber, slot);
+	}
+	const UGameInstance* gameInstance = GetGameInstance();
+	const UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr;
+	return course && course->IsHoleUnlocked(holeNumber) && !garden->IsBedPlanted(holeNumber)
+		&& garden->GetCompost() >= UGardenSystem::bedCost;
+}
+
+FText AGardenSpot::GetInteractPrompt_Implementation(APawn* interactor) const
+{
+	const UGardenSystem* garden = GetGarden();
+	if (!garden)
+	{
+		return FText::GetEmpty();
+	}
+	if (!isFlowerBed)
+	{
+		return NSLOCTEXT("Garden", "Pull", "Press E to pull the weed");
+	}
+	if (garden->IsBedPlanted(holeNumber))
+	{
+		return FText::GetEmpty();
+	}
+	if (garden->GetCompost() < UGardenSystem::bedCost)
+	{
+		return FText::Format(NSLOCTEXT("Garden", "NeedCompost", "Marigolds need {0} compost (you have {1})"),
+			UGardenSystem::bedCost, garden->GetCompost());
+	}
+	return CanInteract_Implementation(interactor)
+		? FText::Format(NSLOCTEXT("Garden", "Plant", "Press E to plant marigolds ({0} compost)"), UGardenSystem::bedCost)
+		: NSLOCTEXT("Garden", "Locked", "Unlock this hole first");
+}
+
+void AGardenSpot::Interact_Implementation(APawn* interactor)
+{
+	if (UGardenSystem* garden = GetGarden())
+	{
+		if (isFlowerBed)
+		{
+			garden->PlantBed(holeNumber);
+		}
+		else
+		{
+			garden->PullWeed(holeNumber, slot);
+		}
+	}
+}

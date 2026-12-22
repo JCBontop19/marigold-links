@@ -3,6 +3,7 @@
 #include "Systems/GuestSystem.h"
 #include "Systems/CourseManager.h"
 #include "Systems/HazardSystem.h"
+#include "Systems/GardenSystem.h"
 #include "Data/GolfData.h"
 #include "Data/GolfSaveGame.h"
 #include "Engine/GameInstance.h"
@@ -13,6 +14,7 @@ void UGuestSystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Collection.InitializeDependency<UCourseManager>();
 	Collection.InitializeDependency<UHazardSystem>();
+	Collection.InitializeDependency<UGardenSystem>();
 	Super::Initialize(Collection);
 
 	reputation = startingReputation;
@@ -48,6 +50,11 @@ float UGuestSystem::GetHoleSatisfaction(int32 holeNumber) const
 	if (const UHazardSystem* hazards = gameInstance ? gameInstance->GetSubsystem<UHazardSystem>() : nullptr)
 	{
 		score -= hazards->GetSatisfactionPenalty(holeNumber);
+	}
+	// Weeds take a little more, a marigold bed gives some back.
+	if (const UGardenSystem* garden = gameInstance ? gameInstance->GetSubsystem<UGardenSystem>() : nullptr)
+	{
+		score += garden->GetSatisfactionModifier(holeNumber);
 	}
 	return FMath::Clamp(score, 0.0f, 1.0f);
 }

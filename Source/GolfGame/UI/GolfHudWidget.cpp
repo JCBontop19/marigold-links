@@ -2,6 +2,12 @@
 #include "UI/GolfUIManager.h"
 #include "Systems/CourseManager.h"
 #include "Systems/DayCycleSubsystem.h"
+#include "Systems/GardenSystem.h"
+#include "Systems/GoalSystem.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/TextBlock.h"
 #include "Engine/GameInstance.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -39,11 +45,85 @@ void UGolfHudWidget::NativeConstruct()
 		course->onCashChanged.AddDynamic(this, &UGolfHudWidget::HandleCashChanged);
 	}
 
+	BuildGoalsText();
+	if (UGameInstance* gameInstance = UGameplayStatics::GetGameInstance(this))
+	{
+		if (UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>())
+		{
+			goals->onGoalsChanged.AddDynamic(this, &UGolfHudWidget::RefreshGoals);
+		}
+		if (UGardenSystem* garden = gameInstance->GetSubsystem<UGardenSystem>())
+		{
+			garden->onGardenChanged.AddDynamic(this, &UGolfHudWidget::HandleGardenChanged);
+		}
+	}
+	RefreshGoals();
+
 	OnStateChanged();
+}
+
+void UGolfHudWidget::BuildGoalsText()
+{
+	UCanvasPanel* canvas = WidgetTree ? Cast<UCanvasPanel>(WidgetTree->RootWidget) : nullptr;
+	if (!canvas || goalsText)
+	{
+		return;
+	}
+	goalsText = WidgetTree->ConstructWidget<UTextBlock>();
+	goalsText->SetJustification(ETextJustify::Right);
+	FSlateFontInfo font = goalsText->GetFont();
+	font.Size = 18;
+	goalsText->SetFont(font);
+	goalsText->SetShadowOffset(FVector2D(1.0, 1.0));
+	goalsText->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.6f));
+
+	UCanvasPanelSlot* canvasSlot = canvas->AddChildToCanvas(goalsText);
+	canvasSlot->SetAnchors(FAnchors(1.0f, 0.0f));
+	canvasSlot->SetAlignment(FVector2D(1.0, 0.0));
+	canvasSlot->SetPosition(FVector2D(-20.0, 20.0));
+	canvasSlot->SetAutoSize(true);
+}
+
+void UGolfHudWidget::RefreshGoals()
+{
+	const UGameInstance* gameInstance = UGameplayStatics::GetGameInstance(this);
+	const UGoalSystem* goals = gameInstance ? gameInstance->GetSubsystem<UGoalSystem>() : nullptr;
+	const UGardenSystem* garden = gameInstance ? gameInstance->GetSubsystem<UGardenSystem>() : nullptr;
+	if (!goalsText || !goals || !garden)
+	{
+		return;
+	}
+	FString text;
+	const FString summary = goals->GetGoalsSummary().ToString();
+	if (!summary.IsEmpty())
+	{
+		text = TEXT("Today's goals\n") + summary;
+	}
+	if (garden->GetCompost() > 0)
+	{
+		text += FString::Printf(TEXT("%sCompost: %d"), text.IsEmpty() ? TEXT("") : TEXT("\n\n"), garden->GetCompost());
+	}
+	goalsText->SetText(FText::FromString(text));
+}
+
+void UGolfHudWidget::HandleGardenChanged(int32 holeNumber)
+{
+	RefreshGoals();
 }
 
 void UGolfHudWidget::NativeDestruct()
 {
+	if (UGameInstance* gameInstance = UGameplayStatics::GetGameInstance(this))
+	{
+		if (UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>())
+		{
+			goals->onGoalsChanged.RemoveDynamic(this, &UGolfHudWidget::RefreshGoals);
+		}
+		if (UGardenSystem* garden = gameInstance->GetSubsystem<UGardenSystem>())
+		{
+			garden->onGardenChanged.RemoveDynamic(this, &UGolfHudWidget::HandleGardenChanged);
+		}
+	}
 	if (UDayCycleSubsystem* dayCycle = GetDayCycleFor(this))
 	{
 		dayCycle->onPhaseChanged.RemoveDynamic(this, &UGolfHudWidget::HandlePhaseChanged);

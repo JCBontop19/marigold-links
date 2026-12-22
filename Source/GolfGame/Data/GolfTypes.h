@@ -90,6 +90,10 @@ struct GOLFGAME_API FDayReport
 	UPROPERTY(BlueprintReadOnly, Category = "Report")
 	int32 net = 0;
 
+	// Cash from completed daily goals (already included in net).
+	UPROPERTY(BlueprintReadOnly, Category = "Report")
+	int32 goalBonus = 0;
+
 	// Paying guests across all revenue holes.
 	UPROPERTY(BlueprintReadOnly, Category = "Report")
 	int32 guests = 0;
@@ -152,4 +156,60 @@ struct GOLFGAME_API FHazardState
 	// 1 = clean, 0 = foul.
 	UPROPERTY(BlueprintReadOnly, Category = "Hazards")
 	float waterCondition = 1.0f;
+};
+
+UENUM(BlueprintType)
+enum class EGoalType : uint8
+{
+	MowHole,
+	TendHazards,
+	Guests,
+	Satisfaction,
+	PullWeeds
+};
+
+// One optional goal for the day (see UGoalSystem).
+USTRUCT(BlueprintType)
+struct GOLFGAME_API FDailyGoal
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Goals")
+	EGoalType type = EGoalType::MowHole;
+
+	// MowHole only.
+	UPROPERTY(BlueprintReadOnly, Category = "Goals")
+	int32 holeNumber = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Goals")
+	int32 target = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Goals")
+	int32 progress = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Goals")
+	bool isComplete = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Goals")
+	int32 rewardCash = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Goals")
+	float rewardReputation = 0.0f;
+};
+
+// Runtime state for one hole's weeds and flower bed (see UGardenSystem).
+USTRUCT(BlueprintType)
+struct GOLFGAME_API FGardenState
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Garden")
+	int32 holeNumber = 0;
+
+	// One bit per weed spot.
+	UPROPERTY(BlueprintReadOnly, Category = "Garden")
+	int32 weedMask = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Garden")
+	bool isBedPlanted = false;
 };

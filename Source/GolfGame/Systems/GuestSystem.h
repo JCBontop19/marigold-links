@@ -70,6 +70,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Guests")
 	FGuestDayResult ProcessDay();
 
+	// Bonus reputation (daily goals). Clamped to 0..1.
+	void AddReputation(float amount) { reputation = FMath::Clamp(reputation + amount, 0.0f, 1.0f); }
+
 	// Console: golf.SetReputation <0..1>
 	UFUNCTION(BlueprintCallable, Category = "Guests|Debug")
 	void DebugSetReputation(float newReputation);

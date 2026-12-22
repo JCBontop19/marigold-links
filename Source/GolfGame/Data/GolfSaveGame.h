@@ -104,6 +104,17 @@ public:
 	UPROPERTY()
 	TArray<FHazardState> hazardStates;
 
+	// --- GardenSystem ---
+	UPROPERTY()
+	TArray<FGardenState> gardenStates;
+
+	UPROPERTY()
+	int32 compost = 0;
+
+	// --- GoalSystem ---
+	UPROPERTY()
+	TArray<FDailyGoal> goals;
+
 	// --- ClubhouseSystem ---
 	UPROPERTY()
 	int32 clubhouseTier = 0;

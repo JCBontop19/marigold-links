@@ -117,6 +117,7 @@ bool UHazardSystem::RakeSand(int32 holeNumber)
 	state->sandNeedsRaking = false;
 	UE_LOG(LogTemp, Display, TEXT("[Hazards] hole %d bunker raked"), holeNumber);
 	onHazardChanged.Broadcast(holeNumber);
+	onHazardTended.Broadcast(holeNumber);
 	return true;
 }
 
@@ -130,6 +131,7 @@ bool UHazardSystem::CleanWater(int32 holeNumber)
 	state->waterCondition = 1.0f;
 	UE_LOG(LogTemp, Display, TEXT("[Hazards] hole %d water cleaned"), holeNumber);
 	onHazardChanged.Broadcast(holeNumber);
+	onHazardTended.Broadcast(holeNumber);
 	return true;
 }
 

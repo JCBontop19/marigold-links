@@ -3,6 +3,7 @@
 #include "Systems/StaffSystem.h"
 #include "Systems/CourseManager.h"
 #include "Data/GolfData.h"
+#include "Data/GolfSettings.h"
 #include "Data/GolfSaveGame.h"
 #include "Engine/GameInstance.h"
 
@@ -52,6 +53,7 @@ bool UStaffSystem::HireStaff(UStaffData* staff)
 	FStaffState newState;
 	newState.staffData = staff;
 	roster.Add(newState);
+	rejectedApplicants.RemoveAll([staff](const TObjectPtr<UStaffData>& other) { return other == staff; });
 	onRosterChanged.Broadcast();
 	return true;
 }
@@ -93,8 +95,43 @@ void UStaffSystem::RejectApplicant(UStaffData* staff)
 {
 	if (staff)
 	{
-		rejectedApplicants.Add(staff);
+		rejectedApplicants.AddUnique(staff);
 	}
+}
+
+UApplicationPairData* UStaffSystem::GetNextApplicationPair() const
+{
+	const UGolfSettings* settings = GetDefault<UGolfSettings>();
+	const UGolfDataRegistry* registry = settings ? settings->dataRegistry.LoadSynchronous() : nullptr;
+	if (!registry)
+	{
+		return nullptr;
+	}
+
+	// Deciding on a pair always hires one and rejects the other, so either trace means it is done.
+	auto isDecided = [this](const UStaffData* staff)
+	{
+		return IsHired(staff) || rejectedApplicants.ContainsByPredicate(
+			[staff](const TObjectPtr<UStaffData>& other) { return other == staff; });
+	};
+
+	for (UApplicationPairData* pair : registry->applicationPairs)
+	{
+		if (pair && pair->applicantA && pair->applicantB && !isDecided(pair->applicantA) && !isDecided(pair->applicantB))
+		{
+			return pair;
+		}
+	}
+	return nullptr;
+}
+
+void UStaffSystem::RecoverMorale(float amount)
+{
+	for (FStaffState& state : roster)
+	{
+		state.morale = FMath::Clamp(state.morale + amount, 0.0f, 1.0f);
+	}
+	onRosterChanged.Broadcast();
 }
 
 int32 UStaffSystem::GetTotalWages() const
@@ -128,7 +165,7 @@ float UStaffSystem::GetMaintenanceForHole(int32 holeNumber) const
 			&& state.staffData
 			&& state.staffData->role == EStaffRole::Groundskeeper)
 		{
-			total += baseRestore * (1.0f + state.staffData->skillLevel);
+			total += baseRestore * (1.0f + state.staffData->skillLevel) * GetMoraleEffect(state.morale);
 		}
 	}
 	return total;
@@ -143,7 +180,7 @@ TMap<int32, float> UStaffSystem::GetMaintenanceEffects() const
 			&& state.staffData
 			&& state.staffData->role == EStaffRole::Groundskeeper)
 		{
-			effects.FindOrAdd(state.assignedHoleNumber) += baseRestore * (1.0f + state.staffData->skillLevel);
+			effects.FindOrAdd(state.assignedHoleNumber) += baseRestore * (1.0f + state.staffData->skillLevel) * GetMoraleEffect(state.morale);
 		}
 	}
 	return effects;

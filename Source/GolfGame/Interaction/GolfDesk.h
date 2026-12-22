@@ -42,6 +42,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Desk")
 	bool onlyDuringClosePhase = false;
 
+	// Applications desk: offers the next undecided pair from the staff system (panelContext is ignored)
+	// and is unavailable when there is nobody left to decide on.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Desk")
+	bool usesNextApplicants = false;
+
 	virtual bool CanInteract_Implementation(APawn* interactor) const override;
 	virtual FText GetInteractPrompt_Implementation(APawn* interactor) const override;
 	virtual void Interact_Implementation(APawn* interactor) override;

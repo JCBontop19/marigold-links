@@ -9,6 +9,7 @@
 #include "Systems/ClubhouseSystem.h"
 #include "Systems/GuestSystem.h"
 #include "Systems/HazardSystem.h"
+#include "Systems/GoalSystem.h"
 #include "Systems/CourseCoverageSubsystem.h"
 #include "Data/GolfData.h"
 #include "Engine/World.h"
@@ -156,6 +157,13 @@ void AGolfSystemTest::RunDayCycleTests()
 	// Stop real-time ticking from interfering while we step manually.
 	day->tickIntervalSeconds = 1000000.0f;
 
+	// Goal rewards are partly random; clear them so the cash sums below are exact.
+	if (UGoalSystem* goals = gi->GetSubsystem<UGoalSystem>())
+	{
+		ExpectTrue(TEXT("Day 1 has goals"), goals->GetGoals().Num() > 0);
+		goals->ClearGoals();
+	}
+
 	ExpectTrue(TEXT("Starting phase is MorningPrep"), day->GetCurrentPhase() == EDayPhase::MorningPrep);
 	ExpectFloat(TEXT("Starting time"), 300.0f, day->GetCurrentTimeMinutes());
 	ExpectTrue(TEXT("Formatted start time"), day->GetFormattedTime() == TEXT("5:00 AM"));
@@ -187,8 +195,8 @@ void AGolfSystemTest::RunDayCycleTests()
 	ExpectTrue(TEXT("Reached Close"), day->GetCurrentPhase() == EDayPhase::Close);
 	ExpectTrue(TEXT("Formatted close time"), day->GetFormattedTime() == TEXT("7:00 PM"));
 
-	// 0.50 + 0.30 maintenance - 0.05 decay
-	ExpectFloat(TEXT("Hole 1 fairway after day"), 0.75f, course->GetCondition(1, EConditionStat::Fairway));
+	// 0.50 + 0.30 maintenance - 0.03 decay
+	ExpectFloat(TEXT("Hole 1 fairway after day"), 0.77f, course->GetCondition(1, EConditionStat::Fairway));
 	ExpectInt(TEXT("Cash delta for the day"), 270, course->GetPlayerCash() - cashBefore);
 
 	const FDayReport report = day->GetLastReport();
@@ -207,6 +215,10 @@ void AGolfSystemTest::RunDayCycleTests()
 
 	ExpectTrue(TEXT("CloseOutDay succeeds"), day->CloseOutDay());
 	ExpectInt(TEXT("Current day"), 2, day->GetCurrentDay());
+	if (const UGoalSystem* goals = gi->GetSubsystem<UGoalSystem>())
+	{
+		ExpectTrue(TEXT("Day 2 rolled new goals"), goals->GetGoals().Num() > 0);
+	}
 	ExpectTrue(TEXT("Phase reset to MorningPrep"), day->GetCurrentPhase() == EDayPhase::MorningPrep);
 	ExpectFloat(TEXT("Time reset"), 300.0f, day->GetCurrentTimeMinutes());
 	ExpectFloat(TEXT("Close timer reset"), 0.0f, day->GetCloseElapsedMinutes());

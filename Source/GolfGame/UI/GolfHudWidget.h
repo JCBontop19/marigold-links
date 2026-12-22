@@ -39,6 +39,18 @@ public:
 	void OnStateChanged();
 
 private:
+	// Goals and compost, added to the top right of whatever layout the Blueprint has.
+	void BuildGoalsText();
+
+	UFUNCTION()
+	void RefreshGoals();
+
+	UFUNCTION()
+	void HandleGardenChanged(int32 holeNumber);
+
+	UPROPERTY()
+	TObjectPtr<class UTextBlock> goalsText;
+
 	UFUNCTION()
 	void HandlePhaseChanged(EDayPhase newPhase);
 

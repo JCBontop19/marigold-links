@@ -12,6 +12,7 @@
 class UGolfDataRegistry;
 class UTextureRenderTarget2D;
 class UMaterialInterface;
+class AGuestGolfer;
 
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Golf Game"))
 class GOLFGAME_API UGolfSettings : public UDeveloperSettings
@@ -26,6 +27,12 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Data")
 	TSoftObjectPtr<UGolfDataRegistry> dataRegistry;
+
+	// ---- Guests on the course ----
+
+	// Blueprint child of GuestGolfer spawned during open hours. Empty = no visible guests.
+	UPROPERTY(Config, EditAnywhere, Category = "Guests")
+	TSoftClassPtr<AGuestGolfer> golferClass;
 
 	// ---- Course shapes (fairway / green mask drawn from HoleCoverageZone boxes) ----
 

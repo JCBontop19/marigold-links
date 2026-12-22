@@ -101,7 +101,11 @@ void UGolfPanelBase::ResolveApplication(UApplicationPairData* pair, bool hireA)
 	UStaffData* chosen = hireA ? pair->applicantA : pair->applicantB;
 	UStaffData* rejected = hireA ? pair->applicantB : pair->applicantA;
 
-	staff->HireStaff(chosen);
+	// Not enough cash: keep the panel open and lose nobody.
+	if (!staff->HireStaff(chosen))
+	{
+		return;
+	}
 	staff->RejectApplicant(rejected);
 	ClosePanel();
 }
