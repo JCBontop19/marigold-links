@@ -159,15 +159,25 @@ void UCourseCoverageSubsystem::ApplyMaskFromSave(const UGolfSaveGame& save)
 {
 	lastAppliedDay = -1;
 
+	// Mowing from an older course layout would show up in the wrong places: start with uncut grass.
+	const bool sameCourse = save.courseLayout == UGolfSaveGame::currentCourseLayout;
+	const TArray<uint8> noMowing;
+	const TArray<uint8>& maskData = sameCourse ? save.cutMaskData : noMowing;
+	const int32 maskResolution = sameCourse ? save.cutMaskResolution : 0;
+	if (!sameCourse)
+	{
+		UE_LOG(LogGolfCoverage, Display, TEXT("Save is from course layout %d: its mowing was cleared."), save.courseLayout);
+	}
+
 	if (!cutMask)
 	{
 		// Configure() has not run yet (level still starting): hold it for then.
-		pendingMask = save.cutMaskData;
-		pendingMaskResolution = save.cutMaskResolution;
+		pendingMask = maskData;
+		pendingMaskResolution = maskResolution;
 		hasPendingMask = true;
 		return;
 	}
-	ApplyMaskData(save.cutMaskData, save.cutMaskResolution);
+	ApplyMaskData(maskData, maskResolution);
 }
 
 void UCourseCoverageSubsystem::ApplyMaskData(const TArray<uint8>& data, int32 resolution)

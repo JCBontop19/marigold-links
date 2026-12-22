@@ -76,6 +76,7 @@ bool UGolfSaveSubsystem::SaveToSlot(const FString& slotName)
 	}
 
 	save->savedAt = FDateTime::Now();
+	save->courseLayout = UGolfSaveGame::currentCourseLayout;
 	course->WriteToSave(*save);
 	dayCycle->WriteToSave(*save);
 	staff->WriteToSave(*save);

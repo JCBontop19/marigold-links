@@ -57,6 +57,14 @@ public:
 	UPROPERTY()
 	int32 version = currentVersion;
 
+	// Which course layout the mowing belongs to. Bump currentCourseLayout when the holes move: older
+	// saves then load normally, but their mowing is dropped because it would not line up.
+	// The default must stay 1: saves made before this field existed read back as layout 1.
+	static constexpr int32 currentCourseLayout = 2;
+
+	UPROPERTY()
+	int32 courseLayout = 1;
+
 	UPROPERTY()
 	FDateTime savedAt;
 

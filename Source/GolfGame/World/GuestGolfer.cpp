@@ -105,6 +105,7 @@ bool AGuestGolfer::FindGround(const UWorld* world, const FVector& location, floa
 		return false;
 	}
 	// Every hit, not just the first: tree canopies are above the ground.
+	// Bridges carry the GolferGround actor tag, so golfers walk on them.
 	TArray<FHitResult> hits;
 	const FVector start(location.X, location.Y, location.Z + 3000.0f);
 	const FVector end(location.X, location.Y, location.Z - 3000.0f);
@@ -112,7 +113,7 @@ bool AGuestGolfer::FindGround(const UWorld* world, const FVector& location, floa
 	for (const FHitResult& hit : hits)
 	{
 		const AActor* actor = hit.GetActor();
-		if (actor && actor->GetClass()->GetName().Contains(TEXT("Landscape")))
+		if (actor && (actor->ActorHasTag(TEXT("GolferGround")) || actor->GetClass()->GetName().Contains(TEXT("Landscape"))))
 		{
 			outZ = hit.ImpactPoint.Z;
 			return true;
