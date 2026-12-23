@@ -2,6 +2,7 @@
 
 #include "World/GardenSpot.h"
 #include "Systems/GardenSystem.h"
+#include "Systems/GolfAudioSubsystem.h"
 #include "Systems/CourseManager.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -126,7 +127,10 @@ void AGardenSpot::Interact_Implementation(APawn* interactor)
 	{
 		if (isFlowerBed)
 		{
-			garden->PlantBed(holeNumber);
+			if (garden->PlantBed(holeNumber))
+			{
+				UGolfAudioSubsystem::Play(this, TEXT("plant_flowers"));
+			}
 		}
 		else
 		{

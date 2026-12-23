@@ -1,8 +1,8 @@
 # Unreal Engine Port Checklist — Marigold Links
 
-Moving from Godot 4.5 (2D pixel art) to Unreal Engine 5.8 (stylized low-poly, first-person, farming-simulator-style hands-on play with management UI on top). The Godot project stays untouched as the working reference. Every ported system gets checked against the numbers in the **Acceptance Tests** section, which come straight from `test.gd`'s verified output.
+Moving from Godot 4.5 (2D pixel art) to Unreal Engine 5.9 (stylized low-poly, first-person, farming-simulator-style hands-on play with management UI on top). The Godot project stays untouched as the working reference. Every ported system gets checked against the numbers in the **Acceptance Tests** section, which come straight from `test.gd`'s verified output.
 
-*Last updated: Nov 9, 2026. Legend: `[x]` done, `[ ]` not done. "(code written)" means the C++ exists in `UnrealSource/` or `Phase5Source/` but still needs confirming in the project (compiled, data assets created, test passing).*
+*Last updated: Dec 23, 2026. Legend: `[x]` done, `[ ]` not done. "(code written)" means the C++ exists in `UnrealSource/` or `Phase5Source/` but still needs confirming in the project (compiled, data assets created, test passing).*
 
 ---
 
@@ -11,7 +11,7 @@ Moving from Godot 4.5 (2D pixel art) to Unreal Engine 5.8 (stylized low-poly, fi
 - **Done and working in the project:** first-person character, mowing system (mower, cut-mask, travel-direction stripes, daily regrowth), stylized turf material, lighting and the day/night sun, the full nine-hole course (landscape, layers, bunkers, ponds, trees, flags, tee markers), paved cart paths as spline meshes, crisp fairway and green shapes from the coverage zones (shape mask), mowing linked to hole condition (all nine holes have coverage zones), DayCycle clock, HUD widget, clubhouse exterior and interior blockouts with a working fade door, desks interactable, interior lighting and materials, locked Kitchen/Bar door, exterior polish (pitched tiled roof, framed windows with glass, sign, corner posts, stone base, porch with steps, cream walls).
 - **Done and passing `GolfSystemTest` (66/66):** the data layer and Data Assets, CourseManager, StaffSystem, DayCycle, ClubhouseSystem.
 - **Code written, needs confirming in the project:** the interaction component, the UI manager and panel base classes.
-- **Next:** furniture actors rebuilding on load, Kitchen/Bar unlock hookup, GDD update for Unreal.
+- **Next:** balance the later game, then a tournament and a packaged build.
 
 ---
 
@@ -103,7 +103,7 @@ Base classes written in `Phase5Source/` (interaction component, `IInteractable`,
 - [ ] Confirm the HUD binds to delegates (no polling) and hides while a panel is open.
 - [ ] Choose new fonts (OFL or CC0 only). Pixelify Sans was chosen for pixel art and may not suit the new look.
 - [x] Report panel (opens only during Close, closes the day).
-- [ ] Application panel (two applicants, hire one, reject the other).
+- [x] Application panel (two applicants, hire one, reject the other). Offers the next undecided pair, with a Decide later button (Dec 22).
 - [x] Hole unlock panel (dynamic list, buttons disabled by tier/cash), done.
 - [x] Hardware store panel (four tiers, already-owned tiers locked out), done Nov 13; buys through `PurchaseEquipment`.
 - [ ] Interaction prompt widget ("Press E to ...").
@@ -162,9 +162,9 @@ Base classes written in `Phase5Source/` (interaction component, `IInteractable`,
 
 ## Phase 8 — Walkie-talkie staff system
 
-- [ ] Walkie-talkie UI listing the roster with each person's role and assigned hole.
+- [x] Roster UI: the staff board in the office lists everyone with skill, morale, wage and hole (Dec 22).
 - [ ] "Page" action returns the staff member's location or status.
-- [ ] Assign/fire staff from this panel.
+- [x] Assign/fire staff from this panel (Dec 22).
 - [ ] Staff do not need models or pathfinding yet. Add visible staff later only if wanted.
 
 ---
@@ -175,7 +175,7 @@ Base classes written in `Phase5Source/` (interaction component, `IInteractable`,
 - [x] `UGolfSaveSubsystem`: `SaveToSlot`, `LoadFromSlot`, `GetSaveInfo`, autosave to slot `Auto` at the start of each day, `onGameLoaded` event, console `golf.Save` / `golf.Load`. Tested with a real round trip.
 - [x] Pause menu (Resume, Auto and Slot1-3 rows with Save and Load, labels from `GetSlotLabel`), built and tested Nov 19. The day clock now stops while the game is paused.
 - [x] Main menu with Continue (Nov 24): `MainMenu` level and `WBP_MainMenu` (Continue shows the latest slot's label, disabled with no save; New Game; Quit). Continue calls `SetPendingLoadSlot`, opens `Lvl_Course`, and the course BeginPlay calls `LoadPendingSlot`, then sets Game Only input. Pause menu Quit to Menu now opens `MainMenu`. `UGolfSaveSubsystem::StartNewGame()` (Nov 28) resets every system and the cut mask, so New Game after playing starts clean.
-- [ ] Furniture actors rebuild from the clubhouse's placed items on `onGameLoaded` (data restores, actors don't yet).
+- [x] Furniture actors rebuild from the clubhouse's placed items on `onGameLoaded` (Dec 23, `UClubhouseDecorSubsystem`).
 - [ ] Because definitions are read-only and all runtime state sits in structs, saving is mostly serializing those structs.
 
 ---
@@ -192,13 +192,14 @@ Base classes written in `Phase5Source/` (interaction component, `IInteractable`,
 
 From the old backlog, still unbuilt and engine-independent:
 - [x] Guest satisfaction and revenue (Nov 15): `UGuestSystem`. Per-hole satisfaction from fairway/rough/green condition (weights 0.35/0.15/0.50), arrivals scale with a persistent reputation (0..1, starts 0.5), paying guests x green fee replaces the flat 200-per-hole placeholder. `FDayReport` now carries guests, satisfaction and reputation. Saved with `UGolfSaveGame`. Debug: `golf.SetReputation <0..1>`.
-- [ ] Guest actors on the course (visible NPCs), amenity and clubhouse effects on satisfaction. The system is numbers only for now (hazards already feed satisfaction).
-- [ ] More ApplicationPairData pairs.
-- [ ] Browse-the-rejected-pile UI.
+- [x] Guest actors on the course (Dec 22): `UGuestCrowdSubsystem` spawns `BP_GuestGolfer` along `AGolferPath` splines, one golfer per expected guest.
+- [x] Clubhouse effects on satisfaction and income (Dec 23): furniture comfort adds up to 5 points, and guests spend in the kitchen and bar.
+- [x] More ApplicationPairData pairs (six in total, Dec 22).
+- [x] Browse-the-rejected-pile UI (on the staff board, Dec 22).
 - [ ] Staff depth: multi-stat skills, placement matching, promotions, Pro Shop and Instructor roles, morale effects.
 - [ ] Furniture placement UI.
-- [ ] Kitchen and Bar real contents.
-- [ ] Grass tufts, compost, flower beds (marigolds fit the name).
+- [x] Kitchen and Bar real contents (Dec 23).
+- [x] Weeds, compost and marigold beds (Dec 22): `UGardenSystem`, 45 `BP_Weed` and 9 `BP_FlowerBed`.
 - [ ] Tournaments and the swing minigame.
 
 ---
@@ -266,3 +267,76 @@ Run these against each ported system. If a number doesn't match, the port is wro
 - Gotcha: a Blueprint implementing the Interactable interface must return true from `CanInteract`, or the player's E press is ignored.
 - Gotcha: `FTickableGameObject` ignores the pause flag for a GameInstance subsystem, so `UDayCycleSubsystem::Tick` checks `World->IsPaused()` itself.
 - Gotcha: the `backup` git remote moved from `E:/GolfGame.git` to `D:/GolfGame.git` when Windows changed the drive letter; it needed `git config --global --add safe.directory D:/GolfGame.git`.
+
+## Notes added Dec 22
+
+- Project upgraded to Unreal 5.9 on the `ue-5.9` branch (`BuildSettingsVersion.V8` in both Target.cs files). `main` is still the 5.8 version.
+- Claude can now drive the editor through Epic's Unreal MCP server, using `unreal-bridge.mjs` in the Claude desktop config. `mcp-remote` does not work with it (missing `params._meta`).
+- Hazard daily roll verified in Play over 8 day closes with holes 2 to 7 unlocked and no `golf.MessHazards`: water fell 0.04 a day (1.00 to 0.68), bunkers went messy at random, locked holes 8 and 9 never changed, and tending raised hole satisfaction by exactly the penalty.
+- Hole 8 has two rake spots (`H8Rake`, `H8Rake2`), so there are 12 `BP_HazardSpot` actors for 11 hazards.
+- [x] `WBP_PauseMenu`: quit button now says "Quit to Menu" (Dec 22).
+- [x] `WBP_PauseMenu` `RefreshLabels`: with no autosave the Load button is now disabled (Dec 22).
+- [x] `WBP_ReportPanel`: wages show "$0" when there are no wages (Dec 22).
+- [x] Day clock only runs in `Lvl_Course` (Dec 22), so the main menu no longer closes days or overwrites the Auto save. If the course level is renamed, update `courseLevelName` in `DayCycleSubsystem.h`.
+- [x] Day length is 15 real minutes from 5 AM to 7 PM (Dec 22). The knob is `realMinutesPerDay` in `DayCycleSubsystem.h`. Removed the leftover node in `BP_FirstPersonCharacter` that forced the tick to 0.2 seconds.
+
+### "Make it a much better game" list (started Dec 22)
+
+- [x] 1. Test commands (`golf.SkipToClose`, `golf.UnlockAll`, `golf.GrowWeeds`, `golf.AddCompost`) and gentler decay (0.03 a day)
+- [x] 2. Visible golfers
+- [x] 3. Staff: six applicant pairs, staff board, morale affects work
+- [x] 4. Daily goals (`UGoalSystem`) on the HUD and in the report
+- [x] 5. Weeds, compost and marigold beds
+- [x] 6. Kitchen/Bar unlock, furniture placing and reload (Dec 23)
+- [x] 7. Sound pass (Dec 23; every sound picked by Jacob)
+- [x] 8. Course look and hole details (Dec 22)
+- [x] 9. UI restyle and main menu backdrop (Dec 22)
+- [ ] 10. Mower and movement feel: models, lean, shake and engine sounds are in (Dec 23); walking speed and turning still need Jacob's feel test
+- [x] 11. Performance pass, GDD update (Dec 23). A long playtest by hand is still open
+- Gotcha: do not Live Code batches that add new classes. It froze the editor; do a full rebuild.
+
+### Course and clubhouse redesign (Dec 22, branch `course-redesign`)
+
+- [x] New nine holes in `Lvl_CourseV2` (terrain, stream, ponds, bunkers, zones, two bridges)
+- [x] Planting and landmarks: waterfall, giant tree, windmill (`BP_WindmillBlades`), gazebo, tee signs, benches, putting green
+- [x] Gameplay re-placed: golfer routes, 45 weeds, 9 beds, 12 rake spots, water purify spots, unseen shore wall
+- [x] Hacienda clubhouse outside, and new interior dressing over the old room shells
+- [x] New course is now the real `Lvl_Course`; the old one is kept as `Lvl_Course_Old`
+- Bridges carry the actor tag `GolferGround` so golfers walk on them.
+- Gotcha: after a Live Coding compile, `golferClass` is empty in memory and no golfers appear until the editor restarts.
+- [x] Only fairways, greens and tee boxes can be mowed; the rough never changes look (`M_TurfReal`)
+- [x] Realistic turf (`M_TurfReal`), 3D grass blades (`LGT_LongGrass`, `LGT_ShortGrass`), water (`M_WaterReal`), waterfall (`M_WaterfallReal`) and mist, all in `Content/Models/Nature`
+- [x] Build in Visual Studio, then load an old save: cash and day come back, old mowing does not (`courseLayout` in `GolfSaveGame.h`)
+- If the holes ever move again: bump `currentCourseLayout`, and repaint the `Rough` and `Fairway` landscape layers, which decide where 3D grass grows.
+- Gotcha: water and waterfall meshes need Full Precision UVs on, or the flow turns into streaks.
+- [x] Waterfall rocks rebuilt as one solid cliff (`SM_FallsCliff`, `M_RockCliff`); 29 flat-bottomed rocks removed
+- [x] Every other rock swapped to match the cliff: 28 boulders (`SM_Boulder_*`, `SM_Slab_*`, `SM_Stone_Tall_*`) and 509 shoreline stones (`SM_ShoreStone_*`), all in `Content/Models/Nature`
+
+### UI restyle and office map (Dec 22)
+
+- [x] One look for every screen: art in `Content/UI/Art`, fonts in `Content/UI/Fonts` (Caprasimo and Nunito, both free for commercial use under the OFL)
+- [x] HUD: clock with sun/moon and day bar, open/closed tag, cash with floating changes, goals card, key prompt, phase banners
+- [x] Popups pop in: store, course map, applicants, staff board, day report
+- [x] Pause menu and main menu (backdrop is a shot of the real course)
+- [x] Office wall is a framed course map; locked holes are sketched and fill in with color when bought (`M_CourseMap`, `HolesUnlocked` in `MPC_Course`)
+- [x] Holes use their real names in `Content/Data/Holes`
+- [x] Build in Visual Studio (Dec 23)
+- If the holes ever move again: redraw `T_Map_*` and `T_MapUI_*`.
+- Code finds these widgets by name, so do not rename: Card, PhasePill, DayBar, SkyIcon, GoalsList, PromptPill, Banner, CashPop, RowSub, RowIcon.
+
+### Sound, settings, clubhouse and mowers (Dec 23)
+
+- [x] Sound: `UGolfAudioSubsystem` plays everything from `Content/Audio/S_*`. Volumes go through `SC_Effects`, `SC_Nature` and `Mix_Volumes`
+- [x] Water and fire are heard from Target Points tagged `Sound.Stream`, `Sound.Falls` and `Sound.Fire` (Outliner folder `Sounds`). Move them if the stream ever moves
+- [x] `S_wind_calm_loop` and `S_wind_gusty_loop` are imported for a future weather system. The game plays `S_wind_loop`, which drifts between the two
+- [x] Mower starts: `S_mower_start` is a pull cord (Walk-behind), `S_mower_start_key` is a key and starter motor (Riding Mower, Pro mower)
+- [x] Settings screen from the main menu and pause menu: Background, Transparent, Bordered, three volumes, mouse speed. Saved in GameUserSettings.ini
+- [x] Kitchen ($500), renovation ($600), bar ($700), 11 pieces of furniture in `Content/Data/Furniture`, rooms in `Content/Data/Rooms`
+- [x] Room actors use tags: `Room.Kitchen.Closed` shows until the kitchen is open, `Room.Kitchen.Open` after. The same goes for `Bar`
+- [x] Mowers: `UMowerModelComponent` on `BP_Mower`, one model per tier in `Content/Models/Mower`
+- [x] Office: report desk, equipment counter, filing cabinet for applications
+- [x] First-person template arms hidden (they swung into view on the ride-on mowers)
+- [x] Performance: `DefaultScalability.ini`, and no sun shadows from the interiors or cart path. About 47 to 58 fps on the course at 3465 x 1599, and the evening shadow warning is gone
+- [x] New C++ was checked against the 5.9 headers before building; the build passed first time
+- [ ] The next Visual Studio build picks up four small edits that are only live-compiled: driver or iron swing sounds, clubhouse card spacing, the push mower handle position, and the key start on the ride-on mowers
+- [x] New `GolfSystemTest` checks for furniture limits, turning, free moves and comfort (written; run them after the next build)

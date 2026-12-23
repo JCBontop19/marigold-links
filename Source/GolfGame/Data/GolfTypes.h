@@ -94,6 +94,10 @@ struct GOLFGAME_API FDayReport
 	UPROPERTY(BlueprintReadOnly, Category = "Report")
 	int32 goalBonus = 0;
 
+	// What guests spent in the kitchen and bar (already included in net, not in revenue).
+	UPROPERTY(BlueprintReadOnly, Category = "Report")
+	int32 clubhouseIncome = 0;
+
 	// Paying guests across all revenue holes.
 	UPROPERTY(BlueprintReadOnly, Category = "Report")
 	int32 guests = 0;
@@ -139,6 +143,10 @@ struct GOLFGAME_API FPlacedItem
 
 	UPROPERTY(BlueprintReadOnly, Category = "Clubhouse")
 	FIntPoint gridPosition = FIntPoint::ZeroValue;
+
+	// 0-3, how many times it was turned 90 degrees. Odd turns swap the two sides of the footprint.
+	UPROPERTY(BlueprintReadOnly, Category = "Clubhouse")
+	int32 quarterTurns = 0;
 };
 
 // Runtime state for one hole's hazards (HoleData says which hazards the hole has).

@@ -43,6 +43,9 @@ struct GOLFGAME_API FSavedPlacedItem
 
 	UPROPERTY()
 	FIntPoint gridPosition = FIntPoint::ZeroValue;
+
+	UPROPERTY()
+	int32 quarterTurns = 0;
 };
 
 UCLASS()

@@ -16,11 +16,6 @@ namespace
 			&& aPos.Y < bPos.Y + bSize.Y
 			&& aPos.Y + aSize.Y > bPos.Y;
 	}
-
-	FIntPoint FootprintOf(const UFurnitureItemData* item)
-	{
-		return FIntPoint(FMath::Max(1, item->footprintSize.X), FMath::Max(1, item->footprintSize.Y));
-	}
 }
 
 void UClubhouseSystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -99,39 +94,87 @@ bool UClubhouseSystem::UpgradeClubhouseTier(int32 cost)
 	return true;
 }
 
-bool UClubhouseSystem::PlaceItem(UFurnitureItemData* item, FName roomID, FIntPoint gridPosition)
+FIntPoint UClubhouseSystem::GetFootprint(const UFurnitureItemData* item, int32 quarterTurns)
+{
+	if (!item)
+	{
+		return FIntPoint(1, 1);
+	}
+	const FIntPoint size(FMath::Max(1, item->footprintSize.X), FMath::Max(1, item->footprintSize.Y));
+	return quarterTurns % 2 != 0 ? FIntPoint(size.Y, size.X) : size;
+}
+
+bool UClubhouseSystem::CanPlaceItem(const UFurnitureItemData* item, FName roomID, FIntPoint gridPosition, int32 quarterTurns) const
 {
 	if (!item || !builtRooms.Contains(roomID) || !item->roomTypes.Contains(roomID))
 	{
 		return false;
 	}
 
-	const FIntPoint newSize = FootprintOf(item);
+	const FIntPoint size = GetFootprint(item, quarterTurns);
+	const URoomData* room = GetRoomData(roomID);
+	if (room && room->gridSize.X > 0 && room->gridSize.Y > 0
+		&& (gridPosition.X < 0 || gridPosition.Y < 0 || gridPosition.X + size.X > room->gridSize.X || gridPosition.Y + size.Y > room->gridSize.Y))
+	{
+		return false;
+	}
 
-	// Conflict check first. Only after the whole loop passes do we charge and add.
 	for (const FPlacedItem& existing : placedItems)
 	{
-		if (existing.roomID != roomID || !existing.itemData)
-		{
-			continue;
-		}
-		if (RectsOverlap(gridPosition, newSize, existing.gridPosition, FootprintOf(existing.itemData)))
+		if (existing.roomID == roomID && existing.itemData
+			&& RectsOverlap(gridPosition, size, existing.gridPosition, GetFootprint(existing.itemData, existing.quarterTurns)))
 		{
 			return false;
 		}
 	}
+	return true;
+}
 
-	UGameInstance* gameInstance = GetGameInstance();
-	UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr;
-	if (!course || !course->TrySpendCash(item->cost))
+int32 UClubhouseSystem::GetComfort() const
+{
+	int32 total = 0;
+	for (const FPlacedItem& placed : placedItems)
+	{
+		total += placed.itemData ? placed.itemData->comfort : 0;
+	}
+	return total;
+}
+
+int32 UClubhouseSystem::GetDailyIncome(int32 guests) const
+{
+	// An empty room earns half of the average, a comfortable one twice the average.
+	const float comfort = FMath::Clamp(static_cast<float>(GetComfort()) / comfortForFullEffect, 0.0f, 1.0f);
+	return FMath::RoundToInt(FMath::Max(0, guests) * builtRooms.Num() * spendPerGuest * FMath::Lerp(0.5f, 2.0f, comfort));
+}
+
+float UClubhouseSystem::GetSatisfactionBonus() const
+{
+	return maxSatisfactionBonus * FMath::Clamp(static_cast<float>(GetComfort()) / comfortForFullEffect, 0.0f, 1.0f);
+}
+
+bool UClubhouseSystem::PlaceItem(UFurnitureItemData* item, FName roomID, FIntPoint gridPosition, int32 quarterTurns, bool isFree)
+{
+	// Every check first. Only when it fits do we charge and add.
+	if (!CanPlaceItem(item, roomID, gridPosition, quarterTurns))
 	{
 		return false;
+	}
+
+	if (!isFree)
+	{
+		UGameInstance* gameInstance = GetGameInstance();
+		UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr;
+		if (!course || !course->TrySpendCash(item->cost))
+		{
+			return false;
+		}
 	}
 
 	FPlacedItem placed;
 	placed.itemData = item;
 	placed.roomID = roomID;
 	placed.gridPosition = gridPosition;
+	placed.quarterTurns = quarterTurns % 4;
 	placedItems.Add(placed);
 	onItemPlaced.Broadcast(placed);
 	return true;
@@ -147,7 +190,7 @@ bool UClubhouseSystem::RemoveItem(FName roomID, FIntPoint gridPosition)
 			continue;
 		}
 		// A cell belongs to an item if it falls inside that item's footprint.
-		if (RectsOverlap(gridPosition, FIntPoint(1, 1), existing.gridPosition, FootprintOf(existing.itemData)))
+		if (RectsOverlap(gridPosition, FIntPoint(1, 1), existing.gridPosition, GetFootprint(existing.itemData, existing.quarterTurns)))
 		{
 			const FPlacedItem removed = existing;
 			placedItems.RemoveAt(i);
@@ -189,6 +232,7 @@ void UClubhouseSystem::WriteToSave(UGolfSaveGame& save) const
 		saved.itemData = TSoftObjectPtr<UFurnitureItemData>(placed.itemData.Get());
 		saved.roomID = placed.roomID;
 		saved.gridPosition = placed.gridPosition;
+		saved.quarterTurns = placed.quarterTurns;
 		save.placedItems.Add(saved);
 	}
 }
@@ -210,6 +254,7 @@ void UClubhouseSystem::ReadFromSave(const UGolfSaveGame& save)
 		placed.itemData = data;
 		placed.roomID = saved.roomID;
 		placed.gridPosition = saved.gridPosition;
+		placed.quarterTurns = saved.quarterTurns;
 		placedItems.Add(placed);
 	}
 }

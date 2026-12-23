@@ -2,6 +2,10 @@
 
 #include "World/GuestGolfer.h"
 #include "World/GolferPath.h"
+#include "Systems/CourseManager.h"
+#include "Systems/GolfAudioSubsystem.h"
+#include "Data/GolfData.h"
+#include "Engine/GameInstance.h"
 #include "Components/SplineComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -179,6 +183,19 @@ void AGuestGolfer::Tick(float deltaTime)
 
 	if (swingTime >= 0.0f)
 	{
+		// The swing sound starts with the club coming down, 0.25 s before it meets the ball.
+		const bool isPutt = nextStop == stops.Num() - 1;
+		const float soundTime = isPutt ? 0.92f : 0.68f;
+		if (swingTime < soundTime && swingTime + deltaTime >= soundTime)
+		{
+			// Driver off the tee on a par 4 or 5. Irons from the fairway and on par 3s.
+			const UGameInstance* gameInstance = GetGameInstance();
+			const UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr;
+			const UHoleData* hole = course ? course->GetHoleData(path->holeNumber) : nullptr;
+			const bool isDrive = nextStop == 0 && hole && hole->par >= 4;
+			UGolfAudioSubsystem::PlayAt(this, isPutt ? TEXT("golf_putt") : isDrive ? TEXT("golf_drive") : TEXT("golf_swing"),
+				GetActorLocation() + FVector(0.0f, 0.0f, 60.0f), isPutt ? 0.6f : 1.0f);
+		}
 		swingTime += deltaTime;
 		if (swingTime >= swingSeconds)
 		{

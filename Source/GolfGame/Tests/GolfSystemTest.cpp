@@ -327,6 +327,26 @@ void AGolfSystemTest::RunClubhouseTests()
 	ExpectTrue(TEXT("Remove stool at (1,1)"), clubhouse->RemoveItem(barId, FIntPoint(1, 1)));
 	ExpectTrue(TEXT("Remove same spot again fails"), !clubhouse->RemoveItem(barId, FIntPoint(1, 1)));
 	ExpectInt(TEXT("Items in Bar after removal"), 1, clubhouse->GetItemsInRoom(barId).Num());
+
+	// Floor limits, turning, putting something back for free, and what comfort earns.
+	bar->gridSize = FIntPoint(6, 4);
+	UFurnitureItemData* piano = NewObject<UFurnitureItemData>(this);
+	piano->itemID = FName(TEXT("piano"));
+	piano->cost = 100;
+	piano->comfort = 40;
+	piano->roomTypes.Add(barId);
+	piano->footprintSize = FIntPoint(2, 1);
+	ExpectTrue(TEXT("Piano fits at (4,0)"), clubhouse->CanPlaceItem(piano, barId, FIntPoint(4, 0), 0));
+	ExpectTrue(TEXT("Piano past the wall at (5,0) fails"), !clubhouse->CanPlaceItem(piano, barId, FIntPoint(5, 0), 0));
+	ExpectTrue(TEXT("Turned piano fits at (5,0)"), clubhouse->CanPlaceItem(piano, barId, FIntPoint(5, 0), 1));
+	ExpectTrue(TEXT("Turned piano onto the stool fails"), !clubhouse->CanPlaceItem(piano, barId, FIntPoint(2, 0), 1));
+	cash = course->GetPlayerCash();
+	ExpectTrue(TEXT("Put the piano back for free"), clubhouse->PlaceItem(piano, barId, FIntPoint(4, 2), 0, true));
+	ExpectInt(TEXT("Cash change from a free placement"), 0, course->GetPlayerCash() - cash);
+	ExpectInt(TEXT("Comfort"), 40, clubhouse->GetComfort());
+	ExpectInt(TEXT("Clubhouse income, 10 guests, 2 rooms, half comfort"), 50, clubhouse->GetDailyIncome(10));
+	ExpectTrue(TEXT("Remove the piano"), clubhouse->RemoveItem(barId, FIntPoint(5, 2)));
+	ExpectInt(TEXT("Comfort after removing it"), 0, clubhouse->GetComfort());
 }
 
 // ---------------------------------------------------------------- hazards

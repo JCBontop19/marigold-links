@@ -9,6 +9,7 @@
 #include "Systems/DayCycleSubsystem.h"
 #include "Data/GolfData.h"
 #include "UI/GolfUIStyle.h"
+#include "Systems/GolfAudioSubsystem.h"
 #include "Components/PanelWidget.h"
 #include "Components/ProgressBar.h"
 #include "Containers/Ticker.h"
@@ -159,7 +160,10 @@ static void FillPanel(const UGolfPanelBase* panel)
 		const FDayReport report = dayCycle->GetLastReport();
 		SetLabel(panel, TEXT("DayLabel"), FText::FromString(FString::Printf(TEXT("Day %d Report"), report.day)));
 		SetLabel(panel, TEXT("GuestLabel"), FText::AsNumber(report.guests));
-		SetLabel(panel, TEXT("RevenueLabel"), GolfUI::Dollars(report.revenue));
+		// Layouts without a clubhouse row get one combined figure, so the sum still adds up.
+		const bool hasClubhouseRow = panel->GetWidgetFromName(TEXT("ClubhouseLabel")) != nullptr;
+		SetLabel(panel, TEXT("RevenueLabel"), GolfUI::Dollars(report.revenue + (hasClubhouseRow ? 0 : report.clubhouseIncome)));
+		SetLabel(panel, TEXT("ClubhouseLabel"), GolfUI::Dollars(report.clubhouseIncome));
 		SetLabel(panel, TEXT("WagesLabel"), GolfUI::Dollars(-report.wages));
 		SetLabel(panel, TEXT("GoalsLabel"), GolfUI::Dollars(report.goalBonus));
 		SetLabel(panel, TEXT("NetLabel"), GolfUI::Dollars(report.net));
@@ -227,6 +231,7 @@ UGolfPanelBase* UGolfUIManager::ShowPanel(TSubclassOf<UGolfPanelBase> panelClass
 	AnimatePanel(panel);
 
 	SetHudVisible(false);
+	UGolfAudioSubsystem::Play(world, TEXT("ui_open"));
 
 	FInputModeUIOnly inputMode;
 	inputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
@@ -252,6 +257,7 @@ void UGolfUIManager::CloseActivePanel()
 	if (world)
 	{
 		UGameplayStatics::SetGamePaused(world, false);
+		UGolfAudioSubsystem::Play(world, TEXT("ui_close"));
 		if (APlayerController* controller = UGameplayStatics::GetPlayerController(world, 0))
 		{
 			controller->SetInputMode(FInputModeGameOnly());

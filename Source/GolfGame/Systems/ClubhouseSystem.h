@@ -57,10 +57,36 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Clubhouse")
 	bool UpgradeClubhouseTier(int32 cost);
 
+	// --- Tuning ---
+	static constexpr int32 renovationCost = 600;           // clubhouse tier 0 to 1, which the bar needs
+	static constexpr int32 comfortForFullEffect = 80;      // more furniture than this only looks nice
+	static constexpr float spendPerGuest = 2.0f;           // dollars per open room at average comfort
+	static constexpr float maxSatisfactionBonus = 0.05f;
+
+	// Built room, item allowed there, inside the floor grid, and not on top of something else.
+	// Cash is not checked.
+	UFUNCTION(BlueprintPure, Category = "Clubhouse")
+	bool CanPlaceItem(const UFurnitureItemData* item, FName roomID, FIntPoint gridPosition, int32 quarterTurns = 0) const;
+
+	// Footprint after turning: odd quarter turns swap the sides. Never smaller than 1 x 1.
+	static FIntPoint GetFootprint(const UFurnitureItemData* item, int32 quarterTurns);
+
+	// Comfort of everything placed so far.
+	UFUNCTION(BlueprintPure, Category = "Clubhouse")
+	int32 GetComfort() const;
+
+	// What this many guests spend in the kitchen and bar in a day. 0 while both are shut.
+	UFUNCTION(BlueprintPure, Category = "Clubhouse")
+	int32 GetDailyIncome(int32 guests) const;
+
+	// Added to every hole's satisfaction, 0 to maxSatisfactionBonus.
+	UFUNCTION(BlueprintPure, Category = "Clubhouse")
+	float GetSatisfactionBonus() const;
+
 	// Fails if: room not built, item not allowed in this room, footprint overlaps an
-	// existing item, or the player cannot afford it.
+	// existing item, or the player cannot afford it. isFree puts back something already paid for.
 	UFUNCTION(BlueprintCallable, Category = "Clubhouse")
-	bool PlaceItem(UFurnitureItemData* item, FName roomID, FIntPoint gridPosition);
+	bool PlaceItem(UFurnitureItemData* item, FName roomID, FIntPoint gridPosition, int32 quarterTurns = 0, bool isFree = false);
 
 	// Removes the item occupying that grid cell. No refund.
 	UFUNCTION(BlueprintCallable, Category = "Clubhouse")

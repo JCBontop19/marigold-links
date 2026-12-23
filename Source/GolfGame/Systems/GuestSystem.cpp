@@ -4,6 +4,7 @@
 #include "Systems/CourseManager.h"
 #include "Systems/HazardSystem.h"
 #include "Systems/GardenSystem.h"
+#include "Systems/ClubhouseSystem.h"
 #include "Data/GolfData.h"
 #include "Data/GolfSaveGame.h"
 #include "Engine/GameInstance.h"
@@ -55,6 +56,11 @@ float UGuestSystem::GetHoleSatisfaction(int32 holeNumber) const
 	if (const UGardenSystem* garden = gameInstance ? gameInstance->GetSubsystem<UGardenSystem>() : nullptr)
 	{
 		score += garden->GetSatisfactionModifier(holeNumber);
+	}
+	// A comfortable clubhouse puts everyone in a better mood.
+	if (const UClubhouseSystem* clubhouse = gameInstance ? gameInstance->GetSubsystem<UClubhouseSystem>() : nullptr)
+	{
+		score += clubhouse->GetSatisfactionBonus();
 	}
 	return FMath::Clamp(score, 0.0f, 1.0f);
 }

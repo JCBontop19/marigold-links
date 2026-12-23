@@ -5,6 +5,7 @@
 #include "Systems/CourseManager.h"
 #include "Systems/StaffSystem.h"
 #include "Systems/GuestSystem.h"
+#include "Systems/ClubhouseSystem.h"
 #include "Systems/HazardSystem.h"
 #include "Systems/GardenSystem.h"
 #include "Systems/GoalSystem.h"
@@ -143,7 +144,10 @@ void UDayCycleSubsystem::RunCloseProcessing()
 	UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>();
 	const int32 goalBonus = goals ? goals->EvaluateDay(guestResult) : 0;
 
-	const int32 net = revenue - wages + goalBonus;
+	const UClubhouseSystem* clubhouse = gameInstance->GetSubsystem<UClubhouseSystem>();
+	const int32 clubhouseIncome = clubhouse ? clubhouse->GetDailyIncome(guestResult.guests) : 0;
+
+	const int32 net = revenue + clubhouseIncome - wages + goalBonus;
 	course->AddCash(net);
 
 	FDayReport report;
@@ -152,6 +156,7 @@ void UDayCycleSubsystem::RunCloseProcessing()
 	report.wages = wages;
 	report.net = net;
 	report.goalBonus = goalBonus;
+	report.clubhouseIncome = clubhouseIncome;
 	report.guests = guestResult.guests;
 	report.satisfaction = guestResult.satisfaction;
 	report.reputation = guestSystem->GetReputation();   // includes any goal bonus

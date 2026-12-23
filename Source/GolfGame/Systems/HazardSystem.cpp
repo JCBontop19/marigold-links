@@ -1,6 +1,7 @@
 // HazardSystem.cpp
 
 #include "Systems/HazardSystem.h"
+#include "Systems/GolfAudioSubsystem.h"
 #include "Systems/CourseManager.h"
 #include "Data/GolfData.h"
 #include "Data/GolfSaveGame.h"
@@ -116,6 +117,7 @@ bool UHazardSystem::RakeSand(int32 holeNumber)
 	}
 	state->sandNeedsRaking = false;
 	UE_LOG(LogTemp, Display, TEXT("[Hazards] hole %d bunker raked"), holeNumber);
+	UGolfAudioSubsystem::Play(GetGameInstance(), TEXT("rake_sand"));
 	onHazardChanged.Broadcast(holeNumber);
 	onHazardTended.Broadcast(holeNumber);
 	return true;
@@ -130,6 +132,7 @@ bool UHazardSystem::CleanWater(int32 holeNumber)
 	}
 	state->waterCondition = 1.0f;
 	UE_LOG(LogTemp, Display, TEXT("[Hazards] hole %d water cleaned"), holeNumber);
+	UGolfAudioSubsystem::Play(GetGameInstance(), TEXT("clean_water"));
 	onHazardChanged.Broadcast(holeNumber);
 	onHazardTended.Broadcast(holeNumber);
 	return true;

@@ -16,30 +16,32 @@ Everything floated during design and build sessions that isn't built yet. Rewrit
 - [x] Remove the temporary viewing platform; PlayerStart on the ground near the clubhouse
 - [x] Hazards behave as hazards (Nov 28, hazard spot boxes now block the player, raking and cleaning still work from the edge): block the player from wading into ponds (or add a penalty trigger), keep the player out of bunkers except to rake
 - [ ] Town scene with a hardware store for equipment purchases (or a stand at the clubhouse if scope needs trimming)
-- [ ] Ambient audio (birds, wind, mower) and a warm music loop
+- [x] Ambient audio: birds, wind, water, night, mower (Dec 23)
+- [ ] A warm music loop
 
 ## Mowing and Maintenance (hands-on loop)
 
 - [ ] **Course condition from coverage:** working on all nine holes (`HoleCoverageZone`, `CourseCoverageSubsystem`); satisfaction and revenue now read the condition (Nov 15); still to do: tune restore strength and the guest numbers by feel
 - [ ] Equipment tiers change the mower (cut width, speed) and unlock new tools (weed whacker, aerator, sprayer)
 - [x] Hazard system (Nov 24): C++ system, satisfaction penalty, save, bunker raking and pond cleaning, all 11 spots placed, HUD counter. 
-- [ ] Grass tufts on neglected holes, player collects them
-- [ ] Compost bin: raw grass converts over time; compost spent on flower beds (ties into the `flowerBedTheme` field)
-- [ ] Open design question: does collecting overgrowth also restore the hole's condition, or are they independent systems?
-- [ ] Mower visuals and feel: sound, vibration or camera bob, trail-edge polish on the stripes
+- [x] Weeds on neglected holes, player pulls them (Dec 22)
+- [x] Compost from pulled weeds, spent on marigold beds (Dec 22). A bin that converts grass over time is still open
+- [x] Design question settled: each weed pulled restores 2% of the hole's rough
+- [x] Mower models, engine sound, vibration and lean (Dec 23)
+- [ ] Trail-edge polish on the stripes
 - [ ] Soften the stripe edge and calm the neon mown colors in `M_Turf`
 
 ## Clubhouse
 
-- [ ] Build real Kitchen and Bar room contents once they're unlockable
-- [ ] Furniture placement UI (the `PlaceItem` / `RemoveItem` backend exists)
+- [x] Real Kitchen and Bar room contents (Dec 23)
+- [x] Furniture placing, moving and selling (Dec 23)
 - [ ] Locked-room signs
 
 ## Office and Staff
 
 - [x] Applications desk and panel: two applicants, hire one, reject the other
-- [ ] More `ApplicationPairData` pairs authored
-- [ ] Browse-the-rejected-pile UI (`rejectedApplicants` already stores everyone passed over)
+- [x] More `ApplicationPairData` pairs authored (six)
+- [x] Browse-the-rejected-pile UI (staff board)
 - [ ] Walkie-talkie UI: roster with role and assigned hole, "page" action, assign and fire from the panel
 - [ ] Currently only Groundskeeper hires do anything (see Staff Depth)
 
@@ -49,7 +51,7 @@ Everything floated during design and build sessions that isn't built yet. Rewrit
 - [ ] Placement-matching: staff perform better when placed in a role or area that fits their skills
 - [ ] Staff promotion: pay to raise a staff member's skill ceiling
 - [ ] Pro Shop and Instructor roles do something
-- [ ] Morale affects performance, wages or quitting (it only decreases from the midnight penalty today)
+- [x] Morale affects performance and recovers daily (Dec 22); wages and quitting still open
 - [ ] Visible staff models and simple pathfinding (optional, only if wanted)
 
 ## UI
@@ -65,7 +67,7 @@ Everything floated during design and build sessions that isn't built yet. Rewrit
 
 - [ ] Movement speed upgrades as a progression system
 - [ ] First-person hands and mower animation (the player has no body or hands yet)
-- [ ] Footstep sounds that change with surface (fairway, rough, gravel path, sand)
+- [x] Footstep sounds that change with surface: grass, path, bridge, indoors (Dec 23)
 
 ## Systems and Tech
 
@@ -84,7 +86,7 @@ Everything floated during design and build sessions that isn't built yet. Rewrit
 ## Not Started At All (from the original GDD, broader scope)
 
 - [x] Guest counts and revenue (numbers only, `UGuestSystem`, Nov 15)
-- [ ] Guest NPC actors walking the course
+- [x] Guest NPC actors walking the course (Dec 22)
 - [x] Guest satisfaction system with persistent reputation (Nov 15). To do: amenities and hazards feeding satisfaction, member tiers
 - [ ] Tournaments
 - [ ] Swing minigame (lessons, tournaments, testing holes)
@@ -104,3 +106,17 @@ Everything floated during design and build sessions that isn't built yet. Rewrit
 ---
 
 *Living document. Add new ideas here as they come up, check off or delete things as they get built.*
+
+### Added Dec 22 (after the course redesign)
+
+- Performance: about 51-60 fps in a 2906 x 1388 Play window (capped at 60 there). Do the performance pass before adding more detail.
+- Delete `Lvl_Course_Old` once the new course has been played for a while.
+- UI: controller support for menus.
+
+## Added Dec 23
+
+- [ ] **Weather:** rainy, windy, sunny, snowy, and so on. Decides how many golfers show up. The calm and gusty wind sounds are ready for it
+- [ ] **Balance the later game:** with all nine holes open and nobody looking after them, a day still makes about $850. Neglect should hurt more, or late purchases should cost more
+- [ ] A real cork board model for the staff board (it's a plain brown panel)
+- [ ] The pro shop room sells something
+- [ ] First-person hands on the mower handles and steering wheels

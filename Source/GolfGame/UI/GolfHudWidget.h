@@ -58,5 +58,8 @@ private:
 	void HandleDayEnded();
 
 	UFUNCTION()
+	void HandleRoomBuilt(FName roomID);
+
+	UFUNCTION()
 	void HandleCashChanged(int32 newCash);
 };

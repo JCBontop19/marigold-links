@@ -9,6 +9,8 @@
 #include "Data/GolfTypes.h"
 #include "GolfData.generated.h"
 
+class UStaticMesh;
+
 UCLASS(BlueprintType)
 class GOLFGAME_API UHoleData : public UPrimaryDataAsset
 {
@@ -164,6 +166,19 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Room")
 	int32 buildCost = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Room", meta = (MultiLine = "true"))
+	FText description;
+
+	// ---- Furniture floor: a grid of square cells. gridOrigin is the world position (cm, on the floor)
+	// of the corner of cell (0, 0). A grid size of 0 means "no limits" (used by the tests).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Floor")
+	FVector gridOrigin = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Floor")
+	FIntPoint gridSize = FIntPoint::ZeroValue;
+
+	static constexpr float cellSizeCm = 120.0f;
 };
 
 UCLASS(BlueprintType)
@@ -187,6 +202,14 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Furniture")
 	FIntPoint footprintSize = FIntPoint(1, 1);
+
+	// Its origin is the middle of the footprint, on the floor.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Furniture")
+	TObjectPtr<UStaticMesh> mesh;
+
+	// How much nicer it makes the clubhouse. Guests spend more in a comfortable room.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Furniture")
+	int32 comfort = 0;
 };
 
 // One asset that lists every definition, so the subsystems never hardcode filenames

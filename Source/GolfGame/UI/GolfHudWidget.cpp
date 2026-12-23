@@ -7,6 +7,10 @@
 #include "Systems/HazardSystem.h"
 #include "Interaction/InteractionComponent.h"
 #include "UI/GolfUIStyle.h"
+#include "UI/GolfPrefs.h"
+#include "Systems/ClubhouseSystem.h"
+#include "Data/GolfData.h"
+#include "World/ClubhouseDecorSubsystem.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/ProgressBar.h"
@@ -40,6 +44,8 @@ struct FHudMotion
 	int32 lastCash = 0;
 	int32 lastMask = -1;
 	int32 isDay = -1;
+	int32 hudStyle = -1;     // the settings choice that is on screen now, -1 = put it on again
+	TMap<FName, FLinearColor> plateColors;
 };
 static FHudMotion motion;
 
@@ -84,6 +90,33 @@ static void PaintPhasePill(const UUserWidget* widget)
 	}
 }
 
+// Settings > On-screen info. Background keeps the plates, Transparent hides them, and Bordered hides
+// them and puts a dark edge on the letters.
+static void ApplyHudStyle(const UUserWidget* widget, int32 style)
+{
+	for (const TCHAR* name : { TEXT("HudPlate"), TEXT("GoalsCard"), TEXT("PromptPill"), TEXT("BannerSubPill") })
+	{
+		if (UBorder* plate = Cast<UBorder>(widget->GetWidgetFromName(name)))
+		{
+			const FLinearColor original = motion.plateColors.FindOrAdd(name, plate->GetBrushColor());
+			plate->SetBrushColor(style == 0 ? original : FLinearColor(original.R, original.G, original.B, 0.0f));
+		}
+	}
+	// These three sit on art of their own in every style.
+	const TSet<FName> keep = { TEXT("PhaseText"), TEXT("KeyText"), TEXT("BannerTitle") };
+	if (widget->WidgetTree)
+	{
+		widget->WidgetTree->ForEachWidget([&keep, style](UWidget* child)
+		{
+			UTextBlock* block = Cast<UTextBlock>(child);
+			if (block && !keep.Contains(block->GetFName()))
+			{
+				GolfUI::Outline(block, style == 2 ? GolfUI::hudOutline : 0);
+			}
+		});
+	}
+}
+
 // Runs every frame, also while the game is paused.
 static bool TickHud(TWeakObjectPtr<UUserWidget> weakHud, float deltaTime)
 {
@@ -125,6 +158,12 @@ static bool TickHud(TWeakObjectPtr<UUserWidget> weakHud, float deltaTime)
 		return true;   // a panel is open: hold every animation until it closes
 	}
 
+	if (motion.hudStyle != FGolfPrefs::Get().hudStyle)
+	{
+		motion.hudStyle = FGolfPrefs::Get().hudStyle;
+		ApplyHudStyle(hud, motion.hudStyle);
+	}
+
 	// Sun, moon, and how much of the day has gone (5 AM to midnight).
 	if (const UDayCycleSubsystem* dayCycle = GetDayCycleFor(hud))
 	{
@@ -154,6 +193,12 @@ static bool TickHud(TWeakObjectPtr<UUserWidget> weakHud, float deltaTime)
 	const APawn* pawn = hud->GetOwningPlayerPawn();
 	const UInteractionComponent* interaction = pawn ? pawn->FindComponentByClass<UInteractionComponent>() : nullptr;
 	FString prompt = interaction ? interaction->GetCurrentPrompt().ToString() : FString();
+	if (const UClubhouseDecorSubsystem* decor = world->GetSubsystem<UClubhouseDecorSubsystem>())
+	{
+		// Holding furniture: its instructions replace whatever the player happens to look at.
+		const FString decorPrompt = decor->GetHudPrompt(!prompt.IsEmpty()).ToString();
+		prompt = decorPrompt.IsEmpty() ? prompt : decorPrompt;
+	}
 	const bool canPress = prompt.RemoveFromStart(TEXT("Press E to "));
 	if (canPress && !prompt.IsEmpty())
 	{
@@ -241,6 +286,10 @@ void UGolfHudWidget::NativeConstruct()
 		{
 			garden->onGardenChanged.AddDynamic(this, &UGolfHudWidget::HandleGardenChanged);
 		}
+		if (UClubhouseSystem* clubhouse = gameInstance->GetSubsystem<UClubhouseSystem>())
+		{
+			clubhouse->onRoomBuilt.AddDynamic(this, &UGolfHudWidget::HandleRoomBuilt);
+		}
 	}
 	RefreshGoals();
 
@@ -287,6 +336,7 @@ void UGolfHudWidget::RefreshGoals()
 	ShowWidget(this, TEXT("CompostRow"), garden->GetCompost() > 0);
 	SetWidgetText(this, TEXT("CompostText"), FText::FromString(FString::Printf(TEXT("Compost: %d"), garden->GetCompost())));
 	ShowWidget(this, TEXT("GoalsCard"), today.Num() > 0 || garden->GetCompost() > 0);
+	motion.hudStyle = -1;   // the rows are new text
 }
 
 void UGolfHudWidget::HandleGardenChanged(int32 holeNumber)
@@ -305,6 +355,10 @@ void UGolfHudWidget::NativeDestruct()
 		if (UGardenSystem* garden = gameInstance->GetSubsystem<UGardenSystem>())
 		{
 			garden->onGardenChanged.RemoveDynamic(this, &UGolfHudWidget::HandleGardenChanged);
+		}
+		if (UClubhouseSystem* clubhouse = gameInstance->GetSubsystem<UClubhouseSystem>())
+		{
+			clubhouse->onRoomBuilt.RemoveDynamic(this, &UGolfHudWidget::HandleRoomBuilt);
 		}
 	}
 	if (UDayCycleSubsystem* dayCycle = GetDayCycleFor(this))
@@ -376,6 +430,16 @@ void UGolfHudWidget::HandlePhaseChanged(EDayPhase newPhase)
 		break;
 	}
 	OnStateChanged();
+}
+
+void UGolfHudWidget::HandleRoomBuilt(FName roomID)
+{
+	const UGameInstance* gameInstance = UGameplayStatics::GetGameInstance(this);
+	const UClubhouseSystem* clubhouse = gameInstance ? gameInstance->GetSubsystem<UClubhouseSystem>() : nullptr;
+	if (const URoomData* room = clubhouse ? clubhouse->GetRoomData(roomID) : nullptr)
+	{
+		ShowBanner(this, FString::Printf(TEXT("%s is open!"), *room->displayName.ToString()), TEXT("Pick furniture at the catalogue stand"));
+	}
 }
 
 void UGolfHudWidget::HandleDayEnded()
