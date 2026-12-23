@@ -5,6 +5,200 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Systems/CourseManager.h"
+#include "Systems/DayCycleSubsystem.h"
+#include "Data/GolfData.h"
+#include "UI/GolfUIStyle.h"
+#include "Components/PanelWidget.h"
+#include "Components/ProgressBar.h"
+#include "Containers/Ticker.h"
+
+// ---------------------------------------------------------------- Filling in the panels
+// The Widget Blueprints own the layout and the buttons. These write the nicer wording, bars, and
+// icons into widgets found by name, and skip any that a layout does not have.
+
+static void SetLabel(const UUserWidget* widget, const TCHAR* name, const FText& text)
+{
+	if (UTextBlock* block = Cast<UTextBlock>(widget->GetWidgetFromName(name)))
+	{
+		block->SetText(text);
+	}
+}
+
+static void SetBar(const UUserWidget* widget, const TCHAR* name, float percent)
+{
+	if (UProgressBar* bar = Cast<UProgressBar>(widget->GetWidgetFromName(name)))
+	{
+		bar->SetPercent(FMath::Clamp(percent, 0.0f, 1.0f));
+	}
+}
+
+static FText Percent(float value)
+{
+	return FText::FromString(FString::Printf(TEXT("%d%%"), FMath::RoundToInt(value * 100.0f)));
+}
+
+// Button wording. A button that cannot be pressed gets dark text, because it turns grey.
+static void SetButtonLabel(const UUserWidget* widget, const TCHAR* name, const FText& text, bool canPress)
+{
+	if (UTextBlock* block = Cast<UTextBlock>(widget->GetWidgetFromName(name)))
+	{
+		block->SetText(text);
+		block->SetColorAndOpacity(FSlateColor(canPress ? FLinearColor::White : GolfUI::Hex(TEXT("2E2013"))));
+	}
+}
+
+// "Hire  $50", or how much is still missing.
+static FText PriceLabel(const TCHAR* verb, int32 price, int32 cash)
+{
+	return cash >= price
+		? FText::FromString(FString::Printf(TEXT("%s  %s"), verb, *GolfUI::Dollars(price).ToString()))
+		: FText::FromString(FString::Printf(TEXT("Need %s more"), *GolfUI::Dollars(price - cash).ToString()));
+}
+
+template <typename T>
+static T* GetRowData(const UUserWidget* row, const TCHAR* variable)
+{
+	const FObjectProperty* property = FindFProperty<FObjectProperty>(row->GetClass(), variable);
+	return property ? Cast<T>(property->GetObjectPropertyValue_InContainer(row)) : nullptr;
+}
+
+static void FillHoleRow(const UUserWidget* row, const UHoleData* hole, const UGolfPanelBase* panel, const UCourseManager* course)
+{
+	FString mower = TEXT("Any mower will do");
+	for (const UEquipmentData* equipment : panel->GetEquipmentForSale())
+	{
+		if (hole->requiredEquipmentTier > 0 && equipment->tier == hole->requiredEquipmentTier)
+		{
+			mower = FString::Printf(TEXT("%s the %s"), course->GetOwnedEquipmentTier() >= equipment->tier ? TEXT("You have") : TEXT("Needs"),
+				*equipment->equipmentName.ToString().ToLower());
+		}
+	}
+	SetLabel(row, TEXT("InfoLabel"), hole->displayName);
+	SetLabel(row, TEXT("RowNumber"), FText::AsNumber(hole->holeNumber));
+	SetLabel(row, TEXT("RowSub"), FText::FromString(FString::Printf(TEXT("Par %d.  %s"), hole->par, *mower)));
+	SetButtonLabel(row, TEXT("Unlock"), course->GetOwnedEquipmentTier() >= hole->requiredEquipmentTier
+		? PriceLabel(TEXT("Unlock"), hole->unlockCost, course->GetPlayerCash()) : GolfUI::Dollars(hole->unlockCost),
+		course->CanUnlockHole(hole->holeNumber));
+}
+
+static void FillEquipmentRow(const UUserWidget* row, const UEquipmentData* equipment, const UCourseManager* course)
+{
+	FString holes;
+	for (const UHoleData* hole : course->GetAllHoleData())
+	{
+		if (hole && hole->countsForRevenue && hole->requiredEquipmentTier == equipment->tier && equipment->tier > 0)
+		{
+			holes += (holes.IsEmpty() ? TEXT("") : TEXT(", ")) + FString::FromInt(hole->holeNumber);
+		}
+	}
+	SetLabel(row, TEXT("InfoLabel"), FText::FromString(equipment->equipmentName.ToString()));
+	SetLabel(row, TEXT("RowSub"), FText::FromString(holes.IsEmpty() ? FString(TEXT("Where every greenkeeper starts")) : TEXT("Lets you open holes ") + holes));
+	SetButtonLabel(row, TEXT("Buy"), equipment->tier <= course->GetOwnedEquipmentTier()
+		? FText::FromString(TEXT("Owned")) : PriceLabel(TEXT("Buy"), equipment->cost, course->GetPlayerCash()),
+		equipment->tier > course->GetOwnedEquipmentTier() && course->GetPlayerCash() >= equipment->cost);
+	if (UImage* icon = Cast<UImage>(row->GetWidgetFromName(TEXT("RowIcon"))))
+	{
+		icon->SetBrush(GolfUI::Picture(FString::Printf(TEXT("Ico_Mower%d"), FMath::Clamp(equipment->tier, 0, 3)), 64.0f));
+	}
+}
+
+// Rows are rebuilt after every purchase, so this looks for ones that still have an empty RowSub.
+static void FillRows(const UGolfPanelBase* panel)
+{
+	const UCourseManager* course = panel->GetCourseManager();
+	const UPanelWidget* list = Cast<UPanelWidget>(panel->GetWidgetFromName(TEXT("ListContainer")));
+	if (!list || !course)
+	{
+		return;
+	}
+	SetLabel(panel, TEXT("CashLabel"), GolfUI::Dollars(course->GetPlayerCash()));
+	for (UWidget* child : list->GetAllChildren())
+	{
+		const UUserWidget* row = Cast<UUserWidget>(child);
+		const UTextBlock* sub = row ? Cast<UTextBlock>(row->GetWidgetFromName(TEXT("RowSub"))) : nullptr;
+		if (!sub || !sub->GetText().IsEmpty())
+		{
+			continue;
+		}
+		if (const UHoleData* hole = GetRowData<UHoleData>(row, TEXT("Hole")))
+		{
+			FillHoleRow(row, hole, panel, course);
+		}
+		else if (const UEquipmentData* equipment = GetRowData<UEquipmentData>(row, TEXT("Equipment")))
+		{
+			FillEquipmentRow(row, equipment, course);
+		}
+	}
+}
+
+static void FillApplicant(const UUserWidget* panel, const UStaffData* staff, const FString& side, int32 cash)
+{
+	if (!staff)
+	{
+		return;
+	}
+	SetLabel(panel, *FString::Printf(TEXT("Applicant%sLabel"), *side), FText::FromString(staff->staffName.ToString()));
+	SetLabel(panel, *FString::Printf(TEXT("Skill%s"), *side), Percent(staff->skillLevel));
+	SetLabel(panel, *FString::Printf(TEXT("Wage%s"), *side), FText::FromString(GolfUI::Dollars(staff->dailyWage).ToString() + TEXT(" a day")));
+	SetBar(panel, *FString::Printf(TEXT("SkillBar%s"), *side), staff->skillLevel);
+	SetButtonLabel(panel, *FString::Printf(TEXT("Hire%s"), *side), PriceLabel(TEXT("Hire"), staff->hireCost, cash), cash >= staff->hireCost);
+}
+
+static void FillPanel(const UGolfPanelBase* panel)
+{
+	const UCourseManager* course = panel->GetCourseManager();
+	if (const UApplicationPairData* pair = Cast<UApplicationPairData>(panel->panelContext))
+	{
+		FillApplicant(panel, pair->applicantA, TEXT("A"), course ? course->GetPlayerCash() : 0);
+		FillApplicant(panel, pair->applicantB, TEXT("B"), course ? course->GetPlayerCash() : 0);
+	}
+	const UDayCycleSubsystem* dayCycle = panel->GetDayCycle();
+	if (dayCycle && panel->GetWidgetFromName(TEXT("NetLabel")))
+	{
+		const FDayReport report = dayCycle->GetLastReport();
+		SetLabel(panel, TEXT("DayLabel"), FText::FromString(FString::Printf(TEXT("Day %d Report"), report.day)));
+		SetLabel(panel, TEXT("GuestLabel"), FText::AsNumber(report.guests));
+		SetLabel(panel, TEXT("RevenueLabel"), GolfUI::Dollars(report.revenue));
+		SetLabel(panel, TEXT("WagesLabel"), GolfUI::Dollars(-report.wages));
+		SetLabel(panel, TEXT("GoalsLabel"), GolfUI::Dollars(report.goalBonus));
+		SetLabel(panel, TEXT("NetLabel"), GolfUI::Dollars(report.net));
+		SetLabel(panel, TEXT("SatisfactionLabel"), Percent(report.satisfaction));
+		SetLabel(panel, TEXT("ReputationLabel"), Percent(report.reputation));
+		SetBar(panel, TEXT("SatisfactionBar"), report.satisfaction);
+		SetBar(panel, TEXT("ReputationBar"), report.reputation);
+		if (UTextBlock* net = Cast<UTextBlock>(panel->GetWidgetFromName(TEXT("NetLabel"))))
+		{
+			net->SetColorAndOpacity(FSlateColor(report.net >= 0 ? GolfUI::Leaf() : GolfUI::Terracotta()));
+		}
+	}
+	FillRows(panel);
+}
+
+// Pops the card in, then keeps the rows filled. Uses the core ticker because the game is paused.
+static void AnimatePanel(UGolfPanelBase* panel)
+{
+	panel->SetRenderOpacity(0.0f);
+	const TSharedRef<float> age = MakeShared<float>(0.0f);
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
+		[weakPanel = TWeakObjectPtr<UGolfPanelBase>(panel), age](float deltaTime)
+		{
+			UGolfPanelBase* open = weakPanel.Get();
+			if (!open || !open->IsInViewport())
+			{
+				return false;
+			}
+			*age += FMath::Min(deltaTime, 0.05f);
+			const float in = FMath::Clamp(*age / 0.28f, 0.0f, 1.0f) - 1.0f;
+			open->SetRenderOpacity(FMath::Clamp(*age / 0.14f, 0.0f, 1.0f));
+			if (UWidget* card = open->GetWidgetFromName(TEXT("Card")))
+			{
+				card->SetRenderScale(FVector2D(0.86 + 0.14 * (1.0 + 2.7 * in * in * in + 1.7 * in * in)));
+			}
+			FillRows(open);
+			return true;
+		}));
+}
 
 UGolfPanelBase* UGolfUIManager::ShowPanel(TSubclassOf<UGolfPanelBase> panelClass, UObject* context)
 {
@@ -29,6 +223,8 @@ UGolfPanelBase* UGolfUIManager::ShowPanel(TSubclassOf<UGolfPanelBase> panelClass
 	activePanel = panel;
 	panel->AddToViewport(10);
 	panel->InitPanel(context);
+	FillPanel(panel);
+	AnimatePanel(panel);
 
 	SetHudVisible(false);
 

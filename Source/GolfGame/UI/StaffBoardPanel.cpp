@@ -14,29 +14,10 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
-
-namespace
-{
-	const FLinearColor ink(0.05f, 0.09f, 0.06f);
-
-	UTextBlock* MakeText(UWidgetTree* tree, const FText& text, int32 size)
-	{
-		UTextBlock* block = tree->ConstructWidget<UTextBlock>();
-		block->SetText(text);
-		FSlateFontInfo font = block->GetFont();
-		font.Size = size;
-		block->SetFont(font);
-		block->SetColorAndOpacity(FSlateColor(ink));
-		return block;
-	}
-
-	UButton* MakeButton(UWidgetTree* tree, const FText& text)
-	{
-		UButton* button = tree->ConstructWidget<UButton>();
-		button->AddChild(MakeText(tree, text, 16));
-		return button;
-	}
-}
+#include "Components/ProgressBar.h"
+#include "Components/ScrollBox.h"
+#include "Components/SizeBox.h"
+#include "UI/GolfUIStyle.h"
 
 // ---------------------------------------------------------------- Row
 
@@ -52,8 +33,12 @@ TSharedRef<SWidget> UStaffBoardRow::RebuildWidget()
 	const UStaffSystem* system = board ? board->GetStaffSystem() : nullptr;
 	if (WidgetTree && !WidgetTree->RootWidget && staff && system)
 	{
+		UBorder* card = WidgetTree->ConstructWidget<UBorder>();
+		card->SetBrush(GolfUI::Box(TEXT("UI_Row"), FVector2D(64.0, 64.0), FMargin(0.25f)));
+		card->SetPadding(FMargin(20.0f, 10.0f));
+		WidgetTree->RootWidget = card;
 		UHorizontalBox* row = WidgetTree->ConstructWidget<UHorizontalBox>();
-		WidgetTree->RootWidget = row;
+		card->AddChild(row);
 		auto add = [row](UWidget* child, bool fill)
 		{
 			UHorizontalBoxSlot* boxSlot = row->AddChildToHorizontalBox(child);
@@ -65,31 +50,60 @@ TSharedRef<SWidget> UStaffBoardRow::RebuildWidget()
 			}
 		};
 
+		// Same person, same portrait.
+		add(GolfUI::Image(WidgetTree, GetTypeHash(staff->staffName.ToString()) % 2 ? TEXT("Ico_PersonA") : TEXT("Ico_PersonB"), 54.0f), false);
+		UVerticalBox* about = WidgetTree->ConstructWidget<UVerticalBox>();
+		add(about, true);
+		about->AddChildToVerticalBox(GolfUI::Text(WidgetTree, FText::FromString(staff->staffName.ToString()), 21, true));
+
 		const int32 skill = FMath::RoundToInt(staff->skillLevel * 100.0f);
 		if (const FStaffState* state = isHired ? system->FindStaffState(staff) : nullptr)
 		{
-			add(MakeText(WidgetTree, FText::Format(NSLOCTEXT("Staff", "Hired", "{0}   Skill {1}%   Morale {2}%   ${3} a day"),
-				staff->staffName, skill, FMath::RoundToInt(state->morale * 100.0f), staff->dailyWage), 16), true);
+			about->AddChildToVerticalBox(GolfUI::Text(WidgetTree, FText::Format(NSLOCTEXT("Staff", "Hired", "Skill {0}%.  ${1} a day"),
+				skill, staff->dailyWage), 14, false, GolfUI::SoftInk()));
 
-			UButton* previous = MakeButton(WidgetTree, FText::FromString(TEXT("<")));
+			UVerticalBox* mood = WidgetTree->ConstructWidget<UVerticalBox>();
+			mood->AddChildToVerticalBox(GolfUI::Text(WidgetTree, FText::Format(NSLOCTEXT("Staff", "Morale", "Morale {0}%"),
+				FMath::RoundToInt(state->morale * 100.0f)), 14, false, GolfUI::SoftInk()));
+			USizeBox* barSize = WidgetTree->ConstructWidget<USizeBox>();
+			barSize->SetWidthOverride(120.0f);
+			barSize->SetHeightOverride(12.0f);
+			UProgressBar* bar = WidgetTree->ConstructWidget<UProgressBar>();
+			FProgressBarStyle barStyle;
+			barStyle.BackgroundImage = GolfUI::Box(TEXT("UI_Round"), FVector2D(12.0, 12.0), FMargin(0.4f));
+			barStyle.BackgroundImage.TintColor = FSlateColor(GolfUI::Hex(TEXT("D9C08A")));
+			barStyle.FillImage = GolfUI::Box(TEXT("UI_Round"), FVector2D(12.0, 12.0), FMargin(0.4f));
+			bar->SetWidgetStyle(barStyle);
+			bar->SetPercent(state->morale);
+			bar->SetFillColorAndOpacity(state->morale >= 0.6f ? GolfUI::Hex(TEXT("7FB548")) : state->morale >= 0.3f ? GolfUI::Hex(TEXT("F59A22")) : GolfUI::Hex(TEXT("C4452A")));
+			barSize->AddChild(bar);
+			mood->AddChildToVerticalBox(barSize);
+			add(mood, false);
+
+			UButton* previous = GolfUI::Button(WidgetTree, FText::FromString(TEXT("<")), TEXT("Cream"));
 			previous->OnClicked.AddDynamic(this, &UStaffBoardRow::HandlePrevious);
 			add(previous, false);
-			add(MakeText(WidgetTree, state->assignedHoleNumber >= 1
+			USizeBox* holeSize = WidgetTree->ConstructWidget<USizeBox>();
+			holeSize->SetWidthOverride(74.0f);
+			UTextBlock* holeText = GolfUI::Text(WidgetTree, state->assignedHoleNumber >= 1
 				? FText::Format(NSLOCTEXT("Staff", "OnHole", "Hole {0}"), state->assignedHoleNumber)
-				: NSLOCTEXT("Staff", "NoHole", "No hole"), 16), false);
-			UButton* next = MakeButton(WidgetTree, FText::FromString(TEXT(">")));
+				: NSLOCTEXT("Staff", "NoHole", "No hole"), 17);
+			holeText->SetJustification(ETextJustify::Center);
+			holeSize->AddChild(holeText);
+			add(holeSize, false);
+			UButton* next = GolfUI::Button(WidgetTree, FText::FromString(TEXT(">")), TEXT("Cream"));
 			next->OnClicked.AddDynamic(this, &UStaffBoardRow::HandleNext);
 			add(next, false);
 
-			UButton* letGo = MakeButton(WidgetTree, NSLOCTEXT("Staff", "LetGo", "Let go"));
+			UButton* letGo = GolfUI::Button(WidgetTree, NSLOCTEXT("Staff", "LetGo", "Let go"), TEXT("Red"));
 			letGo->OnClicked.AddDynamic(this, &UStaffBoardRow::HandleAction);
 			add(letGo, false);
 		}
 		else
 		{
-			add(MakeText(WidgetTree, FText::Format(NSLOCTEXT("Staff", "Passed", "{0}   Skill {1}%   ${2} a day"),
-				staff->staffName, skill, staff->dailyWage), 16), true);
-			UButton* hire = MakeButton(WidgetTree, FText::Format(NSLOCTEXT("Staff", "Hire", "Hire (${0})"), staff->hireCost));
+			about->AddChildToVerticalBox(GolfUI::Text(WidgetTree, FText::Format(NSLOCTEXT("Staff", "Passed", "Skill {0}%.  ${1} a day"),
+				skill, staff->dailyWage), 14, false, GolfUI::SoftInk()));
+			UButton* hire = GolfUI::Button(WidgetTree, FText::Format(NSLOCTEXT("Staff", "Hire", "Hire  ${0}"), staff->hireCost), TEXT("Green"));
 			hire->OnClicked.AddDynamic(this, &UStaffBoardRow::HandleAction);
 			const UCourseManager* course = board->GetCourseManager();
 			hire->SetIsEnabled(course && course->GetPlayerCash() >= staff->hireCost);
@@ -154,26 +168,39 @@ TSharedRef<SWidget> UStaffBoardPanel::RebuildWidget()
 		UCanvasPanel* canvas = WidgetTree->ConstructWidget<UCanvasPanel>();
 		WidgetTree->RootWidget = canvas;
 
-		UBorder* frame = WidgetTree->ConstructWidget<UBorder>();
-		frame->SetBrushColor(FLinearColor(0.93f, 0.88f, 0.75f, 0.97f));
-		frame->SetPadding(FMargin(28.0f, 22.0f));
+		UBorder* dim = WidgetTree->ConstructWidget<UBorder>();
+		dim->SetBrushColor(FLinearColor(0.02f, 0.03f, 0.01f, 0.55f));
+		UCanvasPanelSlot* dimSlot = canvas->AddChildToCanvas(dim);
+		dimSlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 1.0f));
+		dimSlot->SetOffsets(FMargin(0.0f));
+
+		// Named Card so the panel manager pops it in like the others.
+		UBorder* frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Card"));
+		frame->SetBrush(GolfUI::Box(TEXT("UI_Card"), FVector2D(230.0, 230.0), FMargin(0.29f)));
+		frame->SetPadding(FMargin(84.0f, 64.0f, 84.0f, 82.0f));
 		UCanvasPanelSlot* frameSlot = canvas->AddChildToCanvas(frame);
 		frameSlot->SetAnchors(FAnchors(0.5f, 0.5f));
 		frameSlot->SetAlignment(FVector2D(0.5, 0.5));
-		frameSlot->SetSize(FVector2D(860.0, 620.0));
+		frameSlot->SetSize(FVector2D(1180.0, 860.0));
 
 		UVerticalBox* column = WidgetTree->ConstructWidget<UVerticalBox>();
 		frame->AddChild(column);
-		column->AddChildToVerticalBox(MakeText(WidgetTree, NSLOCTEXT("Staff", "Title", "Staff Board"), 30));
-		summary = MakeText(WidgetTree, FText::GetEmpty(), 16);
-		column->AddChildToVerticalBox(summary)->SetPadding(FMargin(0.0f, 2.0f, 0.0f, 12.0f));
+		column->AddChildToVerticalBox(GolfUI::Text(WidgetTree, NSLOCTEXT("Staff", "Title", "Staff Board"), 40, true, GolfUI::Terracotta()))->SetHorizontalAlignment(HAlign_Center);
+		summary = GolfUI::Text(WidgetTree, FText::GetEmpty(), 17, false, GolfUI::SoftInk());
+		UVerticalBoxSlot* summarySlot = column->AddChildToVerticalBox(summary);
+		summarySlot->SetPadding(FMargin(0.0f, 2.0f, 0.0f, 12.0f));
+		summarySlot->SetHorizontalAlignment(HAlign_Center);
 
 		list = WidgetTree->ConstructWidget<UVerticalBox>();
-		column->AddChildToVerticalBox(list)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		UScrollBox* scroll = WidgetTree->ConstructWidget<UScrollBox>();
+		scroll->AddChild(list);
+		column->AddChildToVerticalBox(scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
-		UButton* close = MakeButton(WidgetTree, NSLOCTEXT("Staff", "Close", "Close"));
+		UButton* close = GolfUI::Button(WidgetTree, NSLOCTEXT("Staff", "Close", "Close"), TEXT("Orange"), 20);
 		close->OnClicked.AddDynamic(this, &UStaffBoardPanel::HandleClose);
-		column->AddChildToVerticalBox(close)->SetHorizontalAlignment(HAlign_Center);
+		UVerticalBoxSlot* closeSlot = column->AddChildToVerticalBox(close);
+		closeSlot->SetHorizontalAlignment(HAlign_Center);
+		closeSlot->SetPadding(FMargin(0.0f, 12.0f, 0.0f, 0.0f));
 	}
 	return Super::RebuildWidget();
 }
@@ -204,7 +231,7 @@ void UStaffBoardPanel::Refresh()
 		{
 			UStaffBoardRow* row = CreateWidget<UStaffBoardRow>(this, UStaffBoardRow::StaticClass());
 			row->Setup(this, staff, isHired);
-			list->AddChildToVerticalBox(row);
+			list->AddChildToVerticalBox(row)->SetPadding(FMargin(0.0f, 4.0f));
 		}
 	};
 
@@ -214,7 +241,7 @@ void UStaffBoardPanel::Refresh()
 	}
 	if (system->rejectedApplicants.Num() > 0)
 	{
-		list->AddChildToVerticalBox(MakeText(WidgetTree, NSLOCTEXT("Staff", "PassedOver", "Still looking for work"), 20))
+		list->AddChildToVerticalBox(GolfUI::Text(WidgetTree, NSLOCTEXT("Staff", "PassedOver", "Still looking for work"), 23, true))
 			->SetPadding(FMargin(0.0f, 14.0f, 0.0f, 4.0f));
 		for (const TObjectPtr<UStaffData>& staff : system->rejectedApplicants)
 		{
