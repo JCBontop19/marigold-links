@@ -119,7 +119,7 @@ void UGuestCrowdSubsystem::RefreshStaff(bool isWorkday)
 	for (int32 i = workers.Num() - 1; i >= 0; --i)
 	{
 		const FStaffState* state = staff->FindStaffState(workers[i].staff.Get());
-		if (!isWorkday || !state || state->isOffToday || state->assignedHoleNumber != workers[i].holeNumber || !workers[i].person.IsValid())
+		if (!isWorkday || !state || state->isOffToday || state->assignedHoleNumber != workers[i].holeNumber || state->hasGear != workers[i].hasGear || !workers[i].person.IsValid())
 		{
 			if (AGuestGolfer* person = workers[i].person.Get())
 			{
@@ -153,7 +153,7 @@ void UGuestCrowdSubsystem::RefreshStaff(bool isWorkday)
 			person = world->SpawnActor<AGuestGolfer>(personClass, route->path->GetActorTransform(), params);
 			if (person)
 			{
-				person->StartWork(route->path.Get(), data->staffName.ToString());
+				person->StartWork(route->path.Get(), data->staffName.ToString(), state.hasGear);
 			}
 		}
 		else
@@ -175,7 +175,7 @@ void UGuestCrowdSubsystem::RefreshStaff(bool isWorkday)
 		}
 		if (person)
 		{
-			workers.Add({ data, state.assignedHoleNumber, person });
+			workers.Add({ data, state.assignedHoleNumber, state.hasGear, person });
 		}
 	}
 }

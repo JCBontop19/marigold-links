@@ -16,6 +16,7 @@ In development since September 2026 by Jacob Davis.
 
 - **Bring a course back.** All nine holes are open and run-down on day one. Restore them one at a time, by hand.
 - **Mow for real.** Four mowers, from a reel mower to a ride-on with five cutting reels. Stripes follow the way you drove, and how much you cut decides how much each hole recovers.
+- **Grow the place.** Restored holes open new upgrades. The barn gets bigger, and new machines have to fit in it.
 - **Get around.** Take machines out of the barn, drive a golf cart, and paint everything from the mowers to the clubhouse.
 - **Do the small jobs.** Rake bunkers, clean ponds, pull weeds, fill divots, move the cups and turn clippings into compost.
 - **Run the business.** Set the green fee, win members, and hire groundskeepers, a cook, a bartender, a clerk and a course pro. They get better with practice, and ask for raises.

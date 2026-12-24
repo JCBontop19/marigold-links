@@ -124,8 +124,14 @@ UApplicationPairData* UStaffSystem::GetNextApplicationPair() const
 
 	// Cooks and bartenders only apply once there is a room for them.
 	const UClubhouseSystem* clubhouse = GetGameInstance() ? GetGameInstance()->GetSubsystem<UClubhouseSystem>() : nullptr;
-	auto hasRoom = [clubhouse](EStaffRole role)
+	const UCourseManager* course = GetCourse();
+	const int32 restored = course ? course->GetRestoredCount() : 0;
+	auto hasRoom = [clubhouse, restored](EStaffRole role)
 	{
+		if ((role == EStaffRole::ProShop && restored < 1) || (role == EStaffRole::Instructor && restored < 5))
+		{
+			return false;
+		}
 		const FName room = role == EStaffRole::Cook ? FName(TEXT("kitchen")) : role == EStaffRole::Bartender ? FName(TEXT("bar")) : NAME_None;
 		return room.IsNone() || (clubhouse && clubhouse->IsRoomBuilt(room));
 	};
@@ -183,7 +189,7 @@ float UStaffSystem::GetMaintenanceForHole(int32 holeNumber) const
 			&& state.staffData && !state.isOffToday
 			&& state.staffData->role == EStaffRole::Groundskeeper)
 		{
-			total += baseRestore * (1.0f + state.skill) * GetMoraleEffect(state.morale);
+			total += baseRestore * (1.0f + state.skill) * GetMoraleEffect(state.morale) * (state.hasGear ? gearFactor : 1.0f);
 		}
 	}
 	return total;
@@ -198,7 +204,7 @@ TMap<int32, float> UStaffSystem::GetMaintenanceEffects() const
 			&& state.staffData && !state.isOffToday
 			&& state.staffData->role == EStaffRole::Groundskeeper)
 		{
-			effects.FindOrAdd(state.assignedHoleNumber) += baseRestore * (1.0f + state.skill) * GetMoraleEffect(state.morale);
+			effects.FindOrAdd(state.assignedHoleNumber) += baseRestore * (1.0f + state.skill) * GetMoraleEffect(state.morale) * (state.hasGear ? gearFactor : 1.0f);
 		}
 	}
 	return effects;
@@ -248,6 +254,19 @@ bool UStaffSystem::AnswerRaise(UStaffData* staff, bool isAllowed, bool& outHasLe
 	state->morale = FMath::Clamp(state->morale + (isAllowed ? 0.2f : -0.25f), 0.0f, 1.0f);
 	state->skillAtRaise = state->skill;
 	state->askWage = 0;
+	onRosterChanged.Broadcast();
+	return true;
+}
+
+bool UStaffSystem::BuyGear(UStaffData* staff)
+{
+	FStaffState* state = FindStaffState(staff);
+	UCourseManager* course = GetCourse();
+	if (!state || state->hasGear || staff->role != EStaffRole::Groundskeeper || !course || course->GetRestoredCount() < gearRestored || !course->TrySpendCash(gearPrice))
+	{
+		return false;
+	}
+	state->hasGear = true;
 	onRosterChanged.Broadcast();
 	return true;
 }
@@ -354,6 +373,7 @@ void UStaffSystem::WriteToSave(UGolfSaveGame& save) const
 		saved.wage = state.wage;
 		saved.skillAtRaise = state.skillAtRaise;
 		saved.askWage = state.askWage;
+		saved.hasGear = state.hasGear;
 		saved.daysInRow = state.daysInRow;
 		saved.isOffToday = state.isOffToday;
 		save.roster.Add(saved);
@@ -389,6 +409,7 @@ void UStaffSystem::ReadFromSave(const UGolfSaveGame& save)
 			state.wage = saved.wage;
 			state.skillAtRaise = saved.skillAtRaise;
 			state.askWage = saved.askWage;
+			state.hasGear = saved.hasGear;
 			state.daysInRow = saved.daysInRow;
 			state.isOffToday = saved.isOffToday;
 		}

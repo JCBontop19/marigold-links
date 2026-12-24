@@ -24,6 +24,9 @@ private:
 	UFUNCTION()
 	void HandleClicked();
 
+	UFUNCTION()
+	void HandleCompost();
+
 	UPROPERTY()
 	TObjectPtr<UDecorPanel> panel;
 
@@ -36,7 +39,7 @@ class GOLFGAME_API UDecorPanel : public UGolfPanelBase
 	GENERATED_BODY()
 
 public:
-	void Pick(int32 item);
+	void Pick(int32 item, bool payCompost);
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;

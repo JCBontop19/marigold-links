@@ -124,6 +124,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Course")
 	float GetCondition(int32 holeNumber, EConditionStat stat) const;
 
+	// --- What opens when ---
+	// Empty when it can be bought, otherwise what is still missing: "Restore 2 more holes".
+	FText GetLockReason(const UEquipmentData* equipment) const;
+	FText GetRestoreReason(int32 restoredNeeded) const;
+
+	// Everything that this many restored holes makes available, "Golf Cart, Kitchen".
+	FString GetOpenedBy(int32 restored) const;
+
 	// --- Names the player gave ---
 	UFUNCTION(BlueprintPure, Category = "Course")
 	FString GetClubName() const { return clubName.IsEmpty() ? FString(TEXT("Marigold Links")) : clubName; }

@@ -54,11 +54,18 @@ URoomData* UClubhouseSystem::GetRoomData(FName roomID) const
 	return nullptr;
 }
 
+FText UClubhouseSystem::GetLockReason(FName roomID) const
+{
+	const URoomData* room = GetRoomData(roomID);
+	const UCourseManager* course = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCourseManager>() : nullptr;
+	return room && course ? course->GetRestoreReason(room->restoredNeeded) : FText::GetEmpty();
+}
+
 bool UClubhouseSystem::CanUnlock(FName roomID) const
 {
 	const URoomData* room = GetRoomData(roomID);
 	// Tier gate only, matching Godot. BuildRoom checks "already built" separately.
-	return room && clubhouseTier >= room->tierRequired;
+	return room && clubhouseTier >= room->tierRequired && GetLockReason(roomID).IsEmpty();
 }
 
 bool UClubhouseSystem::BuildRoom(FName roomID)

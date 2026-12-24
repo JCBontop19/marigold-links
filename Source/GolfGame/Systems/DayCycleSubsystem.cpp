@@ -151,6 +151,7 @@ void UDayCycleSubsystem::RunCloseProcessing()
 	}
 
 
+	int32 restoredSoFar = course->GetRestoredCount();
 	const TArray<int32> restored = course->CheckRestoredHoles();
 	guestResult.restoredToday = restored.Num();
 	UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>();
@@ -167,7 +168,13 @@ void UDayCycleSubsystem::RunCloseProcessing()
 	for (const int32 holeNumber : restored)
 	{
 		report.restoredBonus += UCourseManager::restoredReward;
+		++restoredSoFar;
 		report.news.Add(FString::Printf(TEXT("Hole %d, %s, is restored"), holeNumber, *course->GetHoleName(holeNumber)));
+		const FString opened = course->GetOpenedBy(restoredSoFar);
+		if (!opened.IsEmpty())
+		{
+			report.news.Add(TEXT("New to buy: ") + opened);
+		}
 	}
 	staff->FinishDay(report.news);
 
@@ -220,6 +227,10 @@ bool UDayCycleSubsystem::CloseOutDay()
 	// Roll the new day's hazards before anything else (the autosave included) looks at them.
 	if (UGameInstance* gameInstance = GetGameInstance())
 	{
+		if (UGuestSystem* guests = gameInstance->GetSubsystem<UGuestSystem>())
+		{
+			guests->ProcessNight();
+		}
 		if (UHazardSystem* hazards = gameInstance->GetSubsystem<UHazardSystem>())
 		{
 			hazards->StartNewDay();

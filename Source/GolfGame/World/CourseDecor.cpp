@@ -5,6 +5,7 @@
 #include "World/PhotoMode.h"
 #include "World/RideSubsystem.h"
 #include "Systems/CourseManager.h"
+#include "Systems/GardenSystem.h"
 #include "Systems/GolfAudioSubsystem.h"
 #include "Systems/HoleCoverageZone.h"
 #include "Data/GolfSaveGame.h"
@@ -28,15 +29,15 @@
 
 const UCourseDecorSystem::FItem UCourseDecorSystem::items[itemCount] =
 {
-	{ TEXT("Marigold patch"), TEXT("Course/SM_MarigoldPatch"), 25, 1.0f, 70.0f, false },
-	{ TEXT("Round bush"), TEXT("Garden/SM_RoundBush"), 35, 1.0f, 70.0f, false },
-	{ TEXT("Flower pot"), TEXT("Clubhouse/SM_Planter"), 40, 0.8f, 60.0f, false },
-	{ TEXT("Garden lantern"), TEXT("Garden/SM_GardenLantern"), 45, 1.0f, 40.0f, true },
-	{ TEXT("Bench"), TEXT("Course/SM_Bench"), 60, 1.0f, 110.0f, false },
-	{ TEXT("Bird bath"), TEXT("Garden/SM_BirdBath"), 80, 1.0f, 60.0f, false },
-	{ TEXT("Orange tree"), TEXT("Furniture/SM_Furn_OrangeTree"), 90, 1.25f, 80.0f, false },
-	{ TEXT("Garden stone"), TEXT("Nature/SM_ShoreStone_C"), 20, 1.0f, 60.0f, false },
-	{ TEXT("Big rock"), TEXT("Nature/SM_Boulder_Mid"), 55, 0.7f, 130.0f, false }
+	{ TEXT("Marigold patch"), TEXT("Course/SM_MarigoldPatch"), 25, 1.0f, 70.0f, false, 8, 0 },
+	{ TEXT("Round bush"), TEXT("Garden/SM_RoundBush"), 35, 1.0f, 70.0f, false, 12, 0 },
+	{ TEXT("Flower pot"), TEXT("Clubhouse/SM_Planter"), 40, 0.8f, 60.0f, false, 14, 1 },
+	{ TEXT("Garden lantern"), TEXT("Garden/SM_GardenLantern"), 45, 1.0f, 40.0f, true, 0, 1 },
+	{ TEXT("Bench"), TEXT("Course/SM_Bench"), 60, 1.0f, 110.0f, false, 0, 1 },
+	{ TEXT("Bird bath"), TEXT("Garden/SM_BirdBath"), 80, 1.0f, 60.0f, false, 0, 1 },
+	{ TEXT("Orange tree"), TEXT("Furniture/SM_Furn_OrangeTree"), 90, 1.25f, 80.0f, false, 0, 1 },
+	{ TEXT("Garden stone"), TEXT("Nature/SM_ShoreStone_C"), 20, 1.0f, 60.0f, false, 0, 0 },
+	{ TEXT("Big rock"), TEXT("Nature/SM_Boulder_Mid"), 55, 0.7f, 130.0f, false, 0, 1 }
 };
 
 static UStaticMesh* LoadItemMesh(int32 item)
@@ -53,10 +54,12 @@ const FCourseDecor* UCourseDecorSystem::FindPiece(int32 id) const
 	return pieces.FindByPredicate([id](const FCourseDecor& piece) { return piece.id == id; });
 }
 
-bool UCourseDecorSystem::Place(int32 item, const FVector& location, float yaw, bool isFree)
+bool UCourseDecorSystem::Place(int32 item, const FVector& location, float yaw, bool isFree, bool payCompost)
 {
 	UCourseManager* course = GetGameInstance()->GetSubsystem<UCourseManager>();
-	if (item < 0 || item >= itemCount || pieces.Num() >= maxPieces || !course || (!isFree && !course->TrySpendCash(items[item].cost)))
+	UGardenSystem* garden = GetGameInstance()->GetSubsystem<UGardenSystem>();
+	if (item < 0 || item >= itemCount || pieces.Num() >= maxPieces || !course || !garden
+		|| (!isFree && !(payCompost ? garden->SpendCompost(items[item].compost) : course->TrySpendCash(items[item].cost))))
 	{
 		return false;
 	}
@@ -68,6 +71,17 @@ bool UCourseDecorSystem::Place(int32 item, const FVector& location, float yaw, b
 	pieces.Add(piece);
 	onDecorChanged.Broadcast();
 	return true;
+}
+
+bool UCourseDecorSystem::CanAfford(int32 item, bool payCompost) const
+{
+	const UCourseManager* course = GetGameInstance()->GetSubsystem<UCourseManager>();
+	const UGardenSystem* garden = GetGameInstance()->GetSubsystem<UGardenSystem>();
+	if (item < 0 || item >= itemCount || !course || !garden || !course->GetRestoreReason(items[item].restored).IsEmpty())
+	{
+		return false;
+	}
+	return payCompost ? items[item].compost > 0 && garden->GetCompost() >= items[item].compost : course->GetPlayerCash() >= items[item].cost;
 }
 
 bool UCourseDecorSystem::Remove(int32 id)
@@ -251,9 +265,10 @@ void UCourseDecorSubsystem::HandleDecorChanged()
 	}
 }
 
-void UCourseDecorSubsystem::StartPlacing(int32 item)
+void UCourseDecorSubsystem::StartPlacing(int32 item, bool payCompost)
 {
 	Stop(true);
+	isPayingCompost = payCompost;
 	if (item < 0 || item >= UCourseDecorSystem::itemCount)
 	{
 		return;
@@ -436,10 +451,10 @@ void UCourseDecorSubsystem::Tick(float deltaTime)
 	}
 	if (controller->WasInputKeyJustPressed(EKeys::LeftMouseButton))
 	{
-		if (hasSpot && problem.IsEmpty() && system && system->Place(heldItem, spot, heldYaw, isMoving))
+		if (hasSpot && problem.IsEmpty() && system && system->Place(heldItem, spot, heldYaw, isMoving, isPayingCompost))
 		{
 			UGolfAudioSubsystem::Play(this, TEXT("place_furniture"), 0.7f);
-			if (isMoving || !course || course->GetPlayerCash() < UCourseDecorSystem::items[heldItem].cost)
+			if (isMoving || !system->CanAfford(heldItem, isPayingCompost))
 			{
 				Stop(false);
 			}
@@ -465,5 +480,6 @@ FText UCourseDecorSubsystem::GetHudPrompt() const
 	const UCourseDecorSystem::FItem& item = UCourseDecorSystem::items[heldItem];
 	return isMoving
 		? FText::Format(NSLOCTEXT("Decor", "HudMove", "Click to put it down, R to turn, X to sell for ${0}, Q to put it back"), item.cost / 2)
-		: FText::Format(NSLOCTEXT("Decor", "HudPlace", "{0}, ${1}.  Click to put it down, R to turn, Q to stop"), FText::FromString(item.name), item.cost);
+		: FText::Format(NSLOCTEXT("Decor", "HudPlace", "{0}, {1}.  Click to put it down, R to turn, Q to stop"), FText::FromString(item.name),
+			isPayingCompost ? FText::Format(NSLOCTEXT("Decor", "InCompost", "{0} compost"), item.compost) : FText::Format(NSLOCTEXT("Decor", "InCash", "${0}"), item.cost));
 }

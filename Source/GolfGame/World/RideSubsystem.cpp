@@ -118,6 +118,7 @@ void URideSubsystem::OnWorldBeginPlay(UWorld& inWorld)
 	{
 		machines->onMachineChanged.AddDynamic(this, &URideSubsystem::HandleMachineChanged);
 		machines->onBuildingPainted.AddDynamic(this, &URideSubsystem::HandleBuildingPainted);
+		machines->onBarnGrown.AddDynamic(this, &URideSubsystem::HandleBarnGrown);
 	}
 	if (course)
 	{
@@ -143,6 +144,7 @@ void URideSubsystem::Deinitialize()
 		{
 			machines->onMachineChanged.RemoveAll(this);
 			machines->onBuildingPainted.RemoveAll(this);
+			machines->onBarnGrown.RemoveAll(this);
 		}
 		if (UCourseManager* course = gameInstance->GetSubsystem<UCourseManager>())
 		{
@@ -225,12 +227,21 @@ void URideSubsystem::RebuildAll()
 		}
 	}
 	parked.Reset();
+	if (const UMachineSystem* machines = GetMachines(); machines && barn)
+	{
+		barn->SetLevel(machines->GetBarnLevel());
+	}
 	for (int32 i = 0; i < UMachineSystem::machineCount; ++i)
 	{
 		ShowParked(static_cast<EGolfMachine>(i));
 	}
 	HandleBuildingPainted(EGolfBuilding::Barn);
 	HandleBuildingPainted(EGolfBuilding::Clubhouse);
+}
+
+void URideSubsystem::HandleBarnGrown(int32 level)
+{
+	RebuildAll();
 }
 
 void URideSubsystem::HandleBuildingPainted(EGolfBuilding building)
@@ -303,7 +314,7 @@ void URideSubsystem::ShowParked(EGolfMachine machine)
 	params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	if (AParkedMachine* actor = GetWorld()->SpawnActor<AParkedMachine>(AParkedMachine::StaticClass(), place, params))
 	{
-		actor->Setup(machine, state.paint);
+		actor->Setup(machine, state.paint, state.pattern);
 		parked.Add(actor);
 	}
 }
@@ -371,7 +382,7 @@ void URideSubsystem::SetInUse(EGolfMachine machine, ACharacter* driver)
 	{
 		savedAcceleration = movement->MaxAcceleration;
 		savedYawFollow = driver->bUseControllerRotationYaw;
-		topSpeed = UMachineSystem::IsCart(machine) ? baseWalkSpeed * GetFeel(machine).speedFactor : movement->MaxWalkSpeed;
+		topSpeed = UMachineSystem::IsCart(machine) ? baseWalkSpeed * GetFeel(machine).speedFactor * (machine == EGolfMachine::GolfCart && GetMachines() && GetMachines()->HasUpgrade(TEXT("CartMotor")) ? 1.35f : 1.0f) : movement->MaxWalkSpeed;
 		movement->MaxAcceleration = 6000.0f;
 		driver->bUseControllerRotationYaw = false;
 	}

@@ -441,7 +441,7 @@ void UClubhouseDecorSubsystem::Tick(float deltaTime)
 	if (isMoving && controller->WasInputKeyJustPressed(EKeys::X))
 	{
 		const UGameInstance* gameInstance = GetWorld()->GetGameInstance();
-		const int32 price = heldItem->cost;
+		const int32 price = heldItem->cost / 2;   // like the garden pieces
 		StopHolding();
 		isMoving = false;
 		if (UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr)
@@ -461,7 +461,7 @@ FText UClubhouseDecorSubsystem::GetHudPrompt(bool hasFocus) const
 	if (heldItem)
 	{
 		return isMoving
-			? FText::Format(NSLOCTEXT("Furniture", "Moving", "{0}.  Click to put it down, R to turn, X to sell for ${1}, Q to put it back"), heldItem->displayName, heldItem->cost)
+			? FText::Format(NSLOCTEXT("Furniture", "Moving", "{0}.  Click to put it down, R to turn, X to sell for ${1}, Q to put it back"), heldItem->displayName, heldItem->cost / 2)
 			: FText::Format(NSLOCTEXT("Furniture", "Placing", "{0}, ${1}.  Click to put it down, R to turn, Q to stop"), heldItem->displayName, heldItem->cost);
 	}
 	if (isArranging && !hasFocus)

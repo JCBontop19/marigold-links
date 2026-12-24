@@ -535,7 +535,11 @@ void UGolfHudWidget::HandlePhaseChanged(EDayPhase newPhase)
 	switch (newPhase)
 	{
 	case EDayPhase::MorningPrep:
-		ShowBanner(this, FString::Printf(TEXT("Day %d"), dayCycle ? dayCycle->GetCurrentDay() : 1), TEXT("Tidy the course before we open at 7"));
+	{
+		const UGameInstance* gameInstance = GetGameInstance();
+		const UGuestSystem* guests = gameInstance ? gameInstance->GetSubsystem<UGuestSystem>() : nullptr;
+		ShowBanner(this, FString::Printf(TEXT("Day %d"), dayCycle ? dayCycle->GetCurrentDay() : 1), guests && !guests->GetNightNote().IsEmpty() ? guests->GetNightNote() : FString(TEXT("Tidy the course before we open at 7")));
+	}
 		break;
 	case EDayPhase::OpenHours:
 		ShowBanner(this, dayCycle && UGuestSystem::IsTournamentDay(dayCycle->GetCurrentDay()) ? TEXT("Tournament day!") : TEXT("We're open!"),

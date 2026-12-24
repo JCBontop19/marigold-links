@@ -504,6 +504,69 @@ void AGolfSystemTest::RunMachineTests()
 	machines->PutAllInBarn();
 	ExpectTrue(TEXT("Morning puts it back in the barn"), !machines->GetState(EGolfMachine::GolfCart).isParkedOut);
 
+	// What opens when: restored holes first, then room in the barn.
+	machines->ResetToNewGame();
+	course->DebugSetEquipmentTier(1);
+	course->AddCash(20000);
+	const int32 restored = course->GetRestoredCount();
+	UEquipmentData* mower = NewObject<UEquipmentData>(this);
+	mower->tier = 2;
+	mower->cost = 100;
+	mower->restoredNeeded = restored + 1;
+	mower->barnNeeded = 2;
+	ExpectTrue(TEXT("Too few restored holes keeps a mower locked"), !course->GetLockReason(mower).IsEmpty() && !course->PurchaseEquipment(mower));
+	mower->restoredNeeded = restored;
+	ExpectTrue(TEXT("No space in the barn keeps it locked too"), !course->PurchaseEquipment(mower));
+	ExpectInt(TEXT("The tier did not change"), 1, course->GetOwnedEquipmentTier());
+	UEquipmentData* barn = NewObject<UEquipmentData>(this);
+	barn->tier = 40;
+	barn->cost = 600;
+	barn->upgrade = TEXT("Barn2");
+	ExpectInt(TEXT("The barn starts at level 1"), 1, machines->GetBarnLevel());
+	ExpectTrue(TEXT("Building onto the barn works"), course->PurchaseEquipment(barn));
+	ExpectInt(TEXT("The barn is level 2"), 2, machines->GetBarnLevel());
+	ExpectInt(TEXT("Two compost bins hold 40"), 40, machines->GetCompostRoom());
+	ExpectTrue(TEXT("Now the mower fits"), course->PurchaseEquipment(mower));
+
+	// Compost: the bins fill up, feeding a hole, and selling sacks.
+	if (UGardenSystem* garden = gameInstance->GetSubsystem<UGardenSystem>())
+	{
+		garden->ResetToNewGame();
+		garden->AddCompost(100);
+		ExpectInt(TEXT("The bins stop at what they hold"), 40, garden->GetCompost());
+		ExpectTrue(TEXT("Feeding a hole works"), garden->FeedHole(1));
+		ExpectTrue(TEXT("Once a day"), !garden->FeedHole(1));
+		ExpectInt(TEXT("It took 10 compost"), 40 - UGardenSystem::feedCost, garden->GetCompost());
+		course->ApplyConditionChange(1, EConditionStat::Fairway, -1.0f);
+		course->ApplyConditionChange(1, EConditionStat::Fairway, 0.5f);
+		garden->StartNewDay();
+		ExpectFloat(TEXT("The fed hole is better in the morning"), 0.5f + UGardenSystem::feedRestore, course->GetCondition(1, EConditionStat::Fairway));
+		UEquipmentData* sack = NewObject<UEquipmentData>(this);
+		sack->upgrade = TEXT("CompostSack");
+		const int32 before = course->GetPlayerCash();
+		ExpectTrue(TEXT("Selling compost works"), course->PurchaseEquipment(sack));
+		ExpectInt(TEXT("Three dollars each"), before + 30 * UGardenSystem::sackPrice, course->GetPlayerCash());
+		ExpectTrue(TEXT("Nothing left to sell"), !course->PurchaseEquipment(sack));
+		garden->ResetToNewGame();
+	}
+
+	// Night golf waits for seven restored holes, and nothing happens in the dark.
+	if (UGuestSystem* guests = gameInstance->GetSubsystem<UGuestSystem>())
+	{
+		ExpectTrue(TEXT("Night golf is locked at first"), course->GetRestoredCount() >= UGuestSystem::nightRestored || !guests->ToggleLights(1));
+		const int32 before = course->GetPlayerCash();
+		guests->ProcessNight();
+		ExpectInt(TEXT("A dark night earns nothing"), before, course->GetPlayerCash());
+	}
+
+	// An old save that already has the big mowers gets the barn to keep them in.
+	UGolfSaveGame* old = NewObject<UGolfSaveGame>(this);
+	old->ownedEquipmentTier = 3;
+	machines->ReadFromSave(*old);
+	ExpectInt(TEXT("Old saves get a barn that fits"), 3, machines->GetBarnLevel());
+	machines->ResetToNewGame();
+	course->DebugSetEquipmentTier(1);
+
 	// A save from before the barn has none of this.
 	machines->ReadFromSave(*NewObject<UGolfSaveGame>(this));
 	ExpectTrue(TEXT("Old saves load with no cart"), !machines->IsOwned(EGolfMachine::GolfCart));

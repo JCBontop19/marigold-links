@@ -46,6 +46,9 @@ struct GOLFGAME_API FSavedStaff
 	int32 askWage = 0;
 
 	UPROPERTY()
+	bool hasGear = false;
+
+	UPROPERTY()
 	int32 daysInRow = 0;
 
 	UPROPERTY()
@@ -146,6 +149,9 @@ public:
 	UPROPERTY()
 	int32 members = 0;
 
+	UPROPERTY()
+	TArray<int32> litHoles;
+
 	// --- HazardSystem ---
 	UPROPERTY()
 	TArray<FHazardState> hazardStates;
@@ -190,6 +196,16 @@ public:
 
 	UPROPERTY()
 	TArray<FName> upgrades;
+
+	// 0 = saved before the barn could grow. What is owned decides how big it must be.
+	UPROPERTY()
+	int32 progressVersion = 0;
+
+	UPROPERTY()
+	TArray<int32> fedHoles;
+
+	UPROPERTY()
+	TArray<int32> dressedTees;
 
 	UPROPERTY()
 	TArray<FMenuDish> dishes;

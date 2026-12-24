@@ -3,7 +3,9 @@
 #include "World/MachineModel.h"
 #include "Systems/MachineSystem.h"
 #include "CollisionQueryParams.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/GameInstance.h"
 #include "Engine/HitResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -77,6 +79,7 @@ namespace
 		{ EGolfMachine::WorkCart, TEXT("SM_Cart_Wheel"), EMachinePart::Wheel, FVector(-216.0, 90.0, 23.0), 23.0f, 0.0f },
 		{ EGolfMachine::WorkCart, TEXT("SM_Steer"), EMachinePart::Steer, FVector(-61.0, 0.0, 119.0), 0.0f, 0.0f },
 		{ EGolfMachine::WorkCart, TEXT("SM_Hands_Steer"), EMachinePart::SteerHands, FVector(-61.0, 0.0, 119.0), 0.0f, 0.0f },
+		{ EGolfMachine::GolfCart, TEXT("SM_CartTrailer"), EMachinePart::Trailer, FVector::ZeroVector, 0.0f, 0.0f },
 		{ EGolfMachine::WorkCart, TEXT("SM_WorkCart_Load"), EMachinePart::Load, FVector::ZeroVector, 0.0f, 0.0f },
 	};
 
@@ -113,10 +116,29 @@ bool MachineModel::Build(AActor& owner, USceneComponent& parent, EGolfMachine ma
 	FMachinePart& bodyPart = outParts.AddDefaulted_GetRef();
 	bodyPart.mesh = body;
 
+	const UGameInstance* gameInstance = owner.GetGameInstance();
+	const UMachineSystem* machines = gameInstance ? gameInstance->GetSubsystem<UMachineSystem>() : nullptr;
+	if (machine == EGolfMachine::GolfCart && isInUse && machines && machines->HasUpgrade(TEXT("CartLights")))
+	{
+		// Two lamps, driven as one light so it stays cheap.
+		USpotLightComponent* lamp = NewObject<USpotLightComponent>(&owner);
+		lamp->SetMobility(EComponentMobility::Movable);
+		lamp->SetupAttachment(&parent);
+		lamp->SetRelativeLocationAndRotation(FVector(48.0, 33.0, 72.0), FRotator(-7.0f, 0.0f, 0.0f));
+		lamp->SetIntensityUnits(ELightUnits::Candelas);
+		lamp->SetIntensity(0.0f);   // UMowerModelComponent turns it up in the dark
+		lamp->SetAttenuationRadius(4200.0f);
+		lamp->SetOuterConeAngle(36.0f);
+		lamp->SetInnerConeAngle(14.0f);
+		lamp->SetLightColor(FLinearColor(1.0f, 0.86f, 0.62f));
+		lamp->RegisterComponent();
+		outParts[0].lamp = lamp;
+	}
+
 	for (const FPartSpec& spec : partSpecs)
 	{
 		const bool isHands = spec.kind == EMachinePart::Hands || spec.kind == EMachinePart::SteerHands;
-		if (spec.machine != machine || (isHands && !isInUse))
+		if (spec.machine != machine || (isHands && !isInUse) || (spec.kind == EMachinePart::Trailer && !(machines && machines->HasUpgrade(TEXT("CartTrailer")))))
 		{
 			continue;
 		}
@@ -137,6 +159,10 @@ void MachineModel::Clear(TArray<FMachinePart>& parts)
 {
 	for (const FMachinePart& part : parts)
 	{
+		if (USpotLightComponent* lamp = part.lamp.Get())
+		{
+			lamp->DestroyComponent();
+		}
 		if (UStaticMeshComponent* mesh = part.mesh.Get())
 		{
 			mesh->DestroyComponent();
@@ -167,14 +193,38 @@ void MachineModel::PaintMesh(UStaticMeshComponent& component, const FString& mat
 	}
 }
 
-void MachineModel::Paint(const TArray<FMachinePart>& parts, EGolfMachine machine, int32 paint)
+void MachineModel::Paint(const TArray<FMachinePart>& parts, EGolfMachine machine, int32 paint, int32 pattern)
 {
 	for (const FMachinePart& part : parts)
 	{
 		const bool isPlayerOrLoad = part.kind == EMachinePart::Hands || part.kind == EMachinePart::SteerHands || part.kind == EMachinePart::Load;
 		if (UStaticMeshComponent* component = isPlayerOrLoad ? nullptr : part.mesh.Get())
 		{
-			PaintMesh(*component, UMachineSystem::GetBodyMaterial(machine), paint > 0, UMachineSystem::GetPaintColor(machine, paint));
+			const FLinearColor color = UMachineSystem::GetPaintColor(machine, paint);
+			UMaterialInterface* patterned = pattern > 0 && part.kind != EMachinePart::Trailer
+				? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Models/Mower/M_PaintPattern.M_PaintPattern"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+			if (!patterned || !component->GetStaticMesh())
+			{
+				PaintMesh(*component, UMachineSystem::GetBodyMaterial(machine), paint > 0, color);
+				continue;
+			}
+			const FString wanted = FString(TEXT("MI_")) + UMachineSystem::GetBodyMaterial(machine);
+			for (int32 i = 0; i < component->GetNumMaterials(); ++i)
+			{
+				const UMaterialInterface* original = component->GetStaticMesh()->GetMaterial(i);
+				if (!original || original->GetName() != wanted)
+				{
+					continue;
+				}
+				if (UMaterialInstanceDynamic* coat = component->CreateDynamicMaterialInstance(i, patterned))
+				{
+					const bool isLight = color.GetLuminance() > 0.6f;
+					coat->SetVectorParameterValue(TEXT("Color"), color);
+					coat->SetVectorParameterValue(TEXT("Color2"), isLight ? FLinearColor(0.03f, 0.21f, 0.19f) : FLinearColor(0.93f, 0.83f, 0.63f));
+					coat->SetScalarParameterValue(TEXT("Kind"), static_cast<float>(pattern));
+					coat->SetScalarParameterValue(TEXT("Middle"), UMachineSystem::IsCart(machine) ? 33.0f : 0.0f);
+				}
+			}
 		}
 	}
 }

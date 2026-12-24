@@ -71,6 +71,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Staff")
 	bool AnswerRaise(UStaffData* staff, bool isAllowed, bool& outHasLeft);
 
+	// A mower for a groundskeeper. Goes with them if they leave.
+	UFUNCTION(BlueprintCallable, Category = "Staff")
+	bool BuyGear(UStaffData* staff);
+	static constexpr int32 gearPrice = 200;
+	static constexpr int32 gearRestored = 3;       // restored holes before it is offered
+	static constexpr float gearFactor = 1.4f;
+
 	// Chance that a no makes them leave, 0 to 1.
 	static float GetLeaveChance(const FStaffState& state) { return 0.12f + (1.0f - FMath::Clamp(state.morale, 0.0f, 1.0f)) * 0.5f; }
 

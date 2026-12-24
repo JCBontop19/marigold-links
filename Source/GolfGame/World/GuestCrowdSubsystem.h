@@ -46,6 +46,7 @@ private:
 	{
 		TWeakObjectPtr<const class UStaffData> staff;
 		int32 holeNumber = -1;
+		bool hasGear = false;
 		TWeakObjectPtr<AGuestGolfer> person;
 	};
 	TArray<FWorker> workers;

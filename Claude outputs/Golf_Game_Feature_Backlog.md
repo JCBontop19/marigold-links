@@ -116,9 +116,34 @@ More to do with your hands.
 - [ ] **Steam achievements:** around 20. Needs the Steam page
 - [ ] **Steam page and demo:** store page, screenshots, trailer, demo of the first few days  **Partly done Dec 24:** text, store art and pictures are ready in `Saved/Steam`. No page was made
 
+## Batch 11. Upgrades (built Dec 24)
+
+- [x] **What opens when:** restored holes open the next things to buy, and the evening report says what is new
+- [x] **Barn in three sizes:** level 2 is $600, level 3 is $1,500. The building grows a bay each time. **Jacob:** a new mower can't be bought until the barn has space for it
+- [x] **Compost:** a bin holds 20 (one bin per barn level). Feed a hole for 10, pay for flowers with it, or sell it for $3 each
+- [x] **Upgrades:** faster cart motor, headlights, litter trailer, wide rake, long pond net, twin weeder, flowers at the tees, a mower for each groundskeeper, paint patterns
+- [x] **Night golf as overnight pay:** opens at 7 restored holes. Pick the lit holes at the office desk. **Jacob:** no walking it yourself at night
+- [x] **Birds:** goldfinches, robins and bluebirds land on the grass and bird baths and fly off when you come close
+- [x] **Redos from Dec 24:** round bush, bird bath, divot, ball mark, snack wrapper, and five more songs (seven in all). Hacienda was dropped
+- [x] **Furniture sells for half,** like the garden pieces
+
+## Batch 12. Next (approved Dec 24)
+
+Each one opens after this many restored holes:
+
+- [ ] **2:** mailbox
+- [ ] **3:** golfers on rented carts, fishing at the pond
+- [ ] **4:** snack cart (you can drive it and sell if there is no staff), club dog and geese
+- [ ] **5:** driving range, pro shop shelves, beehives by the marigolds (fed beds give more honey)
+- [ ] **6:** outdoor patio, scorecard wall
+- [ ] **7:** hot air balloon mornings
+- [ ] **8:** upstairs guest rooms, sunrise photo contest
+- [ ] **All 9:** grand reopening
+- [ ] **Any time:** golfers in the clubhouse, seasons, course almanac, controller support and changing keys
+
 ## Later
 
-- [ ] **Back nine:** **Jacob:** holes 10 to 18 as one expansion you buy
+- [ ] **Back nine:** **Jacob:** holes 10 to 18 as one expansion you buy. A halfway house comes with it (no drinks stands on the tees)
 - [ ] **Town and hardware store**
 - [ ] **Play your own course:** Jacob isn't sure he wants this
 

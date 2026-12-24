@@ -40,6 +40,9 @@ private:
 	void HandleDayOff();
 
 	UFUNCTION()
+	void HandleGear();
+
+	UFUNCTION()
 	void HandleAllow();
 
 	UFUNCTION()

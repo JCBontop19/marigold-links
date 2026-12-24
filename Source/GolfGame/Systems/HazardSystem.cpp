@@ -1,6 +1,7 @@
 // HazardSystem.cpp
 
 #include "Systems/HazardSystem.h"
+#include "Systems/MachineSystem.h"
 #include "Systems/GolfAudioSubsystem.h"
 #include "Systems/CourseManager.h"
 #include "World/RideSubsystem.h"
@@ -151,6 +152,11 @@ void UHazardSystem::StartNewDay()
 		return;
 	}
 
+	// A wide rake smooths deeper and a long net catches more, so both last longer.
+	const UMachineSystem* tools = GetGameInstance()->GetSubsystem<UMachineSystem>();
+	const float messChance = sandMessChance * (tools && tools->HasUpgrade(TEXT("WideRake")) ? 0.5f : 1.0f);
+	const float fouling = waterDecayPerDay * (tools && tools->HasUpgrade(TEXT("LongNet")) ? 0.5f : 1.0f);
+
 	// Only holes the player can actually play wear down.
 	const TSet<int32> unlocked(course->GetUnlockedHoleNumbers());
 
@@ -163,7 +169,7 @@ void UHazardSystem::StartNewDay()
 
 		bool changed = false;
 
-		if (HasSand(state.holeNumber) && !state.sandNeedsRaking && FMath::FRand() < sandMessChance)
+		if (HasSand(state.holeNumber) && !state.sandNeedsRaking && FMath::FRand() < messChance)
 		{
 			state.sandNeedsRaking = true;
 			changed = true;
@@ -171,7 +177,7 @@ void UHazardSystem::StartNewDay()
 
 		if (HasWater(state.holeNumber) && state.waterCondition > 0.0f)
 		{
-			state.waterCondition = FMath::Max(0.0f, state.waterCondition - waterDecayPerDay);
+			state.waterCondition = FMath::Max(0.0f, state.waterCondition - fouling);
 			changed = true;
 		}
 

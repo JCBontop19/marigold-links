@@ -12,6 +12,29 @@
 class UPaintPanel;
 class UVerticalBox;
 
+// Steps through the patterns.
+UCLASS()
+class GOLFGAME_API UPaintPatternButton : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	void Setup(UPaintPanel* inPanel, int32 inTarget, int32 inPattern) { panel = inPanel; target = inTarget; pattern = inPattern; }
+
+protected:
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+
+private:
+	UFUNCTION()
+	void HandleClicked();
+
+	UPROPERTY()
+	TObjectPtr<UPaintPanel> panel;
+
+	int32 target = 0;
+	int32 pattern = 0;
+};
+
 // One pot of paint.
 UCLASS()
 class GOLFGAME_API UPaintPot : public UUserWidget
@@ -44,6 +67,7 @@ class GOLFGAME_API UPaintPanel : public UGolfPanelBase
 public:
 	// target: the machines in EGolfMachine order, then the buildings in EGolfBuilding order.
 	void Pick(int32 target, int32 paint);
+	void NextPattern(int32 target);
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;

@@ -356,3 +356,13 @@ Run these against each ported system. If a number doesn't match, the port is wro
 - Rebuild watcher: `Saved/A_rebuild/rebuild_watcher.bat` builds and reopens Unreal when `Saved/ImportModels/build_go.txt` appears
 
 **Still to check by hand:** how the songs and rain sound, how the carts feel to drive, M closing the map, how dark 5 AM looks, and the grass in the packaged game
+
+### Upgrades batch (Dec 24)
+
+- [x] `EquipmentData` has Restored Needed, Barn Needed and Upgrade. Rooms have Restored Needed. Change the order and prices in `Content/Data`, no code needed
+- [x] `EquipmentBarn.SetLevel` swaps `SM_Barn1` to `SM_Barn3`. Actors tagged `Barn.From2` or `Barn.From3` appear with that level, and `Barn.Until2` or `Barn.Until3` go away with it
+- [x] New code: `World/BirdSubsystem`, `UI/NightPanel`. Tee flowers are `JobStation` actors named `Tee_H1` to `Tee_H9`
+- [x] Old saves get a barn big enough for what they already own
+- [x] `Lvl_SystemTest`: 148 checks pass. All three saves load, 60 fps at three spots on the course
+
+**Check by hand:** the five new songs, how fast the upgraded cart feels, and the prices over a few real days

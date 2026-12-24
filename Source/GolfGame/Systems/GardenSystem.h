@@ -35,6 +35,9 @@ public:
 	static constexpr float weedPenalty = 0.01f;           // satisfaction per weed
 	static constexpr float weedRoughRestore = 0.02f;      // rough condition per weed pulled
 	static constexpr int32 bedCost = 4;                   // compost
+	static constexpr int32 feedCost = 10;                 // compost for one hole
+	static constexpr float feedRestore = 0.10f;           // fairway and green, by the next morning
+	static constexpr int32 sackPrice = 3;                 // per compost, at the store
 	static constexpr float bedBonus = 0.05f;              // satisfaction once planted
 
 	UPROPERTY(BlueprintAssignable, Category = "Garden")
@@ -70,7 +73,20 @@ public:
 
 	// Console: golf.GrowWeeds (every slot on every unlocked hole), golf.AddCompost <n>
 	void DebugGrowAll();
+	// Stops at what the compost bins hold.
 	void AddCompost(int32 amount);
+
+	UFUNCTION(BlueprintPure, Category = "Garden")
+	int32 GetCompostRoom() const;
+
+	bool SpendCompost(int32 amount);
+
+	// Works overnight. Once per hole and day.
+	UFUNCTION(BlueprintCallable, Category = "Garden")
+	bool FeedHole(int32 holeNumber);
+
+	UFUNCTION(BlueprintPure, Category = "Garden")
+	bool IsFed(int32 holeNumber) const { return fedHoles.Contains(holeNumber); }
 
 	void StartNewDay();
 	void ResetToNewGame();
@@ -79,6 +95,9 @@ public:
 
 private:
 	UCourseManager* GetCourse() const;
+
+	UPROPERTY()
+	TArray<int32> fedHoles;
 
 	// A new game starts overgrown. Hole 1 is a little kinder.
 	static int32 GetStartingWeeds(int32 holeNumber) { return holeNumber == 1 ? 0b10101 : (1 << weedSlots) - 1; }

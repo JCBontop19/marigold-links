@@ -195,7 +195,7 @@ void AGuestGolfer::Dress(int32 seed)
 	SetActorScale3D(FVector(random.FRandRange(0.95f, 1.06f)));
 }
 
-void AGuestGolfer::StartWork(AGolferPath* inPath, const FString& staffName)
+void AGuestGolfer::StartWork(AGolferPath* inPath, const FString& staffName, bool hasMower)
 {
 	if (!inPath || !inPath->GetSpline())
 	{
@@ -209,9 +209,10 @@ void AGuestGolfer::StartWork(AGolferPath* inPath, const FString& staffName)
 	distance = pathLength * FMath::Frac(FMath::Abs(static_cast<float>(seed % 1000)) * 0.00137f + 0.2f);
 	sideOffset = (seed % 2 ? 1.0f : -1.0f) * 420.0f;   // out of the way of the golfers
 	Dress(seed);
-	if (UStaticMesh* rake = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Models/Jobs/SM_StaffRake.SM_StaffRake"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	if (UStaticMesh* rake = LoadObject<UStaticMesh>(nullptr, hasMower ? TEXT("/Game/Models/Jobs/SM_StaffMower.SM_StaffMower") : TEXT("/Game/Models/Jobs/SM_StaffRake.SM_StaffRake"), nullptr, LOAD_NoWarn | LOAD_Quiet))
 	{
 		club->SetStaticMesh(rake);
+		isPushing = hasMower;
 	}
 	PlaceOnPath(0.0f);
 }
@@ -237,7 +238,7 @@ void AGuestGolfer::TickWork(float deltaTime)
 	const bool isWorking = workTime > 0.0f;
 	if (isWorking)
 	{
-		workTime -= deltaTime;
+		workTime -= isPushing ? deltaTime * 4.0f : deltaTime;   // hardly stands still with a mower
 	}
 	else
 	{
@@ -259,6 +260,12 @@ void AGuestGolfer::TickWork(float deltaTime)
 	const float legAngle = isWorking ? 0.0f : FMath::Sin(distance / strideCm * PI) * 28.0f;
 	legLeft->SetRelativeRotation(FRotator(legAngle, 0.0f, 0.0f));
 	legRight->SetRelativeRotation(FRotator(-legAngle, 0.0f, 0.0f));
+	if (isPushing)
+	{
+		arms->SetRelativeRotation(FRotator(10.0f, 0.0f, 0.0f));   // hands on the bar
+		club->SetRelativeRotation(FRotator::ZeroRotator);
+		return;
+	}
 	const FRotator raking(isWorking ? -8.0f + FMath::Sin(age * 3.4f) * 13.0f : 14.0f, 0.0f, 0.0f);
 	arms->SetRelativeRotation(raking);
 	club->SetRelativeRotation(raking);

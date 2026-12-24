@@ -2,6 +2,7 @@
 
 #include "Systems/GardenSystem.h"
 #include "Systems/CourseManager.h"
+#include "Systems/MachineSystem.h"
 #include "Data/GolfData.h"
 #include "Data/GolfSaveGame.h"
 #include "Engine/GameInstance.h"
@@ -89,7 +90,26 @@ bool UGardenSystem::PullWeed(int32 holeNumber, int32 slot)
 		return false;
 	}
 	FindState(holeNumber)->weedMask &= ~(1 << slot);
-	++compost;
+	compost = FMath::Min(GetCompostRoom(), compost + 1);
+	const UMachineSystem* tools = GetGameInstance()->GetSubsystem<UMachineSystem>();
+	if (tools && tools->HasUpgrade(TEXT("TwinWeeder")))
+	{
+		// The wide fork takes the next weed on the hole with it.
+		for (int32 other = 0; other < weedSlots; ++other)
+		{
+			if (HasWeed(holeNumber, other))
+			{
+				FindState(holeNumber)->weedMask &= ~(1 << other);
+				compost = FMath::Min(GetCompostRoom(), compost + 1);
+				if (UCourseManager* course = GetCourse())
+				{
+					course->ApplyConditionChange(holeNumber, EConditionStat::Rough, weedRoughRestore);
+				}
+				onWeedPulled.Broadcast(holeNumber);
+				break;
+			}
+		}
+	}
 	if (UCourseManager* course = GetCourse())
 	{
 		course->ApplyConditionChange(holeNumber, EConditionStat::Rough, weedRoughRestore);
@@ -113,12 +133,48 @@ bool UGardenSystem::PlantBed(int32 holeNumber)
 	return true;
 }
 
+int32 UGardenSystem::GetCompostRoom() const
+{
+	const UMachineSystem* machines = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMachineSystem>() : nullptr;
+	return machines ? machines->GetCompostRoom() : UMachineSystem::compostPerBin;
+}
+
+bool UGardenSystem::SpendCompost(int32 amount)
+{
+	if (amount <= 0 || compost < amount)
+	{
+		return false;
+	}
+	compost -= amount;
+	onGardenChanged.Broadcast(0);
+	return true;
+}
+
+bool UGardenSystem::FeedHole(int32 holeNumber)
+{
+	if (!FindState(holeNumber) || IsFed(holeNumber) || !SpendCompost(feedCost))
+	{
+		return false;
+	}
+	fedHoles.Add(holeNumber);
+	onGardenChanged.Broadcast(holeNumber);
+	return true;
+}
+
 void UGardenSystem::StartNewDay()
 {
-	const UCourseManager* course = GetCourse();
+	UCourseManager* course = GetCourse();
 	if (!course)
 	{
 		return;
+	}
+	const TArray<int32> fed = fedHoles;
+	fedHoles.Reset();
+	for (const int32 holeNumber : fed)
+	{
+		course->ApplyConditionChange(holeNumber, EConditionStat::Fairway, feedRestore);
+		course->ApplyConditionChange(holeNumber, EConditionStat::Green, feedRestore);
+		onGardenChanged.Broadcast(holeNumber);
 	}
 	for (FGardenState& state : states)
 	{
@@ -148,6 +204,7 @@ void UGardenSystem::StartNewDay()
 void UGardenSystem::ResetToNewGame()
 {
 	compost = 0;
+	fedHoles.Reset();
 	for (FGardenState& state : states)
 	{
 		state.weedMask = GetStartingWeeds(state.holeNumber);
@@ -160,11 +217,13 @@ void UGardenSystem::WriteToSave(UGolfSaveGame& save) const
 {
 	save.gardenStates = states;
 	save.compost = compost;
+	save.fedHoles = fedHoles;
 }
 
 void UGardenSystem::ReadFromSave(const UGolfSaveGame& save)
 {
 	compost = save.compost;
+	fedHoles = save.fedHoles;
 	for (FGardenState& state : states)
 	{
 		const FGardenState* saved = save.gardenStates.FindByPredicate(
@@ -192,7 +251,8 @@ void UGardenSystem::DebugGrowAll()
 
 void UGardenSystem::AddCompost(int32 amount)
 {
-	compost = FMath::Max(0, compost + amount);
+	// More than fits can only come from an old save. It is kept, but nothing is added to it.
+	compost = amount > 0 ? FMath::Max(compost, FMath::Min(compost + amount, GetCompostRoom())) : FMath::Max(0, compost + amount);
 	onGardenChanged.Broadcast(0);
 }
 

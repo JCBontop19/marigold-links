@@ -33,7 +33,7 @@ bool UCourseJobsSystem::DoJob(int32 id)
 {
 	const FCourseJob* found = FindJob(id);
 	UCourseManager* course = GetGameInstance()->GetSubsystem<UCourseManager>();
-	if (!found || !course || (found->kind == ECourseJob::Litter && carriedLitter >= maxCarried))
+	if (!found || !course || (found->kind == ECourseJob::Litter && carriedLitter >= GetLitterRoom()))
 	{
 		return false;
 	}
@@ -80,13 +80,31 @@ float UCourseJobsSystem::GetSatisfactionModifier(int32 holeNumber) const
 	{
 		mess += job.holeNumber == holeNumber && job.kind != ECourseJob::Cup && job.kind != ECourseJob::LostBall ? 1 : 0;
 	}
-	return (freshCups.Contains(holeNumber) ? freshCupBonus : 0.0f) + (striped.Contains(holeNumber) ? stripesBonus : 0.0f)
+	return (freshCups.Contains(holeNumber) ? freshCupBonus : 0.0f) + (dressedTees.Contains(holeNumber) ? teeBonus : 0.0f) + (striped.Contains(holeNumber) ? stripesBonus : 0.0f)
 		- FMath::Min(maxPenalty, mess * penaltyEach);
 }
 
 int32 UCourseJobsSystem::GetCupSpot(int32 holeNumber) const
 {
 	return cupMoves.IsValidIndex(holeNumber) ? cupMoves[holeNumber] % cupSpots : 0;
+}
+
+int32 UCourseJobsSystem::GetLitterRoom() const
+{
+	const UMachineSystem* machines = GetGameInstance()->GetSubsystem<UMachineSystem>();
+	return machines ? machines->GetLitterRoom() : 8;
+}
+
+bool UCourseJobsSystem::DressTee(int32 holeNumber)
+{
+	UCourseManager* course = GetGameInstance()->GetSubsystem<UCourseManager>();
+	if (!course || dressedTees.Contains(holeNumber) || course->GetRestoredCount() < teeRestored || !course->TrySpendCash(teePrice))
+	{
+		return false;
+	}
+	dressedTees.Add(holeNumber);
+	onJobsChanged.Broadcast();
+	return true;
 }
 
 bool UCourseJobsSystem::EmptyLitter()
@@ -109,8 +127,14 @@ bool UCourseJobsSystem::TakeClippings()
 	{
 		return false;
 	}
-	garden->AddCompost(clippings);
-	clippings = 0;
+	// Takes what still fits. The rest stays in the bin.
+	const int32 taken = FMath::Min(clippings, garden->GetCompostRoom() - garden->GetCompost());
+	if (taken <= 0)
+	{
+		return false;
+	}
+	garden->AddCompost(taken);
+	clippings -= taken;
 	onJobsChanged.Broadcast();
 	return true;
 }
@@ -134,7 +158,7 @@ void UCourseJobsSystem::ReportFairwayMowed(int32 holeNumber, float coverage)
 	}
 	clippings = FMath::Min(maxClippings, clippings + FMath::RoundToInt(coverage * 2.0f));
 	const UMachineSystem* machines = GetGameInstance()->GetSubsystem<UMachineSystem>();
-	const float wear = machines && machines->HasUpgrade(TEXT("HardSteel")) ? 0.5f : 1.0f;
+	const float wear = machines ? machines->GetBladeWear() : 1.0f;
 	sharpness = FMath::Max(0.0f, sharpness - coverage * wear * dullPerFullCourse / 9.0f);
 }
 
@@ -265,6 +289,7 @@ void UCourseJobsSystem::ResetToNewGame()
 	freshCups.Reset();
 	striped.Reset();
 	cupMoves.Reset();
+	dressedTees.Reset();
 	carriedLitter = 0;
 	clippings = 0;
 	sharpness = 1.0f;
@@ -278,6 +303,7 @@ void UCourseJobsSystem::WriteToSave(UGolfSaveGame& save) const
 	save.freshCups = freshCups;
 	save.stripedHoles = striped;
 	save.cupMoves = cupMoves;
+	save.dressedTees = dressedTees;
 	save.carriedLitter = carriedLitter;
 	save.clippings = clippings;
 	save.bladeSharpness = sharpness;
@@ -290,6 +316,7 @@ void UCourseJobsSystem::ReadFromSave(const UGolfSaveGame& save)
 	freshCups = save.freshCups;
 	striped = save.stripedHoles;
 	cupMoves = save.cupMoves;
+	dressedTees = save.dressedTees;
 	carriedLitter = save.carriedLitter;
 	clippings = save.clippings;
 	sharpness = save.bladeSharpness;

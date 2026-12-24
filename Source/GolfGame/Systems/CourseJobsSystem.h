@@ -59,10 +59,12 @@ public:
 	static constexpr float stripesCoverage = 0.90f;        // of a fairway mowed in one day
 	static constexpr int32 ballMoney = 2;
 	static constexpr int32 litterMoney = 2;
-	static constexpr int32 maxCarried = 8;
 	static constexpr int32 maxClippings = 12;
 	static constexpr float dullPerFullCourse = 0.35f;      // how much of the edge nine fairways take off
 	static constexpr float dullRestore = 0.65f;            // what a blunt mower still brings back
+	static constexpr int32 teePrice = 120;                 // flowers and a rope at one tee
+	static constexpr int32 teeRestored = 2;                // restored holes before it is offered
+	static constexpr float teeBonus = 0.03f;
 	static constexpr float barnFuelPrice = 12.0f;          // for one empty tank
 
 	UPROPERTY(BlueprintAssignable, Category = "Jobs")
@@ -90,6 +92,15 @@ public:
 	// --- Litter you carry, clippings in the compost bin ---
 	UFUNCTION(BlueprintPure, Category = "Jobs")
 	int32 GetCarriedLitter() const { return carriedLitter; }
+
+	int32 GetLitterRoom() const;
+
+	// Flowers at a tee, bought once per hole. Golfers there are happier.
+	UFUNCTION(BlueprintCallable, Category = "Jobs")
+	bool DressTee(int32 holeNumber);
+
+	UFUNCTION(BlueprintPure, Category = "Jobs")
+	bool IsTeeDressed(int32 holeNumber) const { return dressedTees.Contains(holeNumber); }
 
 	UFUNCTION(BlueprintCallable, Category = "Jobs")
 	bool EmptyLitter();
@@ -143,6 +154,9 @@ private:
 
 	UPROPERTY()
 	TArray<int32> cupMoves;   // by hole number
+
+	UPROPERTY()
+	TArray<int32> dressedTees;
 
 	int32 nextId = 1;
 	int32 doneCount = 0;

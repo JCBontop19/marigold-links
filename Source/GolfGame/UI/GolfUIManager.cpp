@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Systems/CourseManager.h"
+#include "Systems/GardenSystem.h"
 #include "Systems/DayCycleSubsystem.h"
 #include "Systems/MachineSystem.h"
 #include "Data/GolfData.h"
@@ -66,22 +67,34 @@ static T* GetRowData(const UUserWidget* row, const TCHAR* variable)
 	return property ? Cast<T>(property->GetObjectPropertyValue_InContainer(row)) : nullptr;
 }
 
+static void EnableBuy(const UUserWidget* row, bool canBuy)
+{
+	const UWidget* label = row->GetWidgetFromName(TEXT("Buy"));
+	if (UButton* button = label ? Cast<UButton>(label->GetParent()) : nullptr)
+	{
+		button->SetIsEnabled(canBuy);
+	}
+}
+
 // Carts and boots are bought once each. Carts wait in the barn.
 static void FillCartRow(const UUserWidget* row, const UEquipmentData* equipment, const UCourseManager* course)
 {
 	const UMachineSystem* machines = course->GetGameInstance()->GetSubsystem<UMachineSystem>();
 	const bool isOwned = machines && (!equipment->upgrade.IsNone() ? machines->HasUpgrade(equipment->upgrade) : equipment->boots > 0 ? machines->GetBootsLevel() >= equipment->boots : machines->IsOwned(equipment->cart));
-	const bool canBuy = !isOwned && course->GetPlayerCash() >= equipment->cost;
-	SetLabel(row, TEXT("InfoLabel"), equipment->equipmentName);
-	SetLabel(row, TEXT("RowSub"), equipment->description);
-	SetButtonLabel(row, TEXT("Buy"), isOwned ? FText::FromString(TEXT("Owned")) : PriceLabel(TEXT("Buy"), equipment->cost, course->GetPlayerCash()), canBuy);
-	if (const UWidget* label = row->GetWidgetFromName(TEXT("Buy")))
+	const FText lock = isOwned ? FText::GetEmpty() : course->GetLockReason(equipment);
+	bool canBuy = !isOwned && lock.IsEmpty() && course->GetPlayerCash() >= equipment->cost;
+	FText label = isOwned ? FText::FromString(TEXT("Owned")) : !lock.IsEmpty() ? NSLOCTEXT("Store", "Locked", "Locked") : PriceLabel(TEXT("Buy"), equipment->cost, course->GetPlayerCash());
+	if (equipment->upgrade == TEXT("CompostSack"))
 	{
-		if (UButton* button = Cast<UButton>(label->GetParent()))
-		{
-			button->SetIsEnabled(canBuy);
-		}
+		const UGardenSystem* garden = course->GetGameInstance()->GetSubsystem<UGardenSystem>();
+		const int32 amount = garden ? garden->GetCompost() : 0;
+		canBuy = amount > 0;
+		label = canBuy ? FText::Format(NSLOCTEXT("Store", "Sell", "Sell  ${0}"), amount * UGardenSystem::sackPrice) : NSLOCTEXT("Store", "NoCompost", "No compost");
 	}
+	SetLabel(row, TEXT("InfoLabel"), equipment->equipmentName);
+	SetLabel(row, TEXT("RowSub"), lock.IsEmpty() ? equipment->description : lock);
+	SetButtonLabel(row, TEXT("Buy"), label, canBuy);
+	EnableBuy(row, canBuy);
 	if (UImage* icon = Cast<UImage>(row->GetWidgetFromName(TEXT("RowIcon"))))
 	{
 		icon->SetBrush(GolfUI::Picture(!equipment->upgrade.IsNone() ? *(TEXT("Ico_") + equipment->upgrade.ToString()) : equipment->boots > 0 ? TEXT("Ico_Boots") : equipment->cart == EGolfMachine::GolfCart ? TEXT("Ico_GolfCart") : TEXT("Ico_WorkCart"), 64.0f));
@@ -96,11 +109,14 @@ static void FillEquipmentRow(const UUserWidget* row, const UEquipmentData* equip
 		return;
 	}
 	SetLabel(row, TEXT("InfoLabel"), FText::FromString(equipment->equipmentName.ToString()));
-	SetLabel(row, TEXT("RowSub"), FText::FromString(equipment->tier == 0
+	const bool isOwned = equipment->tier <= course->GetOwnedEquipmentTier();
+	const FText lock = isOwned ? FText::GetEmpty() : course->GetLockReason(equipment);
+	const bool canBuy = !isOwned && lock.IsEmpty() && course->GetPlayerCash() >= equipment->cost;
+	SetLabel(row, TEXT("RowSub"), !lock.IsEmpty() ? lock : FText::FromString(equipment->tier == 0
 		? FString(TEXT("Where every greenkeeper starts")) : FString::Printf(TEXT("Cuts %.1f m wide and brings grass back faster"), equipment->cutRadiusCm * 0.02f)));
-	SetButtonLabel(row, TEXT("Buy"), equipment->tier <= course->GetOwnedEquipmentTier()
-		? FText::FromString(TEXT("Owned")) : PriceLabel(TEXT("Buy"), equipment->cost, course->GetPlayerCash()),
-		equipment->tier > course->GetOwnedEquipmentTier() && course->GetPlayerCash() >= equipment->cost);
+	SetButtonLabel(row, TEXT("Buy"), isOwned ? FText::FromString(TEXT("Owned")) : !lock.IsEmpty() ? NSLOCTEXT("Store", "Locked", "Locked")
+		: PriceLabel(TEXT("Buy"), equipment->cost, course->GetPlayerCash()), canBuy);
+	EnableBuy(row, canBuy);
 	if (UImage* icon = Cast<UImage>(row->GetWidgetFromName(TEXT("RowIcon"))))
 	{
 		icon->SetBrush(GolfUI::Picture(FString::Printf(TEXT("Ico_Mower%d"), FMath::Clamp(equipment->tier, 0, 3)), 64.0f));

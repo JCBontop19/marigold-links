@@ -20,12 +20,14 @@ enum class EMachinePart : uint8
 	Steer,        // the steering wheel
 	SteerHands,   // on the steering wheel, only while driving
 	Hands,        // on a push handle, only while pushing
+	Trailer,      // behind the golf cart, once bought
 	Load          // what is in the back of the work cart
 };
 
 struct FMachinePart
 {
 	TWeakObjectPtr<UStaticMeshComponent> mesh;
+	TWeakObjectPtr<class USpotLightComponent> lamp;   // headlights, on the body
 	EMachinePart kind = EMachinePart::Body;
 	float radius = 0.0f;      // cm, wheels only: how far it rolls per turn
 	float steers = 0.0f;      // wheels only: 1 = turns with the steering, -1 = against it, 0 = fixed
@@ -39,7 +41,7 @@ namespace MachineModel
 	void Clear(TArray<FMachinePart>& parts);
 
 	// Recolors the body. paint is an index into UMachineSystem's list, 0 puts the original back.
-	void Paint(const TArray<FMachinePart>& parts, EGolfMachine machine, int32 paint);
+	void Paint(const TArray<FMachinePart>& parts, EGolfMachine machine, int32 paint, int32 pattern = 0);
 
 	// Recolors every slot of a mesh that uses the material MI_<name>. hasPaint off puts the original back.
 	void PaintMesh(UStaticMeshComponent& component, const FString& materialName, bool hasPaint, const FLinearColor& color);

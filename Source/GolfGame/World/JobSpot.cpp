@@ -16,6 +16,7 @@
 #include "Engine/TextRenderActor.h"
 #include "EngineUtils.h"
 #include "Systems/CourseManager.h"
+#include "Systems/GardenSystem.h"
 
 namespace
 {
@@ -73,7 +74,7 @@ void AJobSpot::Setup(const FCourseJob& job)
 bool AJobSpot::CanInteract_Implementation(APawn* interactor) const
 {
 	const UCourseJobsSystem* jobs = GetJobs(this);
-	return jobs && jobs->FindJob(jobId) && (kind != ECourseJob::Litter || jobs->GetCarriedLitter() < UCourseJobsSystem::maxCarried);
+	return jobs && jobs->FindJob(jobId) && (kind != ECourseJob::Litter || jobs->GetCarriedLitter() < jobs->GetLitterRoom());
 }
 
 FText AJobSpot::GetInteractPrompt_Implementation(APawn* interactor) const
@@ -104,6 +105,28 @@ void AJobSpot::Interact_Implementation(APawn* interactor)
 
 // ---------------------------------------------------------------- Station
 
+static bool HasCompostRoom(const UObject* context)
+{
+	const UWorld* world = context->GetWorld();
+	const UGameInstance* gameInstance = world ? world->GetGameInstance() : nullptr;
+	const UGardenSystem* garden = gameInstance ? gameInstance->GetSubsystem<UGardenSystem>() : nullptr;
+	return garden && garden->GetCompost() < garden->GetCompostRoom();
+}
+
+void AJobStation::RefreshTee()
+{
+	const UCourseJobsSystem* jobs = GetJobs(this);
+	const UGameInstance* gameInstance = GetGameInstance();
+	const UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr;
+	const bool isDressed = jobs && jobs->IsTeeDressed(holeNumber);
+	const bool isShown = isDressed || (course && course->IsHoleUnlocked(holeNumber) && course->GetRestoredCount() >= UCourseJobsSystem::teeRestored);
+	const TCHAR* name = isDressed ? TEXT("SM_TeeFlowers") : TEXT("SM_TeePeg");
+	mesh->SetMobility(EComponentMobility::Movable);
+	mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Models/Jobs/%s.%s"), name, name), nullptr, LOAD_NoWarn | LOAD_Quiet));
+	SetActorHiddenInGame(!isShown);
+	SetActorEnableCollision(isShown);
+}
+
 AJobStation::AJobStation()
 {
 	PrimaryActorTick.bCanEverTick = false;
@@ -122,7 +145,8 @@ bool AJobStation::CanInteract_Implementation(APawn* interactor) const
 	switch (kind)
 	{
 	case EJobStation::Bin:        return jobs->GetCarriedLitter() > 0;
-	case EJobStation::CompostBin: return jobs->GetClippings() > 0;
+	case EJobStation::CompostBin: return jobs->GetClippings() > 0 && HasCompostRoom(this);
+	case EJobStation::Tee:        return !jobs->IsTeeDressed(holeNumber);
 	case EJobStation::FuelCan:    return machines->GetFuelCost() > 0;
 	default:                      return jobs->GetSharpness() < 0.99f;
 	}
@@ -144,7 +168,10 @@ FText AJobStation::GetInteractPrompt_Implementation(APawn* interactor) const
 			: NSLOCTEXT("Jobs", "Bin", "Litter goes in here");
 	case EJobStation::CompostBin:
 		return canUse ? FText::Format(NSLOCTEXT("Jobs", "Clippings", "Press E to take {0} compost from the grass clippings"), jobs->GetClippings())
+			: !HasCompostRoom(this) ? FText::Format(NSLOCTEXT("Jobs", "BinsFull", "The compost bins are full ({0}). Use some, or build a bigger barn"), machines->GetCompostRoom())
 			: NSLOCTEXT("Jobs", "NoClippings", "Compost bin. Mowed grass fills it overnight");
+	case EJobStation::Tee:
+		return canUse ? FText::Format(NSLOCTEXT("Jobs", "DressTee", "Press E to put flowers at this tee (${0}). Golfers like it"), UCourseJobsSystem::teePrice) : FText::GetEmpty();
 	case EJobStation::FuelCan:
 		return canUse ? FText::Format(NSLOCTEXT("Jobs", "Fuel", "Press E to fill every tank (${0})"), machines->GetFuelCost())
 			: NSLOCTEXT("Jobs", "FuelFull", "Every tank is full");
@@ -168,6 +195,7 @@ void AJobStation::Interact_Implementation(APawn* interactor)
 	{
 	case EJobStation::Bin:        isDone = jobs->EmptyLitter(); break;
 	case EJobStation::CompostBin: isDone = jobs->TakeClippings(); sound = TEXT("plant_flowers"); break;
+	case EJobStation::Tee:        isDone = jobs->DressTee(holeNumber); sound = TEXT("plant_flowers"); break;
 	case EJobStation::FuelCan:    isDone = machines->FillTanks(); sound = TEXT("clean_water"); break;
 	default:                      isDone = jobs->SharpenBlades(); sound = TEXT("rake_sand"); break;
 	}
@@ -218,6 +246,13 @@ void UJobSpotSubsystem::OnWorldBeginPlay(UWorld& inWorld)
 				flags.Add({ it->holeNumber, actor, actor->GetActorLocation() });
 				break;
 			}
+		}
+	}
+	for (TActorIterator<AJobStation> it(&inWorld); it; ++it)
+	{
+		if (it->kind == EJobStation::Tee)
+		{
+			tees.Add(*it);
 		}
 	}
 	for (TActorIterator<ATextRenderActor> it(&inWorld); it; ++it)
@@ -298,6 +333,13 @@ void UJobSpotSubsystem::HandleJobsChanged()
 		return;
 	}
 	PlaceFlags(*system);
+	for (const TWeakObjectPtr<AJobStation>& tee : tees)
+	{
+		if (tee.IsValid())
+		{
+			tee->RefreshTee();
+		}
+	}
 	RefreshSigns();   // a loaded game can bring other names
 
 	TSet<int32> shown;

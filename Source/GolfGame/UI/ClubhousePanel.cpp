@@ -68,6 +68,12 @@ UWidget* UClubhouseCard::BuildRoom()
 	aboutSlot->SetPadding(FMargin(0.0f, 2.0f, 0.0f, 8.0f));
 	aboutSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
+	const FText lock = clubhouse && !isBuilt ? clubhouse->GetLockReason(room->roomID) : FText::GetEmpty();
+	if (!lock.IsEmpty())
+	{
+		column->AddChildToVerticalBox(GolfUI::Text(WidgetTree, lock, 19, false, GolfUI::Terracotta()));
+		return column;
+	}
 	if (isBuilt)
 	{
 		column->AddChildToVerticalBox(GolfUI::Text(WidgetTree, NSLOCTEXT("Clubhouse", "RoomOpen", "Open"), 19, false, GolfUI::Leaf()));

@@ -31,6 +31,9 @@ private:
 	void HandleNames();
 
 	UFUNCTION()
+	void HandleNight();
+
+	UFUNCTION()
 	void HandleClose();
 
 	void ChangeFee(int32 steps);
@@ -44,6 +47,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> title;
+
+	UPROPERTY()
+	TObjectPtr<class UButton> nightButton;
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> summary;

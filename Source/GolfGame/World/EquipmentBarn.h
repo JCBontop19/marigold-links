@@ -25,7 +25,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Barn")
 	FTransform GetSpot(EGolfMachine machine) const;
 
+	// Swaps the building, and shows or hides what belongs to a size: actors tagged Barn.From2 and
+	// Barn.From3 appear with that level, Barn.Until2 and Barn.Until3 (the pegged-out plots) go with it.
+	void SetLevel(int32 inLevel);
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Barn")
 	TObjectPtr<UStaticMeshComponent> building;
+
+private:
+	int32 level = 3;
 };

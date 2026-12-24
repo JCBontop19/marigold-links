@@ -33,25 +33,43 @@ Each morning brings up to three optional goals, like "Mow 70% of hole 2" or "Rak
 - **Mowing.** Only fairways, greens and tee boxes can be cut, and stripes follow the way you drove. The rough always stays long. At close, how much of each area you cut decides how much it recovers.
 - **Condition.** Each hole has fairway, rough and green condition. Each drops 3% a day.
 - **Bunkers** may need raking in the morning. **Ponds** slowly get dirty.
-- **Weeds** grow faster on neglected holes. Pulled weeds become compost, and 4 compost plants a marigold bed.
+- **Weeds** grow faster on neglected holes. Pulled weeds and grass clippings become compost, up to 20 for each bin.
+- **Compost** plants marigold beds (4), feeds a hole overnight (10, fairway and green 10% better), pays for garden flowers, or sells for $3 each.
 
 ## 5. Golfers and money
 
 - How happy golfers are with a hole: 50% green, 35% fairway, 15% rough. Messy bunkers, dirty ponds and weeds take some away. Marigolds and a comfortable clubhouse add some.
-- Happier golfers and a better reputation bring more people. Each one pays a $25 green fee.
+- Happier golfers and a better reputation bring more people. Each one pays the green fee you set.
 - Reputation follows happiness slowly, so one bad day doesn't sink you.
 - The golfers you see on the course match the number expected that day.
 
 ## 6. Growing the business
 
-**Equipment** (each tier cuts a wider strip and moves faster, and opens more holes)
+**Equipment** (each tier cuts a wider strip and moves faster)
 
-| Tier | Machine | Cost | Cut width |
-|---|---|---|---|
-| 0 | Push Mower | Start | 1.2 m |
-| 1 | Walk-behind | $300 | 1.8 m |
-| 2 | Riding Mower | $450 | 3.0 m |
-| 3 | Pro mower | $650 | 4.4 m |
+| Tier | Machine | Cost | Cut width | Restored holes | Barn level |
+|---|---|---|---|---|---|
+| 0 | Push Mower | Start | 1.2 m | 0 | 1 |
+| 1 | Walk-behind | $300 | 1.8 m | 1 | 1 |
+| 2 | Riding Mower | $450 | 3.0 m | 3 | 2 |
+| 3 | Pro mower | $650 | 4.4 m | 6 | 3 |
+
+**The barn** grows. Level 1 holds the two mowers you push. Level 2 ($600, 2 restored holes) adds a bay for the riding mower and carts, a second compost bin, sharper blades and bigger tanks. Level 3 ($1,500, 6 restored holes) adds room for the pro mower, a third bin, a cart charger and paint patterns.
+
+**What opens when**
+
+| Restored holes | New to buy |
+|---|---|
+| Start | Three garden pieces, groundskeepers |
+| 1 | Walk-behind, Walking Boots, wide rake, long pond net, all garden pieces, shop clerk |
+| 2 | Barn level 2, golf cart, hard steel blades, twin weeder, kitchen, tee flowers |
+| 3 | Riding Mower, greens reel, bigger tanks, cart motor and headlights, mowers for the crew |
+| 4 | Work cart, cart trailer, bar |
+| 5 | Course pro |
+| 6 | Pro mower, barn level 3 |
+| 7 | Night golf, Trail Boots |
+
+**Night golf.** Pick holes to light at the office. Golfers play them while you sleep, and the money comes in the morning, less $20 a hole for the lights. The greens wear a little.
 
 **Holes.** All nine are open and run-down from the first day. A hole counts as restored at 75% overall condition. That pays $150 once, and from then on the hole wears more slowly and golfers like it more. The office map colors in as holes are restored.
 
@@ -69,7 +87,7 @@ Each morning brings up to three optional goals, like "Mow 70% of hole 2" or "Rak
 
 - **Kitchen, $500.** Golfers start spending money indoors.
 - **Renovation, $600,** then **the bar, $700.**
-- **Furniture.** Eleven pieces from $50 to $420, bought at the catalogue stand and placed by hand on a floor grid. Turn them, move them for free, or sell them back at full price, so trying things costs nothing.
+- **Furniture.** Eleven pieces from $50 to $420, bought at the catalogue stand and placed by hand on a floor grid. Turn them, move them for free, or sell them back for half.
 - **Comfort** comes from furniture. At 80 comfort, golfers spend four times what they would in an empty room, and every hole's satisfaction goes up 5%.
 
 ## 7. Look and sound

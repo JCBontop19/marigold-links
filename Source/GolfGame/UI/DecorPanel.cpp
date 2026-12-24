@@ -27,12 +27,28 @@ TSharedRef<SWidget> UDecorChoice::RebuildWidget()
 		card->AddChild(column);
 		column->AddChildToVerticalBox(GolfUI::Image(WidgetTree, FString::Printf(TEXT("Decor_%d"), item), 104.0f))->SetHorizontalAlignment(HAlign_Center);
 		column->AddChildToVerticalBox(GolfUI::Text(WidgetTree, FText::FromString(data.name), 18, true))->SetHorizontalAlignment(HAlign_Center);
+		const UCourseDecorSystem* decor = panel->GetGameInstance()->GetSubsystem<UCourseDecorSystem>();
+		const FText lock = course->GetRestoreReason(data.restored);
+		if (!lock.IsEmpty())
+		{
+			column->AddChildToVerticalBox(GolfUI::Text(WidgetTree, lock, 15, false, GolfUI::Terracotta()))->SetHorizontalAlignment(HAlign_Center);
+			return Super::RebuildWidget();
+		}
+		UHorizontalBox* prices = WidgetTree->ConstructWidget<UHorizontalBox>();
+		UVerticalBoxSlot* priceSlot = column->AddChildToVerticalBox(prices);
+		priceSlot->SetHorizontalAlignment(HAlign_Center);
+		priceSlot->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 0.0f));
 		UButton* buy = GolfUI::Button(WidgetTree, GolfUI::Dollars(data.cost), TEXT("Green"), 16);
-		buy->SetIsEnabled(course->GetPlayerCash() >= data.cost);
+		buy->SetIsEnabled(decor && decor->CanAfford(item, false));
 		buy->OnClicked.AddDynamic(this, &UDecorChoice::HandleClicked);
-		UVerticalBoxSlot* buySlot = column->AddChildToVerticalBox(buy);
-		buySlot->SetHorizontalAlignment(HAlign_Center);
-		buySlot->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 0.0f));
+		prices->AddChildToHorizontalBox(buy);
+		if (data.compost > 0)
+		{
+			UButton* swap = GolfUI::Button(WidgetTree, FText::Format(NSLOCTEXT("Decor", "Compost", "{0} compost"), data.compost), TEXT("Cream"), 14);
+			swap->SetIsEnabled(decor && decor->CanAfford(item, true));
+			swap->OnClicked.AddDynamic(this, &UDecorChoice::HandleCompost);
+			prices->AddChildToHorizontalBox(swap)->SetPadding(FMargin(6.0f, 0.0f, 0.0f, 0.0f));
+		}
 	}
 	return Super::RebuildWidget();
 }
@@ -41,7 +57,15 @@ void UDecorChoice::HandleClicked()
 {
 	if (panel)
 	{
-		panel->Pick(item);
+		panel->Pick(item, false);
+	}
+}
+
+void UDecorChoice::HandleCompost()
+{
+	if (panel)
+	{
+		panel->Pick(item, true);
 	}
 }
 
@@ -71,13 +95,13 @@ TSharedRef<SWidget> UDecorPanel::RebuildWidget()
 	return Super::RebuildWidget();
 }
 
-void UDecorPanel::Pick(int32 item)
+void UDecorPanel::Pick(int32 item, bool payCompost)
 {
 	UWorld* world = GetWorld();
 	ClosePanel();
 	if (UCourseDecorSubsystem* decor = world ? world->GetSubsystem<UCourseDecorSubsystem>() : nullptr)
 	{
-		decor->StartPlacing(item);
+		decor->StartPlacing(item, payCompost);
 	}
 }
 

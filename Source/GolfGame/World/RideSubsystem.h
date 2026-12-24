@@ -88,6 +88,9 @@ private:
 	UFUNCTION()
 	void HandleBuildingPainted(EGolfBuilding building);
 
+	UFUNCTION()
+	void HandleBarnGrown(int32 level);
+
 	UMachineSystem* GetMachines() const;
 	ACharacter* GetDriver() const;
 	UMowerModelComponent* FindModel(const APawn* pawn) const;

@@ -45,7 +45,8 @@ enum class EJobStation : uint8
 	Bin,
 	CompostBin,
 	FuelCan,
-	Grindstone
+	Grindstone,
+	Tee          // a peg at a tee that flowers can be bought for
 };
 
 UCLASS()
@@ -58,6 +59,13 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Station")
 	EJobStation kind = EJobStation::Bin;
+
+	// Tees only.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Station")
+	int32 holeNumber = 0;
+
+	// Tees: nothing, a sign, or the flowers.
+	void RefreshTee();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Station")
 	TObjectPtr<UStaticMeshComponent> mesh;
@@ -83,6 +91,7 @@ private:
 	void HandleJobsChanged();
 
 	void RefreshSigns();
+	TArray<TWeakObjectPtr<AJobStation>> tees;
 	TMap<TWeakObjectPtr<class ATextRenderActor>, FString> signs;   // and what they said at first
 	FDelegateHandle namesHandle;
 

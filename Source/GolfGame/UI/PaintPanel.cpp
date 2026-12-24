@@ -87,6 +87,29 @@ void UPaintPot::HandleClicked()
 	}
 }
 
+TSharedRef<SWidget> UPaintPatternButton::RebuildWidget()
+{
+	if (WidgetTree && !WidgetTree->RootWidget)
+	{
+		USizeBox* size = WidgetTree->ConstructWidget<USizeBox>();
+		size->SetWidthOverride(130.0f);
+		WidgetTree->RootWidget = size;
+		UButton* button = GolfUI::Button(WidgetTree, UMachineSystem::GetPatternName(pattern), TEXT("Cream"), 15);
+		button->SetToolTipText(NSLOCTEXT("Paint", "Pattern", "Change the pattern"));
+		button->OnClicked.AddDynamic(this, &UPaintPatternButton::HandleClicked);
+		size->AddChild(button);
+	}
+	return Super::RebuildWidget();
+}
+
+void UPaintPatternButton::HandleClicked()
+{
+	if (panel)
+	{
+		panel->NextPattern(target);
+	}
+}
+
 // ---------------------------------------------------------------- Bench
 
 TSharedRef<SWidget> UPaintPanel::RebuildWidget()
@@ -164,6 +187,14 @@ void UPaintPanel::Refresh()
 			pot->Setup(this, i, paint, current == paint);
 			row->AddChildToHorizontalBox(pot)->SetPadding(FMargin(1.0f, 0.0f));
 		}
+		if (!IsBuilding(i) && machines->GetBarnLevel() >= 3)
+		{
+			UPaintPatternButton* pattern = CreateWidget<UPaintPatternButton>(this, UPaintPatternButton::StaticClass());
+			pattern->Setup(this, i, machines->GetState(machine).pattern);
+			UHorizontalBoxSlot* patternSlot = row->AddChildToHorizontalBox(pattern);
+			patternSlot->SetPadding(FMargin(10.0f, 0.0f, 0.0f, 0.0f));
+			patternSlot->SetVerticalAlignment(VAlign_Center);
+		}
 	}
 }
 
@@ -191,6 +222,18 @@ void UPaintPanel::Pick(int32 target, int32 paint)
 	}
 	UGolfAudioSubsystem::Play(this, TEXT("paint_spray"), 0.7f, 0.05f);
 	Refresh();
+}
+
+void UPaintPanel::NextPattern(int32 target)
+{
+	const UGameInstance* gameInstance = GetGameInstance();
+	if (UMachineSystem* machines = gameInstance ? gameInstance->GetSubsystem<UMachineSystem>() : nullptr)
+	{
+		const EGolfMachine machine = static_cast<EGolfMachine>(target);
+		machines->SetPattern(machine, (machines->GetState(machine).pattern + 1) % UMachineSystem::patternCount);
+		UGolfAudioSubsystem::Play(this, TEXT("paint_spray"), 0.7f, 0.05f);
+		Refresh();
+	}
 }
 
 void UPaintPanel::HandleClose()

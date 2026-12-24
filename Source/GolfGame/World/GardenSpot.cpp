@@ -94,7 +94,11 @@ bool AGardenSpot::CanInteract_Implementation(APawn* interactor) const
 	}
 	const UGameInstance* gameInstance = GetGameInstance();
 	const UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr;
-	return course && course->IsHoleUnlocked(holeNumber) && !garden->IsBedPlanted(holeNumber)
+	if (garden->IsBedPlanted(holeNumber))
+	{
+		return !garden->IsFed(holeNumber) && garden->GetCompost() >= UGardenSystem::feedCost;
+	}
+	return course && course->IsHoleUnlocked(holeNumber)
 		&& garden->GetCompost() >= UGardenSystem::bedCost;
 }
 
@@ -114,7 +118,9 @@ FText AGardenSpot::GetInteractPrompt_Implementation(APawn* interactor) const
 	}
 	if (garden->IsBedPlanted(holeNumber))
 	{
-		return FText::GetEmpty();
+		return garden->IsFed(holeNumber) ? FText::Format(NSLOCTEXT("Garden", "Fed", "Hole {0} is fed. It will look better in the morning"), holeNumber)
+			: garden->GetCompost() >= UGardenSystem::feedCost ? FText::Format(NSLOCTEXT("Garden", "Feed", "Press E to feed hole {0} ({1} compost)"), holeNumber, UGardenSystem::feedCost)
+			: FText::Format(NSLOCTEXT("Garden", "FeedShort", "Feeding hole {0} takes {1} compost (you have {2})"), holeNumber, UGardenSystem::feedCost, garden->GetCompost());
 	}
 	if (garden->GetCompost() < UGardenSystem::bedCost)
 	{
@@ -132,7 +138,7 @@ void AGardenSpot::Interact_Implementation(APawn* interactor)
 	{
 		if (isFlowerBed)
 		{
-			if (garden->PlantBed(holeNumber))
+			if (garden->IsBedPlanted(holeNumber) ? garden->FeedHole(holeNumber) : garden->PlantBed(holeNumber))
 			{
 				UGolfAudioSubsystem::Play(this, TEXT("plant_flowers"));
 				URideSubsystem::ShowTool(this, TEXT("Grab"));

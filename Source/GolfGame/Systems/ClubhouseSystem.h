@@ -51,6 +51,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Clubhouse")
 	bool CanUnlock(FName roomID) const;
 
+	// Restored holes still missing before the room can be built. Empty when there are enough.
+	FText GetLockReason(FName roomID) const;
+
 	UFUNCTION(BlueprintCallable, Category = "Clubhouse")
 	bool BuildRoom(FName roomID);
 

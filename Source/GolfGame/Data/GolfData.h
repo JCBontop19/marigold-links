@@ -116,7 +116,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boots")
 	int32 boots = 0;
 
-	// A part that makes the machines better for good: GreensReel, HardSteel or BigTank.
+	// Restored holes and barn level needed before it can be bought.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Opens")
+	int32 restoredNeeded = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Opens")
+	int32 barnNeeded = 1;
+
+	// A part or tool that makes things better for good (see UMachineSystem::HasUpgrade). Barn2 and Barn3
+	// are the two barn extensions. CompostSack is no upgrade at all: it sells what the player has.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade")
 	FName upgrade;
 
@@ -179,6 +187,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Room")
 	int32 tierRequired = 0;
+
+	// Restored holes needed before it can be built.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Room")
+	int32 restoredNeeded = 0;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Room")
 	int32 buildCost = 0;

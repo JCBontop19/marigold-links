@@ -63,6 +63,30 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Guests")
 	float GetReputation() const { return reputation; }
 
+	// --- Night golf ---
+	// Restored holes with the lights on are played while the player sleeps. The money comes in the
+	// morning, less the lights, and the greens wear a little.
+	static constexpr int32 nightRestored = 7;              // restored holes before it is offered
+	static constexpr int32 lightCost = 20;                 // per lit hole and night
+	static constexpr float nightCrowd = 0.35f;             // of a day's golfers
+	static constexpr float nightWear = 0.03f;              // off the green
+
+	UFUNCTION(BlueprintCallable, Category = "Guests")
+	bool ToggleLights(int32 holeNumber);
+
+	UFUNCTION(BlueprintPure, Category = "Guests")
+	bool IsLit(int32 holeNumber) const { return litHoles.Contains(holeNumber); }
+
+	// Golfers who would play this hole tonight if it were lit.
+	UFUNCTION(BlueprintPure, Category = "Guests")
+	int32 GetNightGuests(int32 holeNumber) const;
+
+	// Called by the day cycle on the way to the next morning.
+	void ProcessNight();
+
+	// "Night golf: 7 golfers, $120 after the lights", or empty.
+	const FString& GetNightNote() const { return nightNote; }
+
 	// --- Green fee ---
 	UFUNCTION(BlueprintPure, Category = "Guests")
 	int32 GetGreenFee() const { return greenFee; }
@@ -135,6 +159,11 @@ private:
 
 	UPROPERTY()
 	int32 members = 0;
+
+	UPROPERTY()
+	TArray<int32> litHoles;
+
+	FString nightNote;
 
 	UPROPERTY()
 	FGuestDayResult lastResult;

@@ -5,6 +5,7 @@
 #include "UI/GolfUIStyle.h"
 #include "UI/GolfUIManager.h"
 #include "UI/NamesPanel.h"
+#include "UI/NightPanel.h"
 #include "World/WeatherSubsystem.h"
 #include "Systems/DayCycleSubsystem.h"
 #include "Data/GolfData.h"
@@ -87,7 +88,10 @@ TSharedRef<SWidget> UCourseOfficePanel::RebuildWidget()
 
 		UButton* names = GolfUI::Button(WidgetTree, NSLOCTEXT("Office", "Names", "Name the club and holes"), TEXT("Cream"), 17);
 		names->OnClicked.AddDynamic(this, &UCourseOfficePanel::HandleNames);
-		addLeft(names, 40.0f);
+		addLeft(names, 30.0f);
+		nightButton = GolfUI::Button(WidgetTree, NSLOCTEXT("Office", "Night", "Night golf"), TEXT("Cream"), 17);
+		nightButton->OnClicked.AddDynamic(this, &UCourseOfficePanel::HandleNight);
+		addLeft(nightButton, 8.0f);
 		UButton* close = GolfUI::Button(WidgetTree, NSLOCTEXT("Office", "Close", "Close"), TEXT("Orange"), 20);
 		close->OnClicked.AddDynamic(this, &UCourseOfficePanel::HandleClose);
 		addLeft(close, 14.0f);
@@ -129,6 +133,7 @@ void UCourseOfficePanel::Refresh()
 	starBox->ClearChildren();
 	starBox->AddChildToVerticalBox(GolfUI::Stars(WidgetTree, guests->GetHalfStars(), 46.0f));
 
+	nightButton->SetVisibility(course->GetRestoredCount() >= UGuestSystem::nightRestored ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	const UDayCycleSubsystem* dayCycle = GetDayCycle();
 	int32 expected = 0;
 	for (const UHoleData* hole : course->GetAllHoleData())
@@ -169,6 +174,16 @@ void UCourseOfficePanel::HandleNames()
 	if (ui)
 	{
 		ui->ShowPanel(UNamesPanel::StaticClass(), nullptr);
+	}
+}
+
+void UCourseOfficePanel::HandleNight()
+{
+	UGolfUIManager* ui = GetGameInstance() ? GetGameInstance()->GetSubsystem<UGolfUIManager>() : nullptr;
+	ClosePanel();
+	if (ui)
+	{
+		ui->ShowPanel(UNightPanel::StaticClass(), nullptr);
 	}
 }
 

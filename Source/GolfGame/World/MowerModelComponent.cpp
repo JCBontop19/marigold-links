@@ -3,9 +3,11 @@
 #include "World/MowerModelComponent.h"
 #include "World/ClubhouseDecorSubsystem.h"
 #include "World/RideSubsystem.h"
+#include "Systems/DayCycleSubsystem.h"
 #include "Systems/GardenSystem.h"
 #include "Systems/GolfAudioSubsystem.h"
 #include "Systems/MachineSystem.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -48,7 +50,8 @@ void UMowerModelComponent::HandleMachineChanged(EGolfMachine machine)
 	{
 		const UGameInstance* gameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
 		const UMachineSystem* machines = gameInstance ? gameInstance->GetSubsystem<UMachineSystem>() : nullptr;
-		MachineModel::Paint(parts, shown, machines ? machines->GetState(shown).paint : 0);
+		const FMachineState state = machines ? machines->GetState(shown) : FMachineState();
+		MachineModel::Paint(parts, shown, state.paint, state.pattern);
 	}
 }
 
@@ -131,6 +134,12 @@ void UMowerModelComponent::TickComponent(float deltaTime, ELevelTick tickType, F
 	const FVector column = FVector(-0.5, 0.0, 0.86).GetSafeNormal();   // the steering column points up at the driver
 	const UGameInstance* gameInstance = world->GetGameInstance();
 	const UGardenSystem* garden = gameInstance ? gameInstance->GetSubsystem<UGardenSystem>() : nullptr;
+	if (USpotLightComponent* lamp = parts[0].lamp.Get())
+	{
+		const UDayCycleSubsystem* dayCycle = gameInstance ? gameInstance->GetSubsystem<UDayCycleSubsystem>() : nullptr;
+		const float minutes = dayCycle ? dayCycle->GetCurrentTimeMinutes() : 720.0f;
+		lamp->SetIntensity(minutes < 6.5f * 60.0f || minutes > 19.0f * 60.0f ? 350.0f : 0.0f);
+	}
 	for (FMachinePart& part : parts)
 	{
 		UStaticMeshComponent* mesh = part.mesh.Get();

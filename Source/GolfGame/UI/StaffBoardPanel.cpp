@@ -2,6 +2,7 @@
 
 #include "UI/StaffBoardPanel.h"
 #include "Systems/CourseManager.h"
+#include "Systems/GolfAudioSubsystem.h"
 #include "Systems/StaffSystem.h"
 #include "Data/GolfData.h"
 #include "Blueprint/WidgetTree.h"
@@ -108,6 +109,23 @@ TSharedRef<SWidget> UStaffBoardRow::RebuildWidget()
 			UButton* letGo = GolfUI::Button(WidgetTree, NSLOCTEXT("Staff", "LetGo", "Let go"), TEXT("Red"));
 			letGo->OnClicked.AddDynamic(this, &UStaffBoardRow::HandleAction);
 			add(letGo, false);
+			const UCourseManager* course = board->GetCourseManager();
+			if (staff->role == EStaffRole::Groundskeeper && course && (state->hasGear || course->GetRestoredCount() >= UStaffSystem::gearRestored))
+			{
+				if (state->hasGear)
+				{
+					about->AddChildToVerticalBox(GolfUI::Text(WidgetTree, NSLOCTEXT("Staff", "HasMower", "Has a mower. Gets 40% more done"), 14, false, GolfUI::Leaf()));
+				}
+				else
+				{
+					UButton* gear = GolfUI::Button(WidgetTree, FText::Format(NSLOCTEXT("Staff", "BuyMower", "Buy a mower, 40% more work done  ${0}"), UStaffSystem::gearPrice), TEXT("Green"), 14);
+					gear->SetIsEnabled(course->GetPlayerCash() >= UStaffSystem::gearPrice);
+					gear->OnClicked.AddDynamic(this, &UStaffBoardRow::HandleGear);
+					UVerticalBoxSlot* gearSlot = lines->AddChildToVerticalBox(gear);
+					gearSlot->SetPadding(FMargin(66.0f, 2.0f, 0.0f, 2.0f));
+					gearSlot->SetHorizontalAlignment(HAlign_Left);
+				}
+			}
 			if (state->askWage > 0)
 			{
 				AddRaiseLine(lines, *state);
@@ -170,6 +188,16 @@ void UStaffBoardRow::HandleDayOff()
 	if (state)
 	{
 		system->SetDayOff(staff, !state->isOffToday);
+		board->Refresh();
+	}
+}
+
+void UStaffBoardRow::HandleGear()
+{
+	UStaffSystem* system = board ? board->GetStaffSystem() : nullptr;
+	if (system && system->BuyGear(staff))
+	{
+		UGolfAudioSubsystem::Play(this, TEXT("place_furniture"), 0.6f);
 		board->Refresh();
 	}
 }

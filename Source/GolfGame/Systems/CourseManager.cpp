@@ -2,6 +2,7 @@
 
 #include "Systems/CourseManager.h"
 #include "Systems/GuestSystem.h"
+#include "Systems/GardenSystem.h"
 #include "Systems/MachineSystem.h"
 #include "Data/GolfData.h"
 #include "Data/GolfSettings.h"
@@ -107,8 +108,88 @@ void UCourseManager::SetMowerInUse(int32 tier)
 	}
 }
 
+FText UCourseManager::GetRestoreReason(int32 restoredNeeded) const
+{
+	const int32 left = restoredNeeded - GetRestoredCount();
+	return left <= 0 ? FText::GetEmpty()
+		: FText::Format(NSLOCTEXT("Course", "RestoreMore", "Restore {0} more {0}|plural(one=hole,other=holes)"), left);
+}
+
+FText UCourseManager::GetLockReason(const UEquipmentData* equipment) const
+{
+	const UMachineSystem* machines = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMachineSystem>() : nullptr;
+	if (!equipment || !machines)
+	{
+		return FText::GetEmpty();
+	}
+	const FText holes = GetRestoreReason(equipment->restoredNeeded);
+	if (!holes.IsEmpty())
+	{
+		return holes;
+	}
+	if (equipment->upgrade.ToString().StartsWith(TEXT("Cart")) && !machines->IsOwned(EGolfMachine::GolfCart))
+	{
+		return NSLOCTEXT("Course", "NeedsCart", "Buy the golf cart first");
+	}
+	if (equipment->upgrade == TEXT("Barn3") && machines->GetBarnLevel() < 2)
+	{
+		return NSLOCTEXT("Course", "NeedsBarn2", "Build barn level 2 first");
+	}
+	return machines->GetBarnLevel() < equipment->barnNeeded
+		? FText::Format(NSLOCTEXT("Course", "NoSpace", "No space. Needs barn level {0}"), equipment->barnNeeded) : FText::GetEmpty();
+}
+
+FString UCourseManager::GetOpenedBy(int32 restored) const
+{
+	const UGolfSettings* settings = GetDefault<UGolfSettings>();
+	const UGolfDataRegistry* registry = settings ? settings->dataRegistry.LoadSynchronous() : nullptr;
+	TArray<FString> names;
+	if (registry && restored > 0)
+	{
+		for (const UEquipmentData* equipment : registry->equipment)
+		{
+			if (equipment && equipment->restoredNeeded == restored)
+			{
+				names.Add(equipment->equipmentName.ToString());
+			}
+		}
+		for (const URoomData* room : registry->rooms)
+		{
+			if (room && room->restoredNeeded == restored)
+			{
+				names.Add(room->displayName.ToString());
+			}
+		}
+	}
+	if (restored == 1)
+	{
+		names.Add(TEXT("the full garden catalogue"));
+	}
+	if (restored == UGuestSystem::nightRestored)
+	{
+		names.Add(TEXT("night golf"));
+	}
+	return FString::Join(names, TEXT(", "));
+}
+
 bool UCourseManager::PurchaseEquipment(UEquipmentData* equipment)
 {
+	if (!GetLockReason(equipment).IsEmpty())
+	{
+		return false;
+	}
+	if (equipment && equipment->upgrade == TEXT("CompostSack"))
+	{
+		UGardenSystem* garden = GetGameInstance()->GetSubsystem<UGardenSystem>();
+		const int32 amount = garden ? garden->GetCompost() : 0;
+		if (amount <= 0)
+		{
+			return false;
+		}
+		garden->AddCompost(-amount);
+		AddCash(amount * UGardenSystem::sackPrice);
+		return true;
+	}
 	if (equipment && !equipment->upgrade.IsNone())
 	{
 		UMachineSystem* gear = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMachineSystem>() : nullptr;

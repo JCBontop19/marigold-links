@@ -22,11 +22,11 @@ AParkedMachine::AParkedMachine()
 	box->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 }
 
-void AParkedMachine::Setup(EGolfMachine inMachine, int32 paint)
+void AParkedMachine::Setup(EGolfMachine inMachine, int32 paint, int32 pattern)
 {
 	machine = inMachine;
 	MachineModel::Build(*this, *GetRootComponent(), machine, false, parts);
-	SetPaint(paint);
+	SetPaint(paint, pattern);
 
 	FVector center;
 	FVector extent;
@@ -40,9 +40,9 @@ void AParkedMachine::Setup(EGolfMachine inMachine, int32 paint)
 	}
 }
 
-void AParkedMachine::SetPaint(int32 paint)
+void AParkedMachine::SetPaint(int32 paint, int32 pattern)
 {
-	MachineModel::Paint(parts, machine, paint);
+	MachineModel::Paint(parts, machine, paint, pattern);
 }
 
 void AParkedMachine::ShowLoad(bool hasLoad)

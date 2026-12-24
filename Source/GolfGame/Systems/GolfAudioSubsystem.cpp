@@ -340,7 +340,7 @@ void UGolfAudioSubsystem::Tick(float deltaTime)
 // A few songs in turn, never the same one twice running, with a while of birds in between.
 void UGolfAudioSubsystem::TickMusic(float deltaTime)
 {
-	constexpr int32 songCount = 4;
+	constexpr int32 songCount = 7;
 	if (musicPlayer && musicPlayer->IsPlaying())
 	{
 		return;

@@ -155,6 +155,26 @@ void UMachineSystem::SetPaint(EGolfMachine machine, int32 paint)
 	}
 }
 
+FText UMachineSystem::GetPatternName(int32 pattern)
+{
+	switch (pattern)
+	{
+	case 1:  return NSLOCTEXT("Machines", "Stripe", "Stripe");
+	case 2:  return NSLOCTEXT("Machines", "TwoTone", "Two-tone");
+	case 3:  return NSLOCTEXT("Machines", "Checks", "Checks");
+	default: return NSLOCTEXT("Machines", "Plain", "Plain");
+	}
+}
+
+void UMachineSystem::SetPattern(EGolfMachine machine, int32 pattern)
+{
+	if (FMachineState* state = Find(machine))
+	{
+		state->pattern = FMath::Clamp(pattern, 0, patternCount - 1);
+		onMachineChanged.Broadcast(machine);
+	}
+}
+
 FText UMachineSystem::GetBuildingName(EGolfBuilding building)
 {
 	return building == EGolfBuilding::Barn ? NSLOCTEXT("Machines", "Barn", "The barn") : NSLOCTEXT("Machines", "Clubhouse", "The clubhouse");
@@ -192,6 +212,10 @@ bool UMachineSystem::AddUpgrade(FName upgrade)
 		return false;
 	}
 	upgrades.Add(upgrade);
+	if (upgrade == TEXT("Barn2") || upgrade == TEXT("Barn3"))
+	{
+		onBarnGrown.Broadcast(GetBarnLevel());
+	}
 	return true;
 }
 
@@ -204,9 +228,13 @@ float UMachineSystem::GetFuel(EGolfMachine machine) const
 void UMachineSystem::UseFuel(EGolfMachine machine, float seconds)
 {
 	const int32 index = static_cast<int32>(machine);
+	if (IsCart(machine) && GetBarnLevel() >= 3)
+	{
+		return;   // the big barn has a charger for the carts
+	}
 	if (NeedsFuel(machine) && fuelUsed.IsValidIndex(index))
 	{
-		fuelUsed[index] = FMath::Min(1.0f, fuelUsed[index] + seconds / (tankSeconds * (HasUpgrade(TEXT("BigTank")) ? 2.0f : 1.0f)));
+		fuelUsed[index] = FMath::Min(1.0f, fuelUsed[index] + seconds / (tankSeconds * (HasUpgrade(TEXT("BigTank")) ? 2.0f : 1.0f) * (GetBarnLevel() >= 2 ? 1.25f : 1.0f)));
 	}
 }
 
@@ -252,6 +280,7 @@ void UMachineSystem::WriteToSave(UGolfSaveGame& save) const
 	save.bootsLevel = bootsLevel;
 	save.fuelUsed = fuelUsed;
 	save.upgrades = upgrades;
+	save.progressVersion = 1;
 	save.ownsWorkCart = ownsWorkCart;
 }
 
@@ -266,6 +295,18 @@ void UMachineSystem::ReadFromSave(const UGolfSaveGame& save)
 	fuelUsed = save.fuelUsed;
 	fuelUsed.SetNumZeroed(machineCount);
 	upgrades = save.upgrades;
+	if (save.progressVersion < 1)
+	{
+		// Everything already bought keeps a roof over it.
+		if (save.ownedEquipmentTier >= 2 || ownsGolfCart || save.ownsWorkCart)
+		{
+			upgrades.AddUnique(TEXT("Barn2"));
+		}
+		if (save.ownedEquipmentTier >= 3)
+		{
+			upgrades.AddUnique(TEXT("Barn3"));
+		}
+	}
 	ownsWorkCart = save.ownsWorkCart;
 }
 
@@ -277,6 +318,7 @@ static FAutoConsoleCommandWithWorld GolfCartsCmd(
 		UGameInstance* gameInstance = world ? world->GetGameInstance() : nullptr;
 		if (UMachineSystem* machines = gameInstance ? gameInstance->GetSubsystem<UMachineSystem>() : nullptr)
 		{
+			machines->AddUpgrade(TEXT("Barn2"));
 			machines->AddCart(EGolfMachine::GolfCart);
 			machines->AddCart(EGolfMachine::WorkCart);
 		}

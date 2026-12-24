@@ -13,6 +13,7 @@
 class UGolfSaveGame;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMachineChanged, EGolfMachine, machine);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnBarnGrown, int32, level);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnBuildingPainted, EGolfBuilding, building);
 
 UCLASS()
@@ -65,6 +66,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Machines")
 	void SetPaint(EGolfMachine machine, int32 paint);
 
+	static constexpr int32 patternCount = 4;
+	static FText GetPatternName(int32 pattern);
+	void SetPattern(EGolfMachine machine, int32 pattern);
+
 	static constexpr int32 buildingCount = 2;
 	static FText GetBuildingName(EGolfBuilding building);
 	static FLinearColor GetBuildingColor(EGolfBuilding building, int32 paint);
@@ -81,6 +86,27 @@ public:
 	int32 GetBootsLevel() const { return bootsLevel; }
 	float GetWalkFactor() const { return bootsLevel >= 2 ? 1.35f : bootsLevel == 1 ? 1.18f : 1.0f; }
 	bool SetBootsLevel(int32 level) { bootsLevel = FMath::Clamp(level, 0, 2); return true; }
+
+	// --- The barn ---
+	// Level 1 holds the two mowers you push. Level 2 adds a bay for the riding mower and the carts,
+	// level 3 one for the pro mower. More compost bins come with it.
+	UPROPERTY(BlueprintAssignable, Category = "Machines")
+	FOnBarnGrown onBarnGrown;
+
+	UFUNCTION(BlueprintPure, Category = "Machines")
+	int32 GetBarnLevel() const { return HasUpgrade(TEXT("Barn3")) ? 3 : HasUpgrade(TEXT("Barn2")) ? 2 : 1; }
+
+	static constexpr int32 compostPerBin = 20;
+
+	UFUNCTION(BlueprintPure, Category = "Machines")
+	int32 GetCompostRoom() const { return compostPerBin * GetBarnLevel(); }
+
+	// How fast blades go blunt, times normal.
+	float GetBladeWear() const { return (HasUpgrade(TEXT("HardSteel")) ? 0.5f : 1.0f) * (GetBarnLevel() >= 2 ? 0.7f : 1.0f); }
+
+	// Pieces of litter that fit before a bin is needed.
+	UFUNCTION(BlueprintPure, Category = "Machines")
+	int32 GetLitterRoom() const { return HasUpgrade(TEXT("CartTrailer")) ? 20 : 8; }
 
 	// --- Upgrades and fuel ---
 	UFUNCTION(BlueprintPure, Category = "Machines")

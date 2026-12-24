@@ -60,6 +60,10 @@ struct GOLFGAME_API FMachineState
 	// Index into UMachineSystem's paint list. 0 = the color it came in.
 	UPROPERTY(BlueprintReadOnly, Category = "Machine")
 	int32 paint = 0;
+
+	// 0 plain, then a stripe, two-tone and checks. Comes with the big barn.
+	UPROPERTY()
+	int32 pattern = 0;
 };
 
 UENUM(BlueprintType)
@@ -133,6 +137,10 @@ struct GOLFGAME_API FStaffState
 
 	UPROPERTY(BlueprintReadOnly, Category = "Staff")
 	int32 askWage = 0;
+
+	// A mower of their own, bought by the player. They get more done.
+	UPROPERTY(BlueprintReadOnly, Category = "Staff")
+	bool hasGear = false;
 
 	// Days worked since the last day off, and whether today is one.
 	UPROPERTY(BlueprintReadOnly, Category = "Staff")

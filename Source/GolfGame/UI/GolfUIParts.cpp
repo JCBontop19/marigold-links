@@ -247,6 +247,10 @@ void GolfUI::AddReportNotes(UWidgetTree* tree, const UGameInstance* gameInstance
 			report.memberChange > 0 ? *FString::Printf(TEXT(" (%d joined)"), report.memberChange)
 			: report.memberChange < 0 ? *FString::Printf(TEXT(" (%d left)"), -report.memberChange) : TEXT("")), 16, Ink(), 2.0f);
 	}
+	if (!guests->GetNightNote().IsEmpty())
+	{
+		AddLine(tree, list, guests->GetNightNote() + TEXT(" (paid this morning)"), 16, Ink(), 2.0f);
+	}
 	for (const FString& line : report.news)
 	{
 		AddLine(tree, list, line, 16, Leaf(), 6.0f);

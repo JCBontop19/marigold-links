@@ -20,8 +20,8 @@ class GOLFGAME_API AParkedMachine : public AActor, public IInteractable
 public:
 	AParkedMachine();
 
-	void Setup(EGolfMachine inMachine, int32 paint);
-	void SetPaint(int32 paint);
+	void Setup(EGolfMachine inMachine, int32 paint, int32 pattern = 0);
+	void SetPaint(int32 paint, int32 pattern = 0);
 	void ShowLoad(bool hasLoad);
 
 	EGolfMachine GetMachine() const { return machine; }

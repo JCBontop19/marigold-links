@@ -54,6 +54,8 @@ public:
 		float scale;
 		float radius;          // cm kept free of other pieces
 		bool hasLight;
+		int32 compost;         // price in compost instead, 0 = cash only
+		int32 restored;        // restored holes needed
 	};
 	static constexpr int32 itemCount = 9;
 	static const FItem items[itemCount];
@@ -69,9 +71,10 @@ public:
 	TArray<FCourseDecor> GetPieces() const { return pieces; }
 	const FCourseDecor* FindPiece(int32 id) const;
 
-	// Pays unless isFree (putting something back down).
+	// Pays unless isFree (putting something back down). payCompost takes the compost price.
 	UFUNCTION(BlueprintCallable, Category = "Decor")
-	bool Place(int32 item, const FVector& location, float yaw, bool isFree);
+	bool Place(int32 item, const FVector& location, float yaw, bool isFree, bool payCompost = false);
+	bool CanAfford(int32 item, bool payCompost) const;
 
 	UFUNCTION(BlueprintCallable, Category = "Decor")
 	bool Remove(int32 id);
@@ -125,7 +128,7 @@ public:
 	virtual void Tick(float deltaTime) override;
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UCourseDecorSubsystem, STATGROUP_Tickables); }
 
-	void StartPlacing(int32 item);
+	void StartPlacing(int32 item, bool payCompost = false);
 
 	// Takes a placed piece in hand. Free to put down, and Q puts it back where it was.
 	void PickUp(int32 id);
@@ -149,6 +152,7 @@ private:
 	TArray<TWeakObjectPtr<ADecorPiece>> actors;
 	int32 heldItem = -1;
 	bool isMoving = false;
+	bool isPayingCompost = false;
 	FCourseDecor movedFrom;
 	float heldYaw = 0.0f;
 	FVector spot = FVector::ZeroVector;

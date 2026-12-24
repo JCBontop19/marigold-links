@@ -26,6 +26,8 @@ void UGuestSystem::Initialize(FSubsystemCollectionBase& Collection)
 	reputation = startingReputation;
 	greenFee = defaultFee;
 	members = 0;
+	litHoles.Reset();
+	nightNote.Reset();
 	lastResult = FGuestDayResult();
 }
 
@@ -107,6 +109,52 @@ int32 UGuestSystem::GetExpectedGuests(int32 holeNumber) const
 		return 0;
 	}
 	return GuestsForSatisfaction(GetHoleSatisfaction(holeNumber));
+}
+
+bool UGuestSystem::ToggleLights(int32 holeNumber)
+{
+	const UCourseManager* course = GetCourse();
+	if (litHoles.Remove(holeNumber) > 0)
+	{
+		return true;
+	}
+	if (!course || course->GetRestoredCount() < nightRestored || !course->IsRestored(holeNumber))
+	{
+		return false;
+	}
+	litHoles.Add(holeNumber);
+	return true;
+}
+
+int32 UGuestSystem::GetNightGuests(int32 holeNumber) const
+{
+	return FMath::RoundToInt(GetExpectedGuests(holeNumber) * nightCrowd);
+}
+
+void UGuestSystem::ProcessNight()
+{
+	nightNote.Reset();
+	UCourseManager* course = GetCourse();
+	if (!course || litHoles.Num() == 0)
+	{
+		return;
+	}
+	int32 golfers = 0;
+	for (const int32 holeNumber : litHoles)
+	{
+		golfers += GetNightGuests(holeNumber);
+		course->ApplyConditionChange(holeNumber, EConditionStat::Green, -nightWear);
+	}
+	const int32 income = golfers * greenFee - litHoles.Num() * lightCost;
+	if (income >= 0)
+	{
+		course->AddCash(income);
+	}
+	else if (!course->TrySpendCash(-income))
+	{
+		litHoles.Reset();   // nobody pays the bill, so the lights go off
+	}
+	nightNote = FString::Printf(TEXT("Night golf: %d %s, %s$%d after the lights"), golfers, golfers == 1 ? TEXT("golfer") : TEXT("golfers"), income < 0 ? TEXT("-") : TEXT(""), FMath::Abs(income));
 }
 
 FGuestDayResult UGuestSystem::ProcessDay()
@@ -311,6 +359,7 @@ void UGuestSystem::WriteToSave(UGolfSaveGame& save) const
 	save.reputation = reputation;
 	save.greenFee = greenFee;
 	save.members = members;
+	save.litHoles = litHoles;
 	save.lastGuestResult = lastResult;
 }
 
@@ -319,6 +368,8 @@ void UGuestSystem::ReadFromSave(const UGolfSaveGame& save)
 	reputation = FMath::Clamp(save.reputation, 0.0f, 1.0f);
 	greenFee = save.greenFee > 0 ? FMath::Clamp(save.greenFee, minFee, maxFee) : defaultFee;
 	members = FMath::Clamp(save.members, 0, maxMembers);
+	litHoles = save.litHoles;
+	nightNote.Reset();
 	lastResult = save.lastGuestResult;
 }
 
@@ -342,5 +393,7 @@ void UGuestSystem::ResetToNewGame()
 	reputation = startingReputation;
 	greenFee = defaultFee;
 	members = 0;
+	litHoles.Reset();
+	nightNote.Reset();
 	lastResult = FGuestDayResult();
 }

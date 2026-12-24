@@ -27,7 +27,7 @@ public:
 	void StartRound(AGolferPath* inPath, float sideOffsetCm, float startDelay);
 
 	// A groundskeeper: walks the hole back and forth with a rake and stops to work.
-	void StartWork(AGolferPath* inPath, const FString& staffName);
+	void StartWork(AGolferPath* inPath, const FString& staffName, bool hasMower = false);
 
 	// Clubhouse staff: stands at one place.
 	void StartPost(const FString& staffName);
@@ -111,6 +111,7 @@ private:
 	bool hasGround = false;
 	bool isHurrying = false;
 	bool isWorker = false;
+	bool isPushing = false;   // with a mower instead of a rake
 	float walkDirection = 1.0f;
 	float workTime = 0.0f;
 	float age = 0.0f;
