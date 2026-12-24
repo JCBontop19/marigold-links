@@ -9,7 +9,10 @@
 #include "Systems/ClubhouseSystem.h"
 #include "Systems/GuestSystem.h"
 #include "Systems/HazardSystem.h"
+#include "Systems/GardenSystem.h"
 #include "Systems/GoalSystem.h"
+#include "Systems/MachineSystem.h"
+#include "Data/GolfSaveGame.h"
 #include "Systems/CourseCoverageSubsystem.h"
 #include "Data/GolfData.h"
 #include "Engine/World.h"
@@ -37,6 +40,7 @@ void AGolfSystemTest::BeginPlay()
 	RunClubhouseTests();
 	RunHazardTests();
 	RunMaskTests();
+	RunMachineTests();
 
 	UE_LOG(LogTemp, Display, TEXT("[GolfTest] --- Done: %d passed, %d failed ---"), passCount, failCount);
 }
@@ -98,10 +102,16 @@ void AGolfSystemTest::RunCourseTests()
 	}
 	ExpectInt(TEXT("Par total"), 36, parTotal);
 
-	ExpectTrue(TEXT("Unlock hole 4 at tier 0 fails"), !course->TryUnlockHole(4));
-	ExpectInt(TEXT("Starting cash"), 1000, course->GetPlayerCash());
-	ExpectTrue(TEXT("Unlock hole 2 succeeds"), course->TryUnlockHole(2));
-	ExpectInt(TEXT("Cash after unlocking hole 2"), 850, course->GetPlayerCash());
+	ExpectInt(TEXT("All nine holes are open"), 9, course->GetRevenueHoleCount());
+	ExpectInt(TEXT("None restored yet"), 0, course->GetRestoredCount());
+	ExpectInt(TEXT("Starting cash"), 500, course->GetPlayerCash());
+	course->AddCash(350);   // the sums below start from $850
+	course->ApplyConditionChange(9, EConditionStat::Fairway, 1.0f);
+	course->ApplyConditionChange(9, EConditionStat::Rough, 1.0f);
+	course->ApplyConditionChange(9, EConditionStat::Green, 1.0f);
+	const TArray<int32> restored = course->CheckRestoredHoles();
+	ExpectTrue(TEXT("Hole 9 is restored at full condition"), restored.Num() == 1 && restored[0] == 9);
+	ExpectInt(TEXT("A hole is restored only once"), 0, course->CheckRestoredHoles().Num());
 }
 
 // ---------------------------------------------------------------- staff
@@ -127,7 +137,6 @@ void AGolfSystemTest::RunStaffTests()
 	ExpectTrue(TEXT("Hiring Jake twice fails"), !staff->HireStaff(jake));
 
 	ExpectTrue(TEXT("Assign Jake to hole 1"), staff->AssignToHole(jake, 1));
-	ExpectTrue(TEXT("Assign Maria to hole 4 (locked) fails"), !staff->AssignToHole(maria, 4));
 	ExpectTrue(TEXT("Assign Maria to hole 1"), staff->AssignToHole(maria, 1));
 
 	ExpectInt(TEXT("Total daily wages"), 105, staff->GetTotalWages());
@@ -168,15 +177,39 @@ void AGolfSystemTest::RunDayCycleTests()
 	ExpectFloat(TEXT("Starting time"), 300.0f, day->GetCurrentTimeMinutes());
 	ExpectTrue(TEXT("Formatted start time"), day->GetFormattedTime() == TEXT("5:00 AM"));
 
+	// Every hole spotless except the fairway of hole 1, so the sums below are exact.
+	UHazardSystem* hazards = gi->GetSubsystem<UHazardSystem>();
+	UGardenSystem* garden = gi->GetSubsystem<UGardenSystem>();
+	for (int32 holeNumber = 1; holeNumber <= 9; ++holeNumber)
+	{
+		for (const EConditionStat stat : { EConditionStat::Fairway, EConditionStat::Rough, EConditionStat::Green })
+		{
+			course->ApplyConditionChange(holeNumber, stat, 1.0f);
+		}
+		hazards->DebugSetSandNeedsRaking(holeNumber, false);
+		hazards->DebugSetWater(holeNumber, 1.0f);
+		for (int32 slot = 0; slot < UGardenSystem::weedSlots; ++slot)
+		{
+			garden->PullWeed(holeNumber, slot);
+		}
+	}
 	course->ApplyConditionChange(1, EConditionStat::Fairway, -0.5f);
 	ExpectFloat(TEXT("Hole 1 fairway before day"), 0.50f, course->GetCondition(1, EConditionStat::Fairway));
 
-	// Guests: 0.5*0.35 + 1.0*0.15 + 1.0*0.50 = 0.825 on hole 1, 1.0 on hole 2, reputation 0.5.
-	ExpectFloat(TEXT("Starting reputation"), 0.5f, guests->GetReputation());
+	// 0.5*0.35 + 1.0*0.15 + 1.0*0.50 = 0.825 on hole 1. Fee 20 is below what golfers expect at 0.5.
+	guests->DebugSetReputation(0.5f);
 	ExpectFloat(TEXT("Hole 1 satisfaction"), 0.825f, guests->GetHoleSatisfaction(1));
 	ExpectFloat(TEXT("Hole 2 satisfaction"), 1.0f, guests->GetHoleSatisfaction(2));
-	ExpectInt(TEXT("Hole 1 expected guests"), 7, guests->GetExpectedGuests(1));
-	ExpectInt(TEXT("Hole 2 expected guests"), 8, guests->GetExpectedGuests(2));
+	int32 expectedGuests = 0;
+	for (int32 holeNumber = 1; holeNumber <= 9; ++holeNumber)
+	{
+		expectedGuests += guests->GetExpectedGuests(holeNumber);
+	}
+	const int32 cheapGuests = guests->GetExpectedGuests(2);
+	guests->SetGreenFee(60);
+	ExpectTrue(TEXT("A high fee draws fewer golfers"), guests->GetExpectedGuests(2) < cheapGuests);
+	ExpectTrue(TEXT("A high fee annoys golfers"), guests->GetHoleSatisfaction(2) < 0.9f);
+	guests->SetGreenFee(20);
 
 	const int32 cashBefore = course->GetPlayerCash();
 
@@ -197,17 +230,22 @@ void AGolfSystemTest::RunDayCycleTests()
 
 	// 0.50 + 0.30 maintenance - 0.03 decay
 	ExpectFloat(TEXT("Hole 1 fairway after day"), 0.77f, course->GetCondition(1, EConditionStat::Fairway));
-	ExpectInt(TEXT("Cash delta for the day"), 270, course->GetPlayerCash() - cashBefore);
-
 	const FDayReport report = day->GetLastReport();
+	const int32 costs = 9 * UGuestSystem::costPerHole + expectedGuests * UGuestSystem::costPerGuest;
+	const int32 grants = 8 * UCourseManager::restoredReward;   // hole 9 was restored in the course test
 	ExpectInt(TEXT("Report day"), 1, report.day);
-	ExpectInt(TEXT("Report guests"), 15, report.guests);
-	ExpectInt(TEXT("Report revenue"), 375, report.revenue);
+	ExpectInt(TEXT("Report guests"), expectedGuests, report.guests);
+	ExpectInt(TEXT("Report revenue"), expectedGuests * 20, report.revenue);
 	ExpectInt(TEXT("Report wages"), 105, report.wages);
-	ExpectInt(TEXT("Report net"), 270, report.net);
-	ExpectFloat(TEXT("Report satisfaction"), 0.9125f, report.satisfaction);
-	// 0.5 + (0.9125 - 0.5) * 0.2
-	ExpectFloat(TEXT("Report reputation"), 0.5825f, report.reputation);
+	ExpectInt(TEXT("Report running costs"), costs, report.runningCosts);
+	ExpectInt(TEXT("Report restoration grants"), grants, report.restoredBonus);
+	ExpectInt(TEXT("Report net"), expectedGuests * 20 - 105 - costs + grants, report.net);
+	ExpectInt(TEXT("Cash delta for the day"), report.net, course->GetPlayerCash() - cashBefore);
+	ExpectInt(TEXT("Three reviews"), 3, report.reviews.Num());
+	const float satisfaction = (0.825f + 8.0f) / 9.0f;
+	ExpectFloat(TEXT("Report satisfaction"), satisfaction, report.satisfaction);
+	ExpectFloat(TEXT("Report reputation"), 0.5f + (satisfaction - 0.5f) * 0.2f, report.reputation);
+	ExpectTrue(TEXT("Jake learned something"), staff->FindStaffState(jake)->skill > 0.2f);
 
 	const float frozenTime = day->GetCurrentTimeMinutes();
 	day->AdvanceOneTick();
@@ -411,6 +449,65 @@ void AGolfSystemTest::RunHazardTests()
 		ExpectTrue(TEXT("Cleaning clean water does nothing"), !hazards->CleanWater(waterHole));
 		ExpectFloat(TEXT("Clean water costs nothing"), 0.0f, hazards->GetSatisfactionPenalty(waterHole));
 	}
+}
+
+// ---------------------------------------------------------------- mowers and carts
+
+void AGolfSystemTest::RunMachineTests()
+{
+	UE_LOG(LogTemp, Display, TEXT("[GolfTest] -- Machines --"));
+	UGameInstance* gameInstance = GetGI(GetWorld());
+	UMachineSystem* machines = gameInstance ? gameInstance->GetSubsystem<UMachineSystem>() : nullptr;
+	UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr;
+	if (!machines || !course)
+	{
+		ExpectTrue(TEXT("Machine system exists"), false);
+		return;
+	}
+
+	// Mowers come with the tier, carts do not.
+	machines->ResetToNewGame();
+	course->DebugSetEquipmentTier(1);
+	ExpectTrue(TEXT("Push mower is owned"), machines->IsOwned(EGolfMachine::PushMower));
+	ExpectTrue(TEXT("Walk-behind is owned at tier 1"), machines->IsOwned(EGolfMachine::WalkBehind));
+	ExpectTrue(TEXT("Riding mower is not owned at tier 1"), !machines->IsOwned(EGolfMachine::RidingMower));
+	ExpectTrue(TEXT("No golf cart to start with"), !machines->IsOwned(EGolfMachine::GolfCart));
+
+	// Buying a cart: paid once, and the mower tier stays.
+	UEquipmentData* cart = NewObject<UEquipmentData>(this);
+	cart->tier = 10;
+	cart->cost = 500;
+	cart->cart = EGolfMachine::GolfCart;
+	course->AddCash(1000);
+	const int32 cashBefore = course->GetPlayerCash();
+	ExpectTrue(TEXT("Buying the golf cart works"), course->PurchaseEquipment(cart));
+	ExpectInt(TEXT("It cost its price"), cashBefore - 500, course->GetPlayerCash());
+	ExpectInt(TEXT("The mower tier did not change"), 1, course->GetOwnedEquipmentTier());
+	ExpectTrue(TEXT("A second one is refused"), !course->PurchaseEquipment(cart));
+	ExpectInt(TEXT("And costs nothing"), cashBefore - 500, course->GetPlayerCash());
+
+	// Parking, paint, and a round trip through a save.
+	machines->ParkAt(EGolfMachine::GolfCart, FVector(100.0, 200.0, 30.0), 45.0f);
+	machines->SetPaint(EGolfMachine::GolfCart, 4);
+	machines->SetPaint(EGolfMachine::PushMower, 99);
+	ExpectInt(TEXT("Paint stays inside the list"), UMachineSystem::paintCount - 1, machines->GetState(EGolfMachine::PushMower).paint);
+	machines->SetBuildingPaint(EGolfBuilding::Barn, 5);
+	UGolfSaveGame* save = NewObject<UGolfSaveGame>(this);
+	machines->WriteToSave(*save);
+	machines->ResetToNewGame();
+	ExpectTrue(TEXT("New game has no cart"), !machines->IsOwned(EGolfMachine::GolfCart));
+	machines->ReadFromSave(*save);
+	ExpectTrue(TEXT("Loaded cart is owned"), machines->IsOwned(EGolfMachine::GolfCart));
+	ExpectTrue(TEXT("Loaded cart is parked out"), machines->GetState(EGolfMachine::GolfCart).isParkedOut);
+	ExpectInt(TEXT("Loaded cart kept its paint"), 4, machines->GetState(EGolfMachine::GolfCart).paint);
+	ExpectInt(TEXT("Loaded barn kept its paint"), 5, machines->GetBuildingPaint(EGolfBuilding::Barn));
+	machines->PutAllInBarn();
+	ExpectTrue(TEXT("Morning puts it back in the barn"), !machines->GetState(EGolfMachine::GolfCart).isParkedOut);
+
+	// A save from before the barn has none of this.
+	machines->ReadFromSave(*NewObject<UGolfSaveGame>(this));
+	ExpectTrue(TEXT("Old saves load with no cart"), !machines->IsOwned(EGolfMachine::GolfCart));
+	ExpectTrue(TEXT("Old saves load with everything parked"), !machines->GetState(EGolfMachine::ProMower).isParkedOut);
 }
 
 // ---------------------------------------------------------------- cut mask save

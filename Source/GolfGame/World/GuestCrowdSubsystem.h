@@ -39,6 +39,18 @@ private:
 
 	void SpawnGroup(FRoute& route, float secondsPerGuest);
 
+	// Everybody on the payroll who is working today is somewhere to be seen.
+	void RefreshStaff(bool isWorkday);
+
+	struct FWorker
+	{
+		TWeakObjectPtr<const class UStaffData> staff;
+		int32 holeNumber = -1;
+		TWeakObjectPtr<AGuestGolfer> person;
+	};
+	TArray<FWorker> workers;
+	float staffTimer = 0.0f;
+
 	TArray<FRoute> routes;
 	TArray<TWeakObjectPtr<AGuestGolfer>> golfers;
 	bool wasOpen = false;

@@ -1,99 +1,170 @@
-# Feature Backlog — Marigold Links (Unreal)
+# Feature Backlog: Marigold Links
 
-Everything floated during design and build sessions that isn't built yet. Rewritten for the Unreal version on Nov 9, 2026: pixel-art tasks (tee tiles, blend tiles, Aseprite work, camera limits) are gone, and the course art items are done. Check items off as you build them. Organized roughly by system. The step-by-step port plan lives in `Golf_Game_Unreal_Port_Checklist.md`.
+Rewritten December 24, 2026 from Jacob's picks: 70 yes, 3 later, 0 no, plus restoring holes. Ten batches, in build order. Each batch is one Visual Studio build and one commit, and leaves the game playable. The record of what has been built is in `Golf_Game_Unreal_Port_Checklist.md`.
 
----
+## Decided December 24
 
-## Course and World
+- **No more unlocking holes.** All nine are open from day one, but run-down (long grass, weeds, dirty ponds). You restore them, and each restored hole gives a lasting reward. The office map shows condition, not prices. The back nine is the one big course purchase.
+- **Decorating rules.** Move or sell benches, signs, ball washers, lanterns and flower beds. Buy and place new rocks, bushes, flowers and small trees. Wild rocks and flowers can be cleared, not moved. Hills, water, the waterfall, bridges, paths and big trees stay put. Nothing goes on fairways, greens, tee boxes or paths.
+
+## Batch 1. Barn and getting around
+
+Everything else about mowers and carts depends on this.
+
+**Dec 24: code, models and sounds are made and checked against the Unreal headers. Not in the project yet.** Every model and sound is picked. Waiting for the laptop: one Visual Studio build, placing the barn in the level, and testing. Items get ticked once they work in the game.
+
+- [x] **Equipment barn:** (Dec 24) near the clubhouse, every mower you own is parked inside. You walk around empty-handed and take out the one you want
+- [x] **Climb on and off:** (Dec 24) E to get on a riding mower or cart, park it anywhere, walk away. It stays there until night
+- [x] **Hands and tools you can see:** (Dec 24) on mower handles, the rake and steering wheels
+- [x] **Your own golf cart:** (Dec 24) buy it and drive it around the course
+- [x] **Work cart:** (Dec 24) a cart with a bed for flowers, compost and tools
+- [x] **Paint your machines:** (Dec 24) pick colors from a menu at the barn, for mowers, carts, the barn and the clubhouse walls (no brush, just a selection)
+- [x] **Course map on a key:** (Dec 24, M opens it. Check that M also closes it) M shows the course, where you are, and which holes need work
+- [x] **Standalone version:** (Dec 24, built and started outside Unreal on Dec 24, in `Saved/Packaged`) first packaged build and a test outside Unreal now, then again after every batch
+
+## Batch 2. Money and progress
+
+Settles the economy before more things to buy go in.
+
+- [x] **Restore holes instead of unlocking them:** (Dec 24, restored at 75%: $150, wears slower, golfers like it more) all nine start open and run-down, a restored hole gives a lasting reward, the office map shows condition, mower tiers no longer gate holes, and old saves open with all nine
+- [x] **Fix the late game money:** (Dec 24, golfers drop off steeply on bad holes, plus daily running costs) neglect has to cost you. Today nine neglected holes still make about $850 a day
+- [x] **Set your green fee:** (Dec 24, course office) too high for the condition of the course and people stop coming
+- [x] **Star rating and reviews:** (Dec 24) out of five, with short reviews in the day report
+- [x] **Golfers say what they think:** (Dec 24) short lines as you walk past that tell you what to fix
+- [x] **Memberships:** (Dec 24, dues every seventh day) happy golfers join and pay weekly, and leave if the course slips
+- [x] **Wages and days off:** (Dec 24) staff are paid daily
+- [x] **Walk faster:** (Dec 24, two pairs of boots) boots and other upgrades for the player
+
+## Batch 3. Course jobs
+
+More to do with your hands.
+
+- [ ] **Tool belt:** number keys switch between rake, weeder, flower tray and hose
+- [x] **Divots and ball marks:** (Dec 24) golfers leave them, you fix them
+- [x] **Move the flags:** (Dec 24, four spots per green) pick where the hole goes on each green
+- [x] **Greens mower:** (Dec 24, a greens reel you buy once. A separate machine is still open) very short cut, only for greens and tee boxes
+- [x] **Lost balls:** (Dec 24) find them in the rough and around ponds, sell by the bucket
+- [x] **Litter and bins:** (Dec 24) busy days leave trash, bins cut it down
+- [x] **Compost bin:** (Dec 24) clippings turn into compost over a few days
+- [x] **Fuel and sharp blades:** (Dec 24) fill up and sharpen at the barn
+- [ ] **Mower upgrades:** striping roller, wider deck, headlights  **Partly done Dec 24:** hard steel blades and bigger tanks are in. Roller, deck and headlights are open
+- [ ] **Better mowing patterns:** cleaner stripe edges and a bonus for neat lines  **Partly done Dec 24:** 90% of a fairway in a day gives a stripes bonus. Edges are open
+
+## Batch 4. Staff
+
+- [x] **Staff you can see:** (Dec 24) groundskeepers work their hole
+- [x] **More jobs:** (Dec 24) cook, bartender, shop clerk and Course Pro
+- [x] **Give lessons:** (Dec 24) **Jacob:** the Course Pro is a new position to hire. The Pro gives the lessons, so this doesn't need a swing game
+- [x] **Training and raises:** (Dec 24) **Jacob:** skill goes up over time by working. Then they come and ask for a raise: a card shows old skill and pay next to new skill and the pay they want. Allow or deny. If denied, there's a chance they leave
+- [x] **Walkie-talkie:** (Dec 24, R, outdoors) move, check on or let go staff from anywhere
+- [ ] **Cork board and room signs:** a real board for staff notes, signs on rooms that aren't open
+
+## Batch 5. Golfers
+
+- [ ] **Golfers in carts:** pairs ride the cart paths and park by the greens. Needs batch 1's cart
+- [ ] **Cart rentals:** buy club carts one at a time, golfers pay extra
+- [ ] **Busy tee times:** groups wait, and a slow hole backs everyone up
+- [ ] **More kinds of golfers:** outfits, hats, ages, bags, walking styles
+- [x] **Ball flight you can follow:** (Dec 24, on or off in Settings) **Jacob:** an optional setting
+- [ ] **Regulars with names:** a few who come back, with small stories and favors  **Partly done Dec 24:** eight names with a fixed look. Stories and favors are open
+
+## Batch 6. Clubhouse and shop
+
+- [ ] **Golfers in the clubhouse:** they sit at the tables you placed, eat, and play pool
+- [x] **Kitchen and bar menu:** (Dec 24, typed names, 12 icons. Setting prices is still open) **Jacob:** the player types any food name and picks from a set of basic icons (spaghetti gets the pasta icon). Player sets the price
+- [ ] **Pro shop that sells:** stock shelves and set prices
+- [ ] **Snack cart:** staff drive it, or **Jacob:** the player can drive it and sell if there's no staff for it
+- [ ] **More furniture:** rugs, lamps, paintings, plants, dartboard, TV
+- [ ] **Walls and floors:** paint, wallpaper and flooring per room
+- [ ] **Outdoor patio:** tables, string lights and a fire pit with a view of hole 9
+- [ ] **Trophies you earn:** the trophy case starts empty
+
+## Batch 7. Making it yours
+
+- [ ] **Decorate the course:** **Jacob:** anything like a bench, sign or ball washer can be moved. Follow the decorating rules at the top  **Partly done Dec 24:** B opens the garden catalogue with nine pieces to place, move and sell. Moving the benches and signs that were already there, and clearing wild rocks and flowers, is open
+- [ ] **Name your club:** name, colors and logo on the sign, flags and scorecards  **Partly done Dec 24:** name is in. Colors and logo are open
+- [x] **Rename your holes:** (Dec 24) on each tee sign
+- [ ] **Fix up landmarks:** windmill and gazebo start run-down, repairs give a lasting bonus
+- [x] **Photo mode:** (Dec 24, C. Pictures go to `Saved/Photos`. Hanging one in the clubhouse is still open) free camera, no menus, hang a shot in the clubhouse
+
+## Batch 8. Weather and world
+
+- [x] **Weather:** (Dec 24, sun, clouds and rain. Wind and snow are still open) sunny, windy, rainy, snowy, decides how many golfers come. Calm and gusty wind sounds are ready
+- [x] **Forecast board:** (Dec 24, course office) tomorrow's weather in the office
+- [ ] **Seasons:** spring growth, summer crowds, fall leaves, quiet winter
+- [ ] **Watering and sprinklers:** greens dry out on hot days
+- [ ] **Leaf blower:** greens and paths, mostly in fall
+- [ ] **Geese:** **Jacob:** only geese, no moles. Shoo them off the greens
+- [ ] **Animals:** ducks, deer, rabbits, butterflies
+- [ ] **Club dog:** follows you, naps in the office, chases geese
+- [x] **Music:** (Dec 24, four songs) **Jacob:** a rotating playlist of a few songs so it doesn't get boring. Own volume slider and off switch
+
+## Batch 9. Big goals
+
+- [ ] **Longer goals:** **Jacob:** daily, weekly, seasonal and maybe yearly. Needs seasons  **Partly done Dec 24:** week and season are in. Yearly is open
+- [x] **Tournament day:** (Dec 24, every 14th day, judged on the greens. A leaderboard is still open) get the course ready, then a crowd, a leaderboard and a prize
+- [ ] **Driving range:** targets, a ball picker, paid by the bucket
+- [ ] **Upstairs guest rooms:** stairs from the lobby, golfers stay overnight
+- [x] **An ending:** (Dec 24) something to finish for, then keep playing
+
+## Batch 10. Release
+
+- [x] **A proper first day:** (Dec 24) a short walk through mowing, the desks and opening. Built late so it teaches the finished game
+- [ ] **Controller support:** menus included
+- [ ] **Change the keys:** in Settings
+- [x] **Graphics settings:** (Dec 24, quality and full screen) quality, resolution and frame rate
+- [ ] **Steam achievements:** around 20. Needs the Steam page
+- [ ] **Steam page and demo:** store page, screenshots, trailer, demo of the first few days  **Partly done Dec 24:** text, store art and pictures are ready in `Saved/Steam`. No page was made
+
+## Later
+
+- [ ] **Back nine:** **Jacob:** holes 10 to 18 as one expansion you buy
+- [ ] **Town and hardware store**
+- [ ] **Play your own course:** Jacob isn't sure he wants this
+
+## Small jobs to fit in
+
+- [ ] Run the new `GolfSystemTest` furniture checks after the next Visual Studio build
+- [ ] Hole-by-hole detail pass: ball washers and small props
+- [ ] Optional clubhouse outside details: flower boxes, chimney, porch roof
+- [ ] Delete `Lvl_Course_Old` once the new course has been played for a while
+
+## Before release
+
+- [ ] Check the commercial license on every Fab pack in use
+- [ ] Read the current Unreal EULA royalty terms
+- [ ] Packaged build test on a second machine
+
+## Done
 
 - [x] **Paved cart paths:** spline meshes with crisp edges (a curb and nicer material can come later)
-- [x] Clubhouse exterior blockout and polish (pitched tiled roof, windows, sign, posts, stone base, porch steps); [ ] optional flower boxes, chimney, gabled porch roof
 - [x] Clubhouse interior blockout (Office, Lobby, Pro Shop, Kitchen/Bar) with a fade door, interior lighting and materials, locked Kitchen/Bar door
-- [ ] Country club upgrade: Lobby stairs, second floor with guest bedrooms, expanded Pro Shop
 - [x] Fairway/green shape polish: dogleg gaps, square tee boxes, fringe rings around greens
-- [ ] Hole-by-hole detail pass using Hole 1 as the template (props, tee signs with hole number and par, benches, ball washers)
-- [ ] Marigold flower patches around the greens and clubhouse (foliage tool)
 - [x] Remove the temporary viewing platform; PlayerStart on the ground near the clubhouse
 - [x] Hazards behave as hazards (Nov 28, hazard spot boxes now block the player, raking and cleaning still work from the edge): block the player from wading into ponds (or add a penalty trigger), keep the player out of bunkers except to rake
-- [ ] Town scene with a hardware store for equipment purchases (or a stand at the clubhouse if scope needs trimming)
 - [x] Ambient audio: birds, wind, water, night, mower (Dec 23)
-- [ ] A warm music loop
-
-## Mowing and Maintenance (hands-on loop)
-
-- [ ] **Course condition from coverage:** working on all nine holes (`HoleCoverageZone`, `CourseCoverageSubsystem`); satisfaction and revenue now read the condition (Nov 15); still to do: tune restore strength and the guest numbers by feel
-- [ ] Equipment tiers change the mower (cut width, speed) and unlock new tools (weed whacker, aerator, sprayer)
 - [x] Hazard system (Nov 24): C++ system, satisfaction penalty, save, bunker raking and pond cleaning, all 11 spots placed, HUD counter. 
 - [x] Weeds on neglected holes, player pulls them (Dec 22)
 - [x] Compost from pulled weeds, spent on marigold beds (Dec 22). A bin that converts grass over time is still open
 - [x] Design question settled: each weed pulled restores 2% of the hole's rough
 - [x] Mower models, engine sound, vibration and lean (Dec 23)
-- [ ] Trail-edge polish on the stripes
-- [ ] Soften the stripe edge and calm the neon mown colors in `M_Turf`
-
-## Clubhouse
-
 - [x] Real Kitchen and Bar room contents (Dec 23)
 - [x] Furniture placing, moving and selling (Dec 23)
-- [ ] Locked-room signs
-
-## Office and Staff
-
 - [x] Applications desk and panel: two applicants, hire one, reject the other
 - [x] More `ApplicationPairData` pairs authored (six)
 - [x] Browse-the-rejected-pile UI (staff board)
-- [ ] Walkie-talkie UI: roster with role and assigned hole, "page" action, assign and fire from the panel
-- [ ] Currently only Groundskeeper hires do anything (see Staff Depth)
-
-## Staff Depth (deferred to later)
-
-- [ ] Multi-stat skill system per staff member (e.g. Sociability, Intelligence, a "Special Skill")
-- [ ] Placement-matching: staff perform better when placed in a role or area that fits their skills
-- [ ] Staff promotion: pay to raise a staff member's skill ceiling
-- [ ] Pro Shop and Instructor roles do something
 - [x] Morale affects performance and recovers daily (Dec 22); wages and quitting still open
-- [ ] Visible staff models and simple pathfinding (optional, only if wanted)
-
-## UI
-
 - [x] Report panel
 - [x] Hole unlock panel, hardware store panel (see the Port Checklist, Phase 5)
-- [ ] Interaction prompt widget
-- [ ] New fonts (OFL or CC0 only) that suit the low-poly look
-- [ ] Shared widget style defined once
-- [ ] Hide the HUD whenever another panel is open
-
-## Player and Feel
-
-- [ ] Movement speed upgrades as a progression system
-- [ ] First-person hands and mower animation (the player has no body or hands yet)
 - [x] Footstep sounds that change with surface: grass, path, bridge, indoors (Dec 23)
-
-## Systems and Tech
-
-- [x] Save/load (done Nov 15): `UGolfSaveGame`, daily autosave, console commands. Mowing progress saved (Nov 28). Pause menu (Nov 19), main menu with Continue and New Game reset (Nov 24 to 28) done. Still to do: furniture actor rebuild on load
+- [x] Save/load (done Nov 15): `UGolfSaveGame`, daily autosave, console commands. Mowing progress saved (Nov 28). Pause menu (Nov 19), main menu with Continue and New Game reset (Nov 24 to 28) done
 - [x] `GolfSystemTest` passes against the C++ systems (66/66, Nov 9); keep it in its own test level
-- [ ] Performance pass: foliage culling distances, landscape LOD distance scale, shadow cost of the tree canopy
-- [ ] Packaged build test on a second machine
-
-## Release and Legal
-
-- [ ] Check the commercial license on every Fab pack in use
-- [ ] Read the current Unreal EULA royalty terms
-- [ ] Steam page, store art and screenshots (keep a `Docs/` folder of screenshots in the repo)
-- [ ] Final polish after graduation
-
-## Not Started At All (from the original GDD, broader scope)
-
 - [x] Guest counts and revenue (numbers only, `UGuestSystem`, Nov 15)
 - [x] Guest NPC actors walking the course (Dec 22)
-- [x] Guest satisfaction system with persistent reputation (Nov 15). To do: amenities and hazards feeding satisfaction, member tiers
-- [ ] Tournaments
-- [ ] Swing minigame (lessons, tournaments, testing holes)
+- [x] Guest satisfaction system with persistent reputation (Nov 15)
+- [x] Clubhouse exterior: tiled roof, windows, sign, posts, porch
 
----
-
-## Done since the Godot backlog
+### Done since the Godot backlog
 
 - Course art: real tee boxes, fairway/rough/green/sand/path blends, fringe, water, bunkers, trees and flags are all built for the Unreal course
 - Crisp fairway and green shapes from the coverage zones (procedural shape mask), spline-mesh cart paths
@@ -102,21 +173,3 @@ Everything floated during design and build sessions that isn't built yet. Rewrit
 - Mowing loop: mower, cut mask, direction stripes, daily regrowth; equipment tiers change cut width and speed; hardware store panel
 - Day/night lighting tied to the day cycle
 - DayCycle clock and HUD
-
----
-
-*Living document. Add new ideas here as they come up, check off or delete things as they get built.*
-
-### Added Dec 22 (after the course redesign)
-
-- Performance: about 51-60 fps in a 2906 x 1388 Play window (capped at 60 there). Do the performance pass before adding more detail.
-- Delete `Lvl_Course_Old` once the new course has been played for a while.
-- UI: controller support for menus.
-
-## Added Dec 23
-
-- [ ] **Weather:** rainy, windy, sunny, snowy, and so on. Decides how many golfers show up. The calm and gusty wind sounds are ready for it
-- [ ] **Balance the later game:** with all nine holes open and nobody looking after them, a day still makes about $850. Neglect should hurt more, or late purchases should cost more
-- [ ] A real cork board model for the staff board (it's a plain brown panel)
-- [ ] The pro shop room sells something
-- [ ] First-person hands on the mower handles and steering wheels

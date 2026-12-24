@@ -31,9 +31,18 @@ private:
 	UFUNCTION()
 	void HandleBordered();
 
-	// All four sliders share this. It reads every one of them.
+	// All the sliders share this. It reads every one of them.
 	UFUNCTION()
 	void HandleSlider(float newValue);
+
+	UFUNCTION()
+	void HandleBallFlight();
+
+	UFUNCTION()
+	void HandleQuality();
+
+	UFUNCTION()
+	void HandleWindow();
 
 	UFUNCTION()
 	void HandleDone();
@@ -50,7 +59,16 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UTextBlock>> styleLabels;
 
-	// Volume, effects, nature, mouse.
+	UPROPERTY()
+	TObjectPtr<UTextBlock> ballLabel;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> qualityLabel;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> windowLabel;
+
+	// Volume, effects, nature, mouse, music.
 	UPROPERTY()
 	TArray<TObjectPtr<USlider>> sliders;
 

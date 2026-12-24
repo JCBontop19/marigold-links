@@ -13,6 +13,8 @@ struct FGolfPrefs
 	float masterVolume = 0.8f;
 	float effectsVolume = 1.0f;
 	float natureVolume = 0.8f;
+	float musicVolume = 0.6f;
+	bool showBallFlight = true;       // golf balls fly where the golfers hit them
 	float mouseSensitivity = 1.0f;    // 1 = the speed the game shipped with
 	int32 revision = 0;               // goes up on every change, so others can notice
 
@@ -28,6 +30,8 @@ struct FGolfPrefs
 			GConfig->GetFloat(section, TEXT("MasterVolume"), prefs.masterVolume, GGameUserSettingsIni);
 			GConfig->GetFloat(section, TEXT("EffectsVolume"), prefs.effectsVolume, GGameUserSettingsIni);
 			GConfig->GetFloat(section, TEXT("NatureVolume"), prefs.natureVolume, GGameUserSettingsIni);
+			GConfig->GetFloat(section, TEXT("MusicVolume"), prefs.musicVolume, GGameUserSettingsIni);
+			GConfig->GetBool(section, TEXT("BallFlight"), prefs.showBallFlight, GGameUserSettingsIni);
 			GConfig->GetFloat(section, TEXT("MouseSensitivity"), prefs.mouseSensitivity, GGameUserSettingsIni);
 			prefs.Tidy();
 		}
@@ -49,6 +53,8 @@ struct FGolfPrefs
 			GConfig->SetFloat(section, TEXT("MasterVolume"), masterVolume, GGameUserSettingsIni);
 			GConfig->SetFloat(section, TEXT("EffectsVolume"), effectsVolume, GGameUserSettingsIni);
 			GConfig->SetFloat(section, TEXT("NatureVolume"), natureVolume, GGameUserSettingsIni);
+			GConfig->SetFloat(section, TEXT("MusicVolume"), musicVolume, GGameUserSettingsIni);
+			GConfig->SetBool(section, TEXT("BallFlight"), showBallFlight, GGameUserSettingsIni);
 			GConfig->SetFloat(section, TEXT("MouseSensitivity"), mouseSensitivity, GGameUserSettingsIni);
 			GConfig->Flush(false, GGameUserSettingsIni);
 		}
@@ -63,6 +69,7 @@ private:
 		masterVolume = FMath::Clamp(masterVolume, 0.0f, 1.0f);
 		effectsVolume = FMath::Clamp(effectsVolume, 0.0f, 1.0f);
 		natureVolume = FMath::Clamp(natureVolume, 0.0f, 1.0f);
+		musicVolume = FMath::Clamp(musicVolume, 0.0f, 1.0f);
 		mouseSensitivity = FMath::Clamp(mouseSensitivity, 0.2f, 3.0f);
 	}
 };

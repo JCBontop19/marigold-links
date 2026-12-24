@@ -45,6 +45,11 @@ public:
 private:
 	AActor* FindInteractableInView(APawn* pawn) const;
 
+	// Runs this component between the input and the mower, so it can switch the mow button off while
+	// there is no mower in hand.
+	void GateMowing(APawn* pawn);
+	bool isOrdered = false;
+
 	TWeakObjectPtr<AActor> focusedActor;
 	FText currentPrompt;
 };

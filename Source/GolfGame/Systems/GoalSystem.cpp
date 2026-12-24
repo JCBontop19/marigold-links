@@ -3,6 +3,8 @@
 #include "Systems/GoalSystem.h"
 #include "Systems/CourseCoverageSubsystem.h"
 #include "Systems/CourseManager.h"
+#include "Systems/CourseJobsSystem.h"
+#include "Systems/DayCycleSubsystem.h"
 #include "Systems/GardenSystem.h"
 #include "Systems/GuestSystem.h"
 #include "Systems/HazardSystem.h"
@@ -27,6 +29,10 @@ void UGoalSystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		garden->onWeedPulled.AddDynamic(this, &UGoalSystem::HandleWeedPulled);
 	}
+	if (UCourseJobsSystem* jobs = Collection.InitializeDependency<UCourseJobsSystem>())
+	{
+		jobs->onJobsChanged.AddDynamic(this, &UGoalSystem::HandleJobsChanged);
+	}
 	StartNewDay();
 }
 
@@ -49,6 +55,7 @@ void UGoalSystem::Deinitialize()
 void UGoalSystem::StartNewDay()
 {
 	goals.Reset();
+	RefreshLongGoals();
 
 	UGameInstance* gameInstance = GetGameInstance();
 	const UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr;
@@ -199,6 +206,8 @@ int32 UGoalSystem::EvaluateDay(const FGuestDayResult& result)
 			*GetGoalText(goal).ToString(), goal.isComplete ? TEXT("done") : TEXT("missed"));
 	}
 
+	cash += EvaluateLongGoals(result);
+
 	if (reputation > 0.0f && gameInstance)
 	{
 		if (UGuestSystem* guests = gameInstance->GetSubsystem<UGuestSystem>())
@@ -223,12 +232,161 @@ FText UGoalSystem::GetGoalText(const FDailyGoal& goal) const
 	case EGoalType::PullWeeds:
 		return FText::Format(NSLOCTEXT("Goals", "Weeds", "Pull {1} {1}|plural(one=weed,other=weeds) ({0}/{1})"),
 			goal.progress, goal.target);
+	case EGoalType::SmallJobs:
+		return FText::Format(NSLOCTEXT("Goals", "Small", "Do {1} small jobs on the course ({0}/{1})"), goal.progress, goal.target);
+	case EGoalType::RestoreHoles:
+		return FText::Format(NSLOCTEXT("Goals", "Restore", "Restore {1} {1}|plural(one=hole,other=holes) ({0}/{1})"), goal.progress, goal.target);
+	case EGoalType::EarnFees:
+		return FText::Format(NSLOCTEXT("Goals", "Fees", "Take ${1} in green fees (${0} so far)"), goal.progress, goal.target);
+	case EGoalType::Reputation:
+		return FText::Format(NSLOCTEXT("Goals", "Reputation", "Reach {0}% reputation"), goal.target);
 	case EGoalType::Guests:
+		if (goal.days > 1)
+		{
+			return FText::Format(NSLOCTEXT("Goals", "GuestsLong", "Welcome {1} guests ({0}/{1})"), goal.progress, goal.target);
+		}
 		return FText::Format(NSLOCTEXT("Goals", "Guests", "Welcome {0} guests"), goal.target);
 	case EGoalType::Satisfaction:
 		return FText::Format(NSLOCTEXT("Goals", "Satisfaction", "Reach {0}% satisfaction"), goal.target);
 	}
 	return FText::GetEmpty();
+}
+
+// ---------------------------------------------------------------- The week and the season
+
+FDailyGoal UGoalSystem::MakeLongGoal(int32 days, int32 today) const
+{
+	const UGameInstance* gameInstance = GetGameInstance();
+	const UCourseManager* course = gameInstance->GetSubsystem<UCourseManager>();
+	const UGuestSystem* guests = gameInstance->GetSubsystem<UGuestSystem>();
+	FDailyGoal goal;
+	goal.days = days;
+	goal.lastDay = ((today - 1) / days + 1) * days;
+	const int32 left = goal.lastDay - today + 1;
+	const int32 unrestored = course ? course->GetRevenueHoleCount() - course->GetRestoredCount() : 0;
+	int32 expected = 0;
+	if (course && guests)
+	{
+		for (const int32 holeNumber : course->GetUnlockedHoleNumbers())
+		{
+			expected += guests->GetExpectedGuests(holeNumber);
+		}
+	}
+
+	if (days == weekDays)
+	{
+		const int32 pick = FMath::RandHelper(3);
+		if (pick == 0 && unrestored > 0)
+		{
+			goal.type = EGoalType::RestoreHoles;
+			goal.target = 1;
+			goal.rewardCash = 200;
+		}
+		else if (pick == 1)
+		{
+			goal.type = EGoalType::SmallJobs;
+			goal.target = FMath::Max(8, left * 4);
+			goal.rewardCash = 150;
+		}
+		else
+		{
+			goal.type = EGoalType::Guests;
+			goal.target = FMath::Max(20, FMath::RoundToInt(expected * left * 1.1f));
+			goal.rewardCash = 180;
+		}
+		return goal;
+	}
+
+	if (unrestored > 0)
+	{
+		goal.type = EGoalType::RestoreHoles;
+		goal.target = FMath::Min(3, unrestored);
+		goal.rewardCash = 600;
+	}
+	else
+	{
+		goal.type = EGoalType::EarnFees;
+		goal.target = FMath::Max(2000, FMath::RoundToInt(expected * (guests ? guests->GetGreenFee() : 20) * left * 1.05f / 100.0f) * 100);
+		goal.rewardCash = 900;
+	}
+	goal.rewardReputation = 0.05f;
+	return goal;
+}
+
+void UGoalSystem::RefreshLongGoals()
+{
+	const UDayCycleSubsystem* dayCycle = GetGameInstance()->GetSubsystem<UDayCycleSubsystem>();
+	const int32 today = dayCycle ? dayCycle->GetCurrentDay() : 1;
+	for (const int32 days : { weekDays, seasonDays })
+	{
+		const FDailyGoal* running = longGoals.FindByPredicate([days](const FDailyGoal& goal) { return goal.days == days; });
+		if (!running || running->lastDay < today)
+		{
+			longGoals.RemoveAll([days](const FDailyGoal& goal) { return goal.days == days; });
+			longGoals.Add(MakeLongGoal(days, today));
+		}
+	}
+	longGoals.Sort([](const FDailyGoal& a, const FDailyGoal& b) { return a.days < b.days; });
+}
+
+// Counts jobs the player finished. Jobs that staff tidy away at close are not the player's.
+void UGoalSystem::HandleJobsChanged()
+{
+	UCourseJobsSystem* jobs = GetGameInstance()->GetSubsystem<UCourseJobsSystem>();
+	const int32 done = jobs ? jobs->TakeDoneCount() : 0;
+	if (done <= 0)
+	{
+		return;
+	}
+	for (FDailyGoal& goal : longGoals)
+	{
+		if (goal.type == EGoalType::SmallJobs && !goal.isComplete)
+		{
+			goal.progress = FMath::Min(goal.target, goal.progress + done);
+		}
+	}
+	onGoalsChanged.Broadcast();
+}
+
+int32 UGoalSystem::EvaluateLongGoals(const FGuestDayResult& result)
+{
+	const UCourseManager* course = GetGameInstance()->GetSubsystem<UCourseManager>();
+	UGuestSystem* guests = GetGameInstance()->GetSubsystem<UGuestSystem>();
+	int32 cash = 0;
+	for (FDailyGoal& goal : longGoals)
+	{
+		if (goal.isComplete)
+		{
+			continue;
+		}
+		if (goal.type == EGoalType::Guests)
+		{
+			goal.progress += result.guests;
+		}
+		else if (goal.type == EGoalType::EarnFees)
+		{
+			goal.progress += result.revenue;
+		}
+		else if (goal.type == EGoalType::RestoreHoles)
+		{
+			goal.progress += result.restoredToday;
+		}
+		if (goal.progress >= goal.target)
+		{
+			goal.isComplete = true;
+			cash += goal.rewardCash;
+			if (guests && goal.rewardReputation > 0.0f)
+			{
+				guests->AddReputation(goal.rewardReputation);
+			}
+		}
+	}
+	if (!hasSeenEnding && course && guests && course->GetRestoredCount() >= course->GetRevenueHoleCount() && guests->GetHalfStars() >= 9)
+	{
+		hasSeenEnding = true;
+		isEndingReady = true;
+	}
+	return cash;
 }
 
 FText UGoalSystem::GetGoalsSummary() const
@@ -249,6 +407,7 @@ FText UGoalSystem::GetGoalsSummary() const
 void UGoalSystem::ClearGoals()
 {
 	goals.Reset();
+	longGoals.Reset();
 	onGoalsChanged.Broadcast();
 }
 
@@ -257,16 +416,25 @@ void UGoalSystem::ClearGoals()
 void UGoalSystem::ResetToNewGame()
 {
 	// Runs after Course, Guest and Hazard have been reset, so the roll reads day 1 values.
+	longGoals.Reset();
+	hasSeenEnding = false;
+	isEndingReady = false;
 	StartNewDay();
 }
 
 void UGoalSystem::WriteToSave(UGolfSaveGame& save) const
 {
+	save.longGoals = longGoals;
+	save.hasSeenEnding = hasSeenEnding;
 	save.goals = goals;
 }
 
 void UGoalSystem::ReadFromSave(const UGolfSaveGame& save)
 {
+	longGoals = save.longGoals;
+	hasSeenEnding = save.hasSeenEnding;
+	isEndingReady = false;
+	RefreshLongGoals();
 	if (save.goals.Num() == 0)
 	{
 		StartNewDay();   // saved before goals existed

@@ -7,8 +7,10 @@
 #include "Kismet/GameplayStatics.h"
 #include "Systems/CourseManager.h"
 #include "Systems/DayCycleSubsystem.h"
+#include "Systems/MachineSystem.h"
 #include "Data/GolfData.h"
 #include "UI/GolfUIStyle.h"
+#include "UI/GolfUIParts.h"
 #include "Systems/GolfAudioSubsystem.h"
 #include "Components/PanelWidget.h"
 #include "Components/ProgressBar.h"
@@ -64,37 +66,38 @@ static T* GetRowData(const UUserWidget* row, const TCHAR* variable)
 	return property ? Cast<T>(property->GetObjectPropertyValue_InContainer(row)) : nullptr;
 }
 
-static void FillHoleRow(const UUserWidget* row, const UHoleData* hole, const UGolfPanelBase* panel, const UCourseManager* course)
+// Carts and boots are bought once each. Carts wait in the barn.
+static void FillCartRow(const UUserWidget* row, const UEquipmentData* equipment, const UCourseManager* course)
 {
-	FString mower = TEXT("Any mower will do");
-	for (const UEquipmentData* equipment : panel->GetEquipmentForSale())
+	const UMachineSystem* machines = course->GetGameInstance()->GetSubsystem<UMachineSystem>();
+	const bool isOwned = machines && (!equipment->upgrade.IsNone() ? machines->HasUpgrade(equipment->upgrade) : equipment->boots > 0 ? machines->GetBootsLevel() >= equipment->boots : machines->IsOwned(equipment->cart));
+	const bool canBuy = !isOwned && course->GetPlayerCash() >= equipment->cost;
+	SetLabel(row, TEXT("InfoLabel"), equipment->equipmentName);
+	SetLabel(row, TEXT("RowSub"), equipment->description);
+	SetButtonLabel(row, TEXT("Buy"), isOwned ? FText::FromString(TEXT("Owned")) : PriceLabel(TEXT("Buy"), equipment->cost, course->GetPlayerCash()), canBuy);
+	if (const UWidget* label = row->GetWidgetFromName(TEXT("Buy")))
 	{
-		if (hole->requiredEquipmentTier > 0 && equipment->tier == hole->requiredEquipmentTier)
+		if (UButton* button = Cast<UButton>(label->GetParent()))
 		{
-			mower = FString::Printf(TEXT("%s the %s"), course->GetOwnedEquipmentTier() >= equipment->tier ? TEXT("You have") : TEXT("Needs"),
-				*equipment->equipmentName.ToString().ToLower());
+			button->SetIsEnabled(canBuy);
 		}
 	}
-	SetLabel(row, TEXT("InfoLabel"), hole->displayName);
-	SetLabel(row, TEXT("RowNumber"), FText::AsNumber(hole->holeNumber));
-	SetLabel(row, TEXT("RowSub"), FText::FromString(FString::Printf(TEXT("Par %d.  %s"), hole->par, *mower)));
-	SetButtonLabel(row, TEXT("Unlock"), course->GetOwnedEquipmentTier() >= hole->requiredEquipmentTier
-		? PriceLabel(TEXT("Unlock"), hole->unlockCost, course->GetPlayerCash()) : GolfUI::Dollars(hole->unlockCost),
-		course->CanUnlockHole(hole->holeNumber));
+	if (UImage* icon = Cast<UImage>(row->GetWidgetFromName(TEXT("RowIcon"))))
+	{
+		icon->SetBrush(GolfUI::Picture(!equipment->upgrade.IsNone() ? *(TEXT("Ico_") + equipment->upgrade.ToString()) : equipment->boots > 0 ? TEXT("Ico_Boots") : equipment->cart == EGolfMachine::GolfCart ? TEXT("Ico_GolfCart") : TEXT("Ico_WorkCart"), 64.0f));
+	}
 }
 
 static void FillEquipmentRow(const UUserWidget* row, const UEquipmentData* equipment, const UCourseManager* course)
 {
-	FString holes;
-	for (const UHoleData* hole : course->GetAllHoleData())
+	if (!equipment->IsMower())
 	{
-		if (hole && hole->countsForRevenue && hole->requiredEquipmentTier == equipment->tier && equipment->tier > 0)
-		{
-			holes += (holes.IsEmpty() ? TEXT("") : TEXT(", ")) + FString::FromInt(hole->holeNumber);
-		}
+		FillCartRow(row, equipment, course);
+		return;
 	}
 	SetLabel(row, TEXT("InfoLabel"), FText::FromString(equipment->equipmentName.ToString()));
-	SetLabel(row, TEXT("RowSub"), FText::FromString(holes.IsEmpty() ? FString(TEXT("Where every greenkeeper starts")) : TEXT("Lets you open holes ") + holes));
+	SetLabel(row, TEXT("RowSub"), FText::FromString(equipment->tier == 0
+		? FString(TEXT("Where every greenkeeper starts")) : FString::Printf(TEXT("Cuts %.1f m wide and brings grass back faster"), equipment->cutRadiusCm * 0.02f)));
 	SetButtonLabel(row, TEXT("Buy"), equipment->tier <= course->GetOwnedEquipmentTier()
 		? FText::FromString(TEXT("Owned")) : PriceLabel(TEXT("Buy"), equipment->cost, course->GetPlayerCash()),
 		equipment->tier > course->GetOwnedEquipmentTier() && course->GetPlayerCash() >= equipment->cost);
@@ -122,11 +125,7 @@ static void FillRows(const UGolfPanelBase* panel)
 		{
 			continue;
 		}
-		if (const UHoleData* hole = GetRowData<UHoleData>(row, TEXT("Hole")))
-		{
-			FillHoleRow(row, hole, panel, course);
-		}
-		else if (const UEquipmentData* equipment = GetRowData<UEquipmentData>(row, TEXT("Equipment")))
+		if (const UEquipmentData* equipment = GetRowData<UEquipmentData>(row, TEXT("Equipment")))
 		{
 			FillEquipmentRow(row, equipment, course);
 		}
@@ -177,6 +176,10 @@ static void FillPanel(const UGolfPanelBase* panel)
 		}
 	}
 	FillRows(panel);
+	if (panel->GetWidgetFromName(TEXT("NetLabel")))
+	{
+		GolfUI::AddReportNotes(panel->WidgetTree, panel->GetGameInstance());
+	}
 }
 
 // Pops the card in, then keeps the rows filled. Uses the core ticker because the game is paused.
@@ -235,6 +238,10 @@ UGolfPanelBase* UGolfUIManager::ShowPanel(TSubclassOf<UGolfPanelBase> panelClass
 
 	FInputModeUIOnly inputMode;
 	inputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	if (panel->IsFocusable())
+	{
+		inputMode.SetWidgetToFocus(panel->TakeWidget());   // so its keys work, like M on the map
+	}
 	controller->SetInputMode(inputMode);
 	controller->bShowMouseCursor = true;
 	UGameplayStatics::SetGamePaused(world, true);

@@ -37,8 +37,10 @@ TSharedRef<SWidget> UStaffBoardRow::RebuildWidget()
 		card->SetBrush(GolfUI::Box(TEXT("UI_Row"), FVector2D(64.0, 64.0), FMargin(0.25f)));
 		card->SetPadding(FMargin(20.0f, 10.0f));
 		WidgetTree->RootWidget = card;
+		UVerticalBox* lines = WidgetTree->ConstructWidget<UVerticalBox>();
+		card->AddChild(lines);
 		UHorizontalBox* row = WidgetTree->ConstructWidget<UHorizontalBox>();
-		card->AddChild(row);
+		lines->AddChildToVerticalBox(row);
 		auto add = [row](UWidget* child, bool fill)
 		{
 			UHorizontalBoxSlot* boxSlot = row->AddChildToHorizontalBox(child);
@@ -56,11 +58,12 @@ TSharedRef<SWidget> UStaffBoardRow::RebuildWidget()
 		add(about, true);
 		about->AddChildToVerticalBox(GolfUI::Text(WidgetTree, FText::FromString(staff->staffName.ToString()), 21, true));
 
-		const int32 skill = FMath::RoundToInt(staff->skillLevel * 100.0f);
+		const FText job = UStaffSystem::GetRoleName(staff->role);
+		auto percent = [](float value) { return FMath::RoundToInt(value * 100.0f); };
 		if (const FStaffState* state = isHired ? system->FindStaffState(staff) : nullptr)
 		{
-			about->AddChildToVerticalBox(GolfUI::Text(WidgetTree, FText::Format(NSLOCTEXT("Staff", "Hired", "Skill {0}%.  ${1} a day"),
-				skill, staff->dailyWage), 14, false, GolfUI::SoftInk()));
+			about->AddChildToVerticalBox(GolfUI::Text(WidgetTree, FText::Format(NSLOCTEXT("Staff", "Hired", "{0}.  Skill {1}%.  ${2} a day"),
+				job, percent(state->skill), state->wage), 14, false, GolfUI::SoftInk()));
 
 			UVerticalBox* mood = WidgetTree->ConstructWidget<UVerticalBox>();
 			mood->AddChildToVerticalBox(GolfUI::Text(WidgetTree, FText::Format(NSLOCTEXT("Staff", "Morale", "Morale {0}%"),
@@ -80,29 +83,40 @@ TSharedRef<SWidget> UStaffBoardRow::RebuildWidget()
 			mood->AddChildToVerticalBox(barSize);
 			add(mood, false);
 
-			UButton* previous = GolfUI::Button(WidgetTree, FText::FromString(TEXT("<")), TEXT("Cream"));
-			previous->OnClicked.AddDynamic(this, &UStaffBoardRow::HandlePrevious);
-			add(previous, false);
-			USizeBox* holeSize = WidgetTree->ConstructWidget<USizeBox>();
-			holeSize->SetWidthOverride(74.0f);
-			UTextBlock* holeText = GolfUI::Text(WidgetTree, state->assignedHoleNumber >= 1
-				? FText::Format(NSLOCTEXT("Staff", "OnHole", "Hole {0}"), state->assignedHoleNumber)
-				: NSLOCTEXT("Staff", "NoHole", "No hole"), 17);
-			holeText->SetJustification(ETextJustify::Center);
-			holeSize->AddChild(holeText);
-			add(holeSize, false);
-			UButton* next = GolfUI::Button(WidgetTree, FText::FromString(TEXT(">")), TEXT("Cream"));
-			next->OnClicked.AddDynamic(this, &UStaffBoardRow::HandleNext);
-			add(next, false);
+			if (staff->role == EStaffRole::Groundskeeper)
+			{
+				UButton* previous = GolfUI::Button(WidgetTree, FText::FromString(TEXT("<")), TEXT("Cream"));
+				previous->OnClicked.AddDynamic(this, &UStaffBoardRow::HandlePrevious);
+				add(previous, false);
+				USizeBox* holeSize = WidgetTree->ConstructWidget<USizeBox>();
+				holeSize->SetWidthOverride(74.0f);
+				UTextBlock* holeText = GolfUI::Text(WidgetTree, state->assignedHoleNumber >= 1
+					? FText::Format(NSLOCTEXT("Staff", "OnHole", "Hole {0}"), state->assignedHoleNumber)
+					: NSLOCTEXT("Staff", "NoHole", "No hole"), 17);
+				holeText->SetJustification(ETextJustify::Center);
+				holeSize->AddChild(holeText);
+				add(holeSize, false);
+				UButton* next = GolfUI::Button(WidgetTree, FText::FromString(TEXT(">")), TEXT("Cream"));
+				next->OnClicked.AddDynamic(this, &UStaffBoardRow::HandleNext);
+				add(next, false);
+			}
+			UButton* dayOff = GolfUI::Button(WidgetTree, state->isOffToday ? NSLOCTEXT("Staff", "OffToday", "Off today") : NSLOCTEXT("Staff", "GiveDayOff", "Day off"),
+				state->isOffToday ? TEXT("Green") : TEXT("Cream"));
+			dayOff->OnClicked.AddDynamic(this, &UStaffBoardRow::HandleDayOff);
+			add(dayOff, false);
 
 			UButton* letGo = GolfUI::Button(WidgetTree, NSLOCTEXT("Staff", "LetGo", "Let go"), TEXT("Red"));
 			letGo->OnClicked.AddDynamic(this, &UStaffBoardRow::HandleAction);
 			add(letGo, false);
+			if (state->askWage > 0)
+			{
+				AddRaiseLine(lines, *state);
+			}
 		}
 		else
 		{
-			about->AddChildToVerticalBox(GolfUI::Text(WidgetTree, FText::Format(NSLOCTEXT("Staff", "Passed", "Skill {0}%.  ${1} a day"),
-				skill, staff->dailyWage), 14, false, GolfUI::SoftInk()));
+			about->AddChildToVerticalBox(GolfUI::Text(WidgetTree, FText::Format(NSLOCTEXT("Staff", "Passed", "{0}.  Skill {1}%.  ${2} a day"),
+				job, percent(staff->skillLevel), staff->dailyWage), 14, false, GolfUI::SoftInk()));
 			UButton* hire = GolfUI::Button(WidgetTree, FText::Format(NSLOCTEXT("Staff", "Hire", "Hire  ${0}"), staff->hireCost), TEXT("Green"));
 			hire->OnClicked.AddDynamic(this, &UStaffBoardRow::HandleAction);
 			const UCourseManager* course = board->GetCourseManager();
@@ -111,6 +125,53 @@ TSharedRef<SWidget> UStaffBoardRow::RebuildWidget()
 		}
 	}
 	return Super::RebuildWidget();
+}
+
+// Old skill and pay against new, and the two answers.
+void UStaffBoardRow::AddRaiseLine(UVerticalBox* lines, const FStaffState& state)
+{
+	UHorizontalBox* row = WidgetTree->ConstructWidget<UHorizontalBox>();
+	lines->AddChildToVerticalBox(row)->SetPadding(FMargin(66.0f, 4.0f, 0.0f, 2.0f));
+	UVerticalBox* words = WidgetTree->ConstructWidget<UVerticalBox>();
+	UHorizontalBoxSlot* wordsSlot = row->AddChildToHorizontalBox(words);
+	wordsSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	wordsSlot->SetVerticalAlignment(VAlign_Center);
+	words->AddChildToVerticalBox(GolfUI::Text(WidgetTree, NSLOCTEXT("Staff", "Asks", "Asks for a raise"), 18, true, GolfUI::Terracotta()));
+	words->AddChildToVerticalBox(GolfUI::Text(WidgetTree, FText::Format(
+		NSLOCTEXT("Staff", "Raise", "Was: skill {0}%, ${1} a day.  Now: skill {2}%, asks ${3} a day.\n{4}% chance to quit if you say no"),
+		FMath::RoundToInt(state.skillAtRaise * 100.0f), state.wage, FMath::RoundToInt(state.skill * 100.0f), state.askWage,
+		FMath::RoundToInt(UStaffSystem::GetLeaveChance(state) * 100.0f)), 14, false));
+
+	UButton* allow = GolfUI::Button(WidgetTree, NSLOCTEXT("Staff", "Allow", "Give raise"), TEXT("Green"));
+	allow->OnClicked.AddDynamic(this, &UStaffBoardRow::HandleAllow);
+	row->AddChildToHorizontalBox(allow)->SetPadding(FMargin(6.0f, 0.0f));
+	UButton* deny = GolfUI::Button(WidgetTree, NSLOCTEXT("Staff", "Deny", "Say no"), TEXT("Cream"));
+	deny->OnClicked.AddDynamic(this, &UStaffBoardRow::HandleDeny);
+	row->AddChildToHorizontalBox(deny);
+}
+
+void UStaffBoardRow::HandleAllow() { AnswerRaise(true); }
+void UStaffBoardRow::HandleDeny() { AnswerRaise(false); }
+
+void UStaffBoardRow::AnswerRaise(bool isAllowed)
+{
+	if (UStaffSystem* system = board ? board->GetStaffSystem() : nullptr)
+	{
+		bool hasLeft = false;
+		system->AnswerRaise(staff, isAllowed, hasLeft);
+		board->Refresh(hasLeft ? FText::Format(NSLOCTEXT("Staff", "Quit", "{0} has quit"), staff->staffName) : FText::GetEmpty());
+	}
+}
+
+void UStaffBoardRow::HandleDayOff()
+{
+	UStaffSystem* system = board ? board->GetStaffSystem() : nullptr;
+	const FStaffState* state = system ? system->FindStaffState(staff) : nullptr;
+	if (state)
+	{
+		system->SetDayOff(staff, !state->isOffToday);
+		board->Refresh();
+	}
 }
 
 void UStaffBoardRow::HandlePrevious() { CycleHole(-1); }
@@ -181,7 +242,7 @@ TSharedRef<SWidget> UStaffBoardPanel::RebuildWidget()
 		UCanvasPanelSlot* frameSlot = canvas->AddChildToCanvas(frame);
 		frameSlot->SetAnchors(FAnchors(0.5f, 0.5f));
 		frameSlot->SetAlignment(FVector2D(0.5, 0.5));
-		frameSlot->SetSize(FVector2D(1180.0, 860.0));
+		frameSlot->SetSize(FVector2D(1280.0, 900.0));
 
 		UVerticalBox* column = WidgetTree->ConstructWidget<UVerticalBox>();
 		frame->AddChild(column);
@@ -216,7 +277,7 @@ void UStaffBoardPanel::HandleClose()
 	ClosePanel();
 }
 
-void UStaffBoardPanel::Refresh()
+void UStaffBoardPanel::Refresh(const FText& message)
 {
 	const UStaffSystem* system = GetStaffSystem();
 	if (!list || !system)
@@ -249,7 +310,7 @@ void UStaffBoardPanel::Refresh()
 		}
 	}
 
-	summary->SetText(system->roster.Num() > 0
+	summary->SetText(!message.IsEmpty() ? message : system->roster.Num() > 0
 		? FText::Format(NSLOCTEXT("Staff", "Summary", "{0} on staff, ${1} a day in wages"), system->roster.Num(), system->GetTotalWages())
 		: NSLOCTEXT("Staff", "Nobody", "Nobody works here yet. Check the applications desk."));
 }

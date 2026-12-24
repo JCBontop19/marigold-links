@@ -26,7 +26,12 @@ class GOLFGAME_API UCourseManager : public UGameInstanceSubsystem
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
-	static constexpr int32 startingCash = 1000;
+	static constexpr int32 startingCash = 500;
+
+	// Every hole is open from the first day, but run-down. At this overall condition it counts as restored.
+	static constexpr float restoredAt = 0.75f;
+	static constexpr float restoredSatisfaction = 0.05f;   // a lasting extra for that hole
+	static constexpr int32 restoredReward = 150;
 
 	// --- Events (HUD and panels bind to these instead of polling) ---
 	UPROPERTY(BlueprintAssignable, Category = "Course")
@@ -34,6 +39,9 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Course")
 	FOnHoleUnlocked onHoleUnlocked;
+
+	UPROPERTY(BlueprintAssignable, Category = "Course")
+	FOnHoleUnlocked onHoleRestored;
 
 	UPROPERTY(BlueprintAssignable, Category = "Course")
 	FOnEquipmentTierChanged onEquipmentTierChanged;
@@ -60,7 +68,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Course")
 	bool PurchaseEquipment(UEquipmentData* equipment);
 
-	// The equipment data asset for the tier the player owns right now (null if none matches).
+	// Which mower is in the player's hands: a tier, noMower for empty hands, or bestMower in levels
+	// without a barn (the mower is then always there). Set by URideSubsystem.
+	static constexpr int32 noMower = -1;
+	static constexpr int32 bestMower = -2;
+	void SetMowerInUse(int32 tier);
+
+	UFUNCTION(BlueprintPure, Category = "Course")
+	int32 GetMowerInUse() const { return mowerInUse == bestMower ? ownedEquipmentTier : mowerInUse; }
+
+	// The equipment data asset for the mower in use (tier 0 with empty hands, null if none matches).
 	// The mower reads cutRadiusCm and moveSpeedMultiplier from this.
 	UFUNCTION(BlueprintPure, Category = "Course")
 	UEquipmentData* GetOwnedEquipmentData() const;
@@ -107,6 +124,32 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Course")
 	float GetCondition(int32 holeNumber, EConditionStat stat) const;
 
+	// --- Names the player gave ---
+	UFUNCTION(BlueprintPure, Category = "Course")
+	FString GetClubName() const { return clubName.IsEmpty() ? FString(TEXT("Marigold Links")) : clubName; }
+
+	UFUNCTION(BlueprintPure, Category = "Course")
+	FString GetHoleName(int32 holeNumber) const;
+
+	// An empty name goes back to the original.
+	void SetClubName(const FString& name) { clubName = name.TrimStartAndEnd().Left(maxNameLength); onNamesChanged.Broadcast(); }
+	void SetHoleName(int32 holeNumber, const FString& name);
+	static constexpr int32 maxNameLength = 22;
+	FSimpleMulticastDelegate onNamesChanged;
+
+	// Fairway, rough and green together, weighted the way golfers do. 0 to 1.
+	UFUNCTION(BlueprintPure, Category = "Course")
+	float GetHoleCondition(int32 holeNumber) const;
+
+	UFUNCTION(BlueprintPure, Category = "Course")
+	bool IsRestored(int32 holeNumber) const;
+
+	UFUNCTION(BlueprintPure, Category = "Course")
+	int32 GetRestoredCount() const;
+
+	// Called once a day at close. Marks holes that reached restoredAt, pays for each, and returns them.
+	TArray<int32> CheckRestoredHoles();
+
 	// Adds delta to the stat, clamped to 0.0 - 1.0.
 	UFUNCTION(BlueprintCallable, Category = "Course")
 	void ApplyConditionChange(int32 holeNumber, EConditionStat stat, float delta);
@@ -120,6 +163,13 @@ public:
 
 private:
 	FHoleState* FindHoleState(int32 holeNumber);
+	UPROPERTY()
+	FString clubName;
+
+	UPROPERTY()
+	TArray<FString> holeNames;
+
+	static FHoleState MakeStartingState(const UHoleData& hole);
 	const FHoleState* FindHoleState(int32 holeNumber) const;
 
 	UPROPERTY()
@@ -133,4 +183,6 @@ private:
 
 	UPROPERTY()
 	int32 ownedEquipmentTier = 0;
+
+	int32 mowerInUse = bestMower;
 };

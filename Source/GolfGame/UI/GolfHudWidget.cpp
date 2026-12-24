@@ -8,9 +8,19 @@
 #include "Interaction/InteractionComponent.h"
 #include "UI/GolfUIStyle.h"
 #include "UI/GolfPrefs.h"
+#include "UI/CourseMapPanel.h"
+#include "UI/CourseOfficePanel.h"
+#include "UI/EndingPanel.h"
+#include "Systems/MachineSystem.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
 #include "Systems/ClubhouseSystem.h"
 #include "Data/GolfData.h"
 #include "World/ClubhouseDecorSubsystem.h"
+#include "World/RideSubsystem.h"
+#include "World/WeatherSubsystem.h"
+#include "World/CourseDecor.h"
+#include "Systems/GuestSystem.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/ProgressBar.h"
@@ -36,11 +46,26 @@ static UCourseManager* GetCourseFor(const UUserWidget* widget)
 }
 
 // Everything on the HUD that moves. One HUD exists at a time, so one of these is enough.
+struct FFirstSteps
+{
+	bool hasMower = false;
+	float mowed = 0.0f;      // seconds
+	bool hasSeenMap = false;
+	bool hasTidied = false;
+	bool hasSeenOffice = false;
+	bool AreAllDone() const { return hasMower && mowed > 6.0f && hasSeenMap && hasTidied && hasSeenOffice; }
+	int32 Count() const { return hasMower + (mowed > 6.0f) + hasSeenMap + hasTidied + hasSeenOffice; }
+};
+
 struct FHudMotion
 {
+	FFirstSteps steps;
+	int32 stepsShown = 0;
+	int32 messy = -1;        // bunkers and ponds that needed care at the start
 	FTSTicker::FDelegateHandle ticker;
 	float banner = -1.0f;    // seconds since the banner appeared, below 0 = not showing
 	float cashPop = -1.0f;   // same for the "+$50" that floats up beside the cash
+	FString restored;        // waits for the closing banner to finish
 	int32 lastCash = 0;
 	int32 lastMask = -1;
 	int32 isDay = -1;
@@ -132,13 +157,13 @@ static bool TickHud(TWeakObjectPtr<UUserWidget> weakHud, float deltaTime)
 		return true;
 	}
 
-	// The course maps (office wall and hole panel) color in a hole once its bit is set.
+	// The course maps (office wall and hole panel) color in a hole once it is restored.
 	if (const UCourseManager* course = GetCourseFor(hud))
 	{
 		int32 mask = 0;
-		for (const int32 holeNumber : course->GetUnlockedHoleNumbers())
+		for (int32 holeNumber = 1; holeNumber <= 9; ++holeNumber)
 		{
-			if (holeNumber >= 1 && holeNumber <= 9)
+			if (course->IsRestored(holeNumber))
 			{
 				mask |= 1 << (holeNumber - 1);
 			}
@@ -150,6 +175,42 @@ static bool TickHud(TWeakObjectPtr<UUserWidget> weakHud, float deltaTime)
 				UKismetMaterialLibrary::SetScalarParameterValue(world, collection, TEXT("HolesUnlocked"), static_cast<float>(mask));
 				motion.lastMask = mask;
 			}
+		}
+	}
+
+	UGameInstance* gameInstance = world->GetGameInstance();
+	UGolfUIManager* ui = gameInstance ? gameInstance->GetSubsystem<UGolfUIManager>() : nullptr;
+	if (ui)
+	{
+		// The first morning ticks itself off.
+		FFirstSteps& steps = motion.steps;
+		const URideSubsystem* riding = world->GetSubsystem<URideSubsystem>();
+		const UGardenSystem* garden = gameInstance->GetSubsystem<UGardenSystem>();
+		const APlayerController* controller = UGameplayStatics::GetPlayerController(world, 0);
+		steps.hasMower |= riding && UMachineSystem::IsMower(riding->GetMachineInUse());
+		steps.mowed += steps.hasMower && riding && riding->GetMachineInUse() != EGolfMachine::None && controller && !world->IsPaused() && controller->IsInputKeyDown(EKeys::LeftMouseButton) ? deltaTime : 0.0f;
+		const UHazardSystem* hazards = gameInstance->GetSubsystem<UHazardSystem>();
+		motion.messy = motion.messy < 0 && hazards ? hazards->GetAttentionCount() : motion.messy;
+		steps.hasTidied |= garden && (garden->GetCompost() > 0 || (hazards && hazards->GetAttentionCount() < motion.messy));
+		const UUserWidget* open = ui->GetActivePanel();
+		steps.hasSeenMap |= open && open->IsA<UCourseMapPanel>();
+		steps.hasSeenOffice |= open && open->IsA<UCourseOfficePanel>();
+		if (steps.Count() != motion.stepsShown)
+		{
+			motion.stepsShown = steps.Count();
+			if (UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>())
+			{
+				goals->onGoalsChanged.Broadcast();   // draws the list again
+			}
+		}
+
+		UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>();
+		const UDayCycleSubsystem* cycle = GetDayCycleFor(hud);
+		if (goals && goals->IsEndingReady() && !open && cycle && cycle->GetCurrentPhase() == EDayPhase::MorningPrep)
+		{
+			goals->TakeEnding();
+			ui->ShowPanel(UEndingPanel::StaticClass(), nullptr);
+			return true;
 		}
 	}
 
@@ -183,9 +244,9 @@ static bool TickHud(TWeakObjectPtr<UUserWidget> weakHud, float deltaTime)
 		}
 	}
 
-	if (const UGameInstance* gameInstance = UGameplayStatics::GetGameInstance(hud))
+	if (const UGameInstance* instance = UGameplayStatics::GetGameInstance(hud))
 	{
-		const UHazardSystem* hazards = gameInstance->GetSubsystem<UHazardSystem>();
+		const UHazardSystem* hazards = instance->GetSubsystem<UHazardSystem>();
 		ShowWidget(hud, TEXT("HazardRow"), hazards && hazards->GetAttentionCount() > 0);
 	}
 
@@ -198,6 +259,15 @@ static bool TickHud(TWeakObjectPtr<UUserWidget> weakHud, float deltaTime)
 		// Holding furniture: its instructions replace whatever the player happens to look at.
 		const FString decorPrompt = decor->GetHudPrompt(!prompt.IsEmpty()).ToString();
 		prompt = decorPrompt.IsEmpty() ? prompt : decorPrompt;
+	}
+	if (const UCourseDecorSubsystem* garden = world->GetSubsystem<UCourseDecorSubsystem>())
+	{
+		const FString gardenPrompt = garden->GetHudPrompt().ToString();
+		prompt = gardenPrompt.IsEmpty() ? prompt : gardenPrompt;
+	}
+	if (const URideSubsystem* ride = prompt.IsEmpty() ? world->GetSubsystem<URideSubsystem>() : nullptr)
+	{
+		prompt = ride->GetHudPrompt().ToString();
 	}
 	const bool canPress = prompt.RemoveFromStart(TEXT("Press E to "));
 	if (canPress && !prompt.IsEmpty())
@@ -228,6 +298,13 @@ static bool TickHud(TWeakObjectPtr<UUserWidget> weakHud, float deltaTime)
 		if (motion.banner >= bannerLength)
 		{
 			motion.banner = -1.0f;
+			FString title;
+			FString subtitle;
+			if (motion.restored.Split(TEXT("|"), &title, &subtitle))
+			{
+				motion.restored.Reset();
+				ShowBanner(hud, title, subtitle);
+			}
 		}
 	}
 
@@ -273,6 +350,7 @@ void UGolfHudWidget::NativeConstruct()
 	if (UCourseManager* course = GetCourseFor(this))
 	{
 		course->onCashChanged.AddDynamic(this, &UGolfHudWidget::HandleCashChanged);
+		course->onHoleRestored.AddDynamic(this, &UGolfHudWidget::HandleHoleRestored);
 	}
 
 	BuildGoalsText();
@@ -321,17 +399,50 @@ void UGolfHudWidget::RefreshGoals()
 
 	goalsList->ClearChildren();
 	const TArray<FDailyGoal> today = goals->GetGoals();
-	for (const FDailyGoal& goal : today)
+	auto addTitle = [this, goalsList](const FText& title)
+	{
+		goalsList->AddChildToVerticalBox(GolfUI::Text(WidgetTree, title, 15, true, GolfUI::Gold()))->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 0.0f));
+	};
+	auto addRow = [this, goalsList](const FText& text, bool isDone)
 	{
 		UHorizontalBox* row = WidgetTree->ConstructWidget<UHorizontalBox>();
-		UHorizontalBoxSlot* iconSlot = row->AddChildToHorizontalBox(GolfUI::Image(WidgetTree, goal.isComplete ? TEXT("Ico_Check") : TEXT("Ico_Box"), 24.0f));
+		UHorizontalBoxSlot* iconSlot = row->AddChildToHorizontalBox(GolfUI::Image(WidgetTree, isDone ? TEXT("Ico_Check") : TEXT("Ico_Box"), 24.0f));
 		iconSlot->SetVerticalAlignment(VAlign_Top);
 		iconSlot->SetPadding(FMargin(0.0f, 1.0f, 8.0f, 0.0f));
 
-		UTextBlock* label = GolfUI::Text(WidgetTree, goals->GetGoalText(goal), 15, false, goal.isComplete ? GolfUI::Hex(TEXT("B7E57C")) : GolfUI::Cream());
+		UTextBlock* label = GolfUI::Text(WidgetTree, text, 15, false, isDone ? GolfUI::Hex(TEXT("B7E57C")) : GolfUI::Cream());
 		label->SetWrapTextAt(270.0f);
 		row->AddChildToHorizontalBox(label)->SetVerticalAlignment(VAlign_Center);
 		goalsList->AddChildToVerticalBox(row)->SetPadding(FMargin(0.0f, 3.0f));
+	};
+	const UDayCycleSubsystem* dayCycle = GetDayCycleFor(this);
+	const bool isFirstDay = dayCycle && dayCycle->GetCurrentDay() == 1;
+	if (isFirstDay && !motion.steps.AreAllDone())
+	{
+		// The first day shows the ropes instead of a list of goals.
+		addTitle(NSLOCTEXT("Hud", "FirstDay", "Your first morning"));
+		addRow(NSLOCTEXT("Hud", "Step1", "Fetch the push mower from the barn"), motion.steps.hasMower);
+		addRow(NSLOCTEXT("Hud", "Step2", "Hold left click to mow a fairway"), motion.steps.mowed > 6.0f);
+		addRow(NSLOCTEXT("Hud", "Step3", "Press M to see what every hole needs"), motion.steps.hasSeenMap);
+		addRow(NSLOCTEXT("Hud", "Step4", "Pull a weed or rake a bunker"), motion.steps.hasTidied);
+		addRow(NSLOCTEXT("Hud", "Step5", "Set your green fee in the course office"), motion.steps.hasSeenOffice);
+	}
+	else
+	{
+		for (const FDailyGoal& goal : today)
+		{
+			addRow(goals->GetGoalText(goal), goal.isComplete);
+		}
+		if (dayCycle && !isFirstDay)
+		{
+			for (const FDailyGoal& goal : goals->GetLongGoals())
+			{
+				const int32 left = goal.lastDay - dayCycle->GetCurrentDay();
+				addTitle(FText::Format(goal.days == UGoalSystem::weekDays ? NSLOCTEXT("Hud", "Week", "This week ({0})") : NSLOCTEXT("Hud", "Season", "This season ({0})"),
+					left > 0 ? FText::Format(NSLOCTEXT("Hud", "Left", "{0} {0}|plural(one=day,other=days) left"), left) : NSLOCTEXT("Hud", "LastDay", "last day")));
+				addRow(goals->GetGoalText(goal), goal.isComplete);
+			}
+		}
 	}
 	ShowWidget(this, TEXT("CompostRow"), garden->GetCompost() > 0);
 	SetWidgetText(this, TEXT("CompostText"), FText::FromString(FString::Printf(TEXT("Compost: %d"), garden->GetCompost())));
@@ -369,6 +480,7 @@ void UGolfHudWidget::NativeDestruct()
 	if (UCourseManager* course = GetCourseFor(this))
 	{
 		course->onCashChanged.RemoveDynamic(this, &UGolfHudWidget::HandleCashChanged);
+		course->onHoleRestored.RemoveDynamic(this, &UGolfHudWidget::HandleHoleRestored);
 	}
 
 	Super::NativeDestruct();
@@ -377,7 +489,10 @@ void UGolfHudWidget::NativeDestruct()
 FText UGolfHudWidget::GetDayText() const
 {
 	const UDayCycleSubsystem* dayCycle = GetDayCycleFor(this);
-	return FText::FromString(FString::Printf(TEXT("Day %d"), dayCycle ? dayCycle->GetCurrentDay() : 0));
+	const int32 day = dayCycle ? dayCycle->GetCurrentDay() : 0;
+	const EWeather weather = UWeatherSubsystem::GetWeather(day);
+	return FText::FromString(weather == EWeather::Sunny ? FString::Printf(TEXT("Day %d"), day)
+		: FString::Printf(TEXT("Day %d, %s"), day, *UWeatherSubsystem::GetName(weather).ToString().ToLower()));
 }
 
 FText UGolfHudWidget::GetCashText() const
@@ -423,7 +538,8 @@ void UGolfHudWidget::HandlePhaseChanged(EDayPhase newPhase)
 		ShowBanner(this, FString::Printf(TEXT("Day %d"), dayCycle ? dayCycle->GetCurrentDay() : 1), TEXT("Tidy the course before we open at 7"));
 		break;
 	case EDayPhase::OpenHours:
-		ShowBanner(this, TEXT("We're open!"), TEXT("Golfers are on their way"));
+		ShowBanner(this, dayCycle && UGuestSystem::IsTournamentDay(dayCycle->GetCurrentDay()) ? TEXT("Tournament day!") : TEXT("We're open!"),
+			dayCycle && UGuestSystem::IsTournamentDay(dayCycle->GetCurrentDay()) ? TEXT("The whole county came to play") : TEXT("Golfers are on their way"));
 		break;
 	default:
 		ShowBanner(this, TEXT("Closed for the day"), TEXT("Write up the day at the report desk"));
@@ -440,6 +556,16 @@ void UGolfHudWidget::HandleRoomBuilt(FName roomID)
 	{
 		ShowBanner(this, FString::Printf(TEXT("%s is open!"), *room->displayName.ToString()), TEXT("Pick furniture at the catalogue stand"));
 	}
+}
+
+void UGolfHudWidget::HandleHoleRestored(int32 holeNumber)
+{
+	const UCourseManager* course = GetCourseFor(this);
+	if (!course)
+	{
+		return;
+	}
+	motion.restored = FString::Printf(TEXT("Hole %d is restored!|%s is back to its best"), holeNumber, *course->GetHoleName(holeNumber));
 }
 
 void UGolfHudWidget::HandleDayEnded()

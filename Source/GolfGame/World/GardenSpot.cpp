@@ -4,9 +4,11 @@
 #include "Systems/GardenSystem.h"
 #include "Systems/GolfAudioSubsystem.h"
 #include "Systems/CourseManager.h"
+#include "World/RideSubsystem.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/GameInstance.h"
+#include "Engine/World.h"
 
 AGardenSpot::AGardenSpot()
 {
@@ -105,7 +107,10 @@ FText AGardenSpot::GetInteractPrompt_Implementation(APawn* interactor) const
 	}
 	if (!isFlowerBed)
 	{
-		return NSLOCTEXT("Garden", "Pull", "Press E to pull the weed");
+		const URideSubsystem* ride = GetWorld() ? GetWorld()->GetSubsystem<URideSubsystem>() : nullptr;
+		return ride && ride->IsWorkCartNear(GetActorLocation())
+			? NSLOCTEXT("Garden", "PullCart", "Press E to pull the weed (work cart: 2 compost)")
+			: NSLOCTEXT("Garden", "Pull", "Press E to pull the weed");
 	}
 	if (garden->IsBedPlanted(holeNumber))
 	{
@@ -130,11 +135,20 @@ void AGardenSpot::Interact_Implementation(APawn* interactor)
 			if (garden->PlantBed(holeNumber))
 			{
 				UGolfAudioSubsystem::Play(this, TEXT("plant_flowers"));
+				URideSubsystem::ShowTool(this, TEXT("Grab"));
 			}
 		}
 		else
 		{
-			garden->PullWeed(holeNumber, slot);
+			const URideSubsystem* ride = GetWorld() ? GetWorld()->GetSubsystem<URideSubsystem>() : nullptr;
+			if (garden->PullWeed(holeNumber, slot))
+			{
+				URideSubsystem::ShowTool(this, TEXT("Grab"));
+				if (ride && ride->IsWorkCartNear(GetActorLocation()))
+				{
+					garden->AddCompost(1);
+				}
+			}
 		}
 	}
 }

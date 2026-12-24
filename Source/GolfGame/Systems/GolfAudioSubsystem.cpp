@@ -1,8 +1,12 @@
 // GolfAudioSubsystem.cpp
 
 #include "Systems/GolfAudioSubsystem.h"
+#include "World/WeatherSubsystem.h"
+#include "Components/AudioComponent.h"
 #include "Systems/ClubhouseSystem.h"
 #include "Systems/CourseManager.h"
+#include "Systems/MachineSystem.h"
+#include "World/RideSubsystem.h"
 #include "Systems/DayCycleSubsystem.h"
 #include "Systems/GardenSystem.h"
 #include "Systems/GoalSystem.h"
@@ -91,8 +95,9 @@ void UGolfAudioSubsystem::OnWorldBeginPlay(UWorld& inWorld)
 	if (UCourseManager* course = gameInstance->GetSubsystem<UCourseManager>())
 	{
 		course->onCashChanged.AddDynamic(this, &UGolfAudioSubsystem::HandleCashChanged);
-		course->onHoleUnlocked.AddDynamic(this, &UGolfAudioSubsystem::HandleHoleUnlocked);
+		course->onHoleRestored.AddDynamic(this, &UGolfAudioSubsystem::HandleHoleUnlocked);
 		course->onEquipmentTierChanged.AddDynamic(this, &UGolfAudioSubsystem::HandleTierChanged);
+		lastTier = course->GetOwnedEquipmentTier();
 		lastCash = course->GetPlayerCash();
 	}
 	if (UClubhouseSystem* clubhouse = gameInstance->GetSubsystem<UClubhouseSystem>())
@@ -128,7 +133,7 @@ void UGolfAudioSubsystem::Deinitialize()
 		if (UCourseManager* course = gameInstance->GetSubsystem<UCourseManager>())
 		{
 			course->onCashChanged.RemoveAll(this);
-			course->onHoleUnlocked.RemoveAll(this);
+			course->onHoleRestored.RemoveAll(this);
 			course->onEquipmentTierChanged.RemoveAll(this);
 		}
 		if (UClubhouseSystem* clubhouse = gameInstance->GetSubsystem<UClubhouseSystem>())
@@ -253,8 +258,8 @@ void UGolfAudioSubsystem::SetLoop(FName soundName, float volume, float pitch, fl
 		{
 			return;   // no audio device
 		}
-		// Nature carries on behind the menus. The mower stops with the game.
-		component->bIsUISound = !soundName.ToString().StartsWith(TEXT("mower"));
+		// Nature carries on behind the menus. Mowers and carts stop with the game.
+		component->bIsUISound = !(soundName.ToString().StartsWith(TEXT("mower")) || soundName == TEXT("cart_loop"));
 	}
 	if (location)
 	{
@@ -281,6 +286,10 @@ void UGolfAudioSubsystem::ApplyPrefs()
 		const float fade = hasMix ? 0.05f : 0.0f;
 		UGameplayStatics::SetSoundMixClassOverride(world, mix, effects, FMath::Square(prefs.masterVolume * prefs.effectsVolume), 1.0f, fade);
 		UGameplayStatics::SetSoundMixClassOverride(world, mix, nature, FMath::Square(prefs.masterVolume * prefs.natureVolume), 1.0f, fade);
+		if (USoundClass* music = LoadObject<USoundClass>(nullptr, TEXT("/Game/Audio/SC_Music.SC_Music"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			UGameplayStatics::SetSoundMixClassOverride(world, mix, music, FMath::Square(prefs.masterVolume * prefs.musicVolume), 1.0f, fade);
+		}
 		if (!hasMix)
 		{
 			UGameplayStatics::PushSoundMixModifier(world, mix);
@@ -318,6 +327,7 @@ void UGolfAudioSubsystem::Tick(float deltaTime)
 
 	const APawn* pawn = UGameplayStatics::GetPlayerPawn(world, 0);
 	TickNature(deltaTime, pawn);
+	TickMusic(deltaTime);
 	if (world->IsPaused() || isMenuWorld || !pawn)
 	{
 		return;
@@ -325,6 +335,33 @@ void UGolfAudioSubsystem::Tick(float deltaTime)
 	quietTime = FMath::Max(0.0f, quietTime - deltaTime);
 	TickMower(deltaTime, pawn);
 	TickFootsteps(deltaTime, pawn);
+}
+
+// A few songs in turn, never the same one twice running, with a while of birds in between.
+void UGolfAudioSubsystem::TickMusic(float deltaTime)
+{
+	constexpr int32 songCount = 4;
+	if (musicPlayer && musicPlayer->IsPlaying())
+	{
+		return;
+	}
+	musicPause -= FMath::Min(deltaTime, 0.1f);
+	if (musicPause > 0.0f)
+	{
+		return;
+	}
+	lastSong = lastSong < 0 ? FMath::RandHelper(songCount) : (lastSong + FMath::RandRange(1, songCount - 1)) % songCount;
+	const FString name = FString::Printf(TEXT("S_music_%d"), lastSong + 1);
+	USoundBase* song = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Audio/%s.%s"), *name, *name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	musicPause = FMath::FRandRange(25.0f, 60.0f);
+	if (song)
+	{
+		musicPlayer = UGameplayStatics::SpawnSound2D(this, song, 1.0f, 1.0f, 0.0f, nullptr, false, true);
+		if (musicPlayer)
+		{
+			musicPlayer->bIsUISound = true;   // keeps playing while a panel pauses the game
+		}
+	}
 }
 
 void UGolfAudioSubsystem::TickNature(float deltaTime, const APawn* pawn)
@@ -350,6 +387,9 @@ void UGolfAudioSubsystem::TickNature(float deltaTime, const APawn* pawn)
 	SetLoop(TEXT("night_loop"), 0.55f * (1.0f - day) * outside, 1.0f, deltaTime);
 	SetLoop(TEXT("wind_loop"), 0.50f * outside, 1.0f, deltaTime);
 
+	const UWeatherSubsystem* weather = GetWorld()->GetSubsystem<UWeatherSubsystem>();
+	SetLoop(TEXT("rain_loop"), weather ? 0.75f * weather->GetRain() * (isIndoors ? 0.3f : 1.0f) : 0.0f, 1.0f, deltaTime);
+
 	FVector spot;
 	if (streamSpots.Num() > 0)
 	{
@@ -371,9 +411,10 @@ void UGolfAudioSubsystem::TickNature(float deltaTime, const APawn* pawn)
 
 void UGolfAudioSubsystem::TickMower(float deltaTime, const APawn* pawn)
 {
-	const UGameInstance* gameInstance = GetWorld()->GetGameInstance();
-	const UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr;
-	const int32 tier = course ? course->GetOwnedEquipmentTier() : 0;
+	const URideSubsystem* ride = GetWorld()->GetSubsystem<URideSubsystem>();
+	const EGolfMachine machine = ride ? ride->GetMachineInUse() : EGolfMachine::None;
+	const bool isRiding = ride && ride->IsRiding();
+	const int32 tier = UMachineSystem::IsMower(machine) ? static_cast<int32>(machine) : -1;
 	const UPawnMovementComponent* movement = pawn->GetMovementComponent();
 	const float speed = static_cast<float>(pawn->GetVelocity().Size2D());
 	const float pace = FMath::Clamp(speed / 600.0f, 0.0f, 1.7f);
@@ -383,20 +424,29 @@ void UGolfAudioSubsystem::TickMower(float deltaTime, const APawn* pawn)
 
 	if (tier != engineTier)
 	{
+		if (engineTier >= 1 && engineHold > 0.0f)
+		{
+			Play(this, TEXT("mower_stop"), 0.6f);   // left it, or walked indoors
+		}
 		engineTier = tier;
 		engineHold = 0.0f;
 	}
 
+	// The carts are electric: a hum that follows the speed.
+	const bool isCart = UMachineSystem::IsCart(machine);
+	const float cartSpeed = isCart ? FMath::Clamp(FMath::Abs(ride->GetSpeed()) / 1400.0f, 0.0f, 1.0f) : 0.0f;
+	SetLoop(TEXT("cart_loop"), cartSpeed > 0.01f ? 0.30f + 0.45f * cartSpeed : 0.0f, 0.62f + 0.75f * cartSpeed, deltaTime, 6.0f);
+
 	// The hand mower has no engine: its blades only whir while they roll over grass.
 	SetLoop(TEXT("mower_push_loop"), tier == 0 && isCutting ? 0.85f : 0.0f, FMath::Clamp(0.72f + pace * 0.38f, 0.6f, 1.5f), deltaTime, 9.0f);
-	if (tier == 0)
+	if (tier <= 0)
 	{
-		engineLevel = isCutting ? 1.0f : 0.0f;
+		engineLevel = tier == 0 && isCutting ? 1.0f : 0.0f;
 	}
 	else
 	{
-		// Walk-behind: runs while the button is down. Ride-ons: also while they drive.
-		const bool isInUse = isButtonDown || (tier >= 2 && isOutside && speed > 30.0f);
+		// Walk-behind: runs while the button is down. Ride-ons: as long as someone sits on them.
+		const bool isInUse = isButtonDown || isRiding || (tier >= 2 && isOutside && speed > 30.0f);
 		if (isInUse)
 		{
 			if (engineHold <= 0.0f)
@@ -419,7 +469,7 @@ void UGolfAudioSubsystem::TickMower(float deltaTime, const APawn* pawn)
 		const bool isRunning = engineHold > 0.0f && engineDelay <= 0.0f;
 		engineLevel = !isRunning ? 0.0f : isCutting ? 1.0f : isButtonDown ? 0.75f : 0.45f;
 	}
-	enginePitch = FMath::FInterpTo(enginePitch, tier == 0 ? 1.0f : 0.80f + 0.16f * engineLevel + 0.08f * pace, deltaTime, 3.0f);
+	enginePitch = FMath::FInterpTo(enginePitch, tier <= 0 ? 1.0f : 0.80f + 0.16f * engineLevel + 0.08f * pace, deltaTime, 3.0f);
 	const bool isBig = tier >= 2;
 	SetLoop(TEXT("mower_gas_loop"), tier == 1 ? 0.80f * engineLevel : 0.0f, enginePitch, deltaTime, 7.0f);
 	SetLoop(TEXT("mower_big_loop"), isBig ? 0.80f * engineLevel : 0.0f, enginePitch * (tier == 3 ? 0.93f : 1.0f), deltaTime, 7.0f);
@@ -461,7 +511,8 @@ void UGolfAudioSubsystem::TickFootsteps(float deltaTime, const APawn* pawn)
 	const bool hasLanded = isOnGround && !wasOnGround;
 	wasOnGround = isOnGround;
 	stepPause = FMath::Max(0.0f, stepPause - deltaTime);
-	if (!isOnGround || (engineTier >= 2 && !isIndoors))
+	const URideSubsystem* ride = GetWorld()->GetSubsystem<URideSubsystem>();
+	if (!isOnGround || (ride && !isIndoors && (ride->IsRiding() || (!ride->HasBarn() && engineTier >= 2))))
 	{
 		return;   // in the air, or sitting on the mower
 	}
@@ -523,7 +574,10 @@ void UGolfAudioSubsystem::HandleHoleUnlocked(int32 holeNumber)
 
 void UGolfAudioSubsystem::HandleTierChanged(int32 newTier)
 {
-	if (quietTime <= 0.0f)
+	// This also fires when the player takes a mower or leaves it. Only a better one is news.
+	const bool isBetter = newTier > lastTier;
+	lastTier = newTier;
+	if (isBetter && quietTime <= 0.0f)
 	{
 		Play(this, TEXT("unlock"), 0.8f);
 	}
@@ -560,6 +614,7 @@ void UGolfAudioSubsystem::HandleGameLoaded()
 	const UGameInstance* gameInstance = world ? world->GetGameInstance() : nullptr;
 	const UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr;
 	lastCash = course ? course->GetPlayerCash() : 0;
+	lastTier = course ? course->GetOwnedEquipmentTier() : 0;
 	lastDoneGoals = CountDoneGoals();
 	quietTime = 1.0f;
 }

@@ -3,7 +3,12 @@
 #include "Systems/GuestSystem.h"
 #include "Systems/CourseManager.h"
 #include "Systems/HazardSystem.h"
+#include "Systems/CourseJobsSystem.h"
 #include "Systems/GardenSystem.h"
+#include "Systems/DayCycleSubsystem.h"
+#include "Systems/MenuSystem.h"
+#include "World/WeatherSubsystem.h"
+#include "World/CourseDecor.h"
 #include "Systems/ClubhouseSystem.h"
 #include "Data/GolfData.h"
 #include "Data/GolfSaveGame.h"
@@ -19,6 +24,8 @@ void UGuestSystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 
 	reputation = startingReputation;
+	greenFee = defaultFee;
+	members = 0;
 	lastResult = FGuestDayResult();
 }
 
@@ -62,13 +69,32 @@ float UGuestSystem::GetHoleSatisfaction(int32 holeNumber) const
 	{
 		score += clubhouse->GetSatisfactionBonus();
 	}
+	// Divots, ball marks and litter, or a fresh cup and full stripes.
+	if (const UCourseJobsSystem* jobs = gameInstance ? gameInstance->GetSubsystem<UCourseJobsSystem>() : nullptr)
+	{
+		score += jobs->GetSatisfactionModifier(holeNumber);
+	}
+	if (const UCourseDecorSystem* decor = gameInstance ? gameInstance->GetSubsystem<UCourseDecorSystem>() : nullptr)
+	{
+		score += decor->GetMood(holeNumber);
+	}
+	if (course->IsRestored(holeNumber))
+	{
+		score += UCourseManager::restoredSatisfaction;
+	}
+	// A fee up to what they expect costs nothing.
+	score -= maxFeePenalty * FMath::Clamp(greenFee / GetFairFee() - 1.0f, 0.0f, 1.0f);
 	return FMath::Clamp(score, 0.0f, 1.0f);
 }
 
 int32 UGuestSystem::GuestsForSatisfaction(float satisfaction) const
 {
-	const float arrivals = baseGuestsPerHole * GetArrivalMultiplier();
-	const float playFraction = FMath::Lerp(minPlayFraction, 1.0f, FMath::Clamp(satisfaction, 0.0f, 1.0f));
+	const float feeDraw = FMath::Clamp(FMath::Pow(GetFairFee() / greenFee, 1.3f), 0.15f, 1.25f);
+	const UDayCycleSubsystem* dayCycle = GetGameInstance()->GetSubsystem<UDayCycleSubsystem>();
+	const float weather = UWeatherSubsystem::GetGuestFactor(dayCycle ? dayCycle->GetCurrentDay() : 1);
+	const float crowd = dayCycle && IsTournamentDay(dayCycle->GetCurrentDay()) ? tournamentCrowd : 1.0f;
+	const float arrivals = baseGuestsPerHole * GetArrivalMultiplier() * feeDraw * weather * crowd;
+	const float playFraction = FMath::Lerp(minPlayFraction, 1.0f, FMath::Square(FMath::Clamp(satisfaction, 0.0f, 1.0f)));
 	return FMath::RoundToInt(arrivals * playFraction);
 }
 
@@ -129,6 +155,149 @@ FGuestDayResult UGuestSystem::ProcessDay()
 	return result;
 }
 
+// ---------------------------------------------------------------- What golfers say
+
+static FString PickLine(std::initializer_list<const TCHAR*> lines)
+{
+	return *(lines.begin() + FMath::RandHelper(static_cast<int32>(lines.size())));
+}
+
+FString UGuestSystem::GetThought(int32 holeNumber) const
+{
+	const UGameInstance* gameInstance = GetGameInstance();
+	const UCourseManager* course = GetCourse();
+	const UHazardSystem* hazards = gameInstance ? gameInstance->GetSubsystem<UHazardSystem>() : nullptr;
+	const UGardenSystem* garden = gameInstance ? gameInstance->GetSubsystem<UGardenSystem>() : nullptr;
+	if (!course || !hazards || !garden)
+	{
+		return FString();
+	}
+
+	// Everything that is true about the hole, then one of them at random.
+	TArray<FString> thoughts;
+	const float fairway = course->GetCondition(holeNumber, EConditionStat::Fairway);
+	const float green = course->GetCondition(holeNumber, EConditionStat::Green);
+	int32 weeds = 0;
+	for (int32 slot = 0; slot < UGardenSystem::weedSlots; ++slot)
+	{
+		weeds += garden->HasWeed(holeNumber, slot) ? 1 : 0;
+	}
+	if (hazards->NeedsRaking(holeNumber))
+	{
+		thoughts.Add(PickLine({ TEXT("That bunker is full of footprints"), TEXT("Somebody should rake that sand"), TEXT("My ball is in a footprint again") }));
+	}
+	if (hazards->HasWater(holeNumber) && hazards->GetWaterCondition(holeNumber) < UHazardSystem::waterAttentionThreshold)
+	{
+		thoughts.Add(PickLine({ TEXT("The pond smells a bit"), TEXT("I am not fishing my ball out of that"), TEXT("That water is awfully green") }));
+	}
+	if (weeds >= 2)
+	{
+		thoughts.Add(PickLine({ TEXT("So many weeds here"), TEXT("Is that a dandelion or my ball?"), TEXT("The weeds are winning") }));
+	}
+	const UCourseJobsSystem* jobs = gameInstance->GetSubsystem<UCourseJobsSystem>();
+	if (jobs && jobs->CountJobs(holeNumber) >= 4)
+	{
+		thoughts.Add(PickLine({ TEXT("Does nobody pick up around here?"), TEXT("Divots everywhere"), TEXT("Somebody left a mess") }));
+	}
+	if (fairway < 0.5f)
+	{
+		thoughts.Add(PickLine({ TEXT("This fairway needs a mow"), TEXT("I lost my ball in the middle of the fairway"), TEXT("Is this the fairway?") }));
+	}
+	if (green < 0.5f)
+	{
+		thoughts.Add(PickLine({ TEXT("These greens are so bumpy"), TEXT("That putt hopped twice"), TEXT("The green could use some care") }));
+	}
+	if (greenFee > GetFairFee() * 1.2f)
+	{
+		thoughts.Add(PickLine({ TEXT("Bit steep for what you get"), TEXT("My wallet feels light"), TEXT("I paid how much for this?") }));
+	}
+	if (thoughts.Num() < 2)
+	{
+		if (fairway > 0.75f && green > 0.75f)
+		{
+			thoughts.Add(PickLine({ TEXT("What a beautiful hole"), TEXT("Smooth as a carpet"), TEXT("I could stay here all day") }));
+		}
+		const UMenuSystem* menu = gameInstance->GetSubsystem<UMenuSystem>();
+		const FString dish = menu ? menu->GetRandomDish() : FString();
+		if (!dish.IsEmpty())
+		{
+			thoughts.Add(FString::Printf(TEXT("I keep thinking about the %s"), *dish));
+		}
+		if (garden->IsBedPlanted(holeNumber))
+		{
+			thoughts.Add(PickLine({ TEXT("Oh, look at the marigolds"), TEXT("Those flowers are lovely"), TEXT("It smells like summer") }));
+		}
+		if (greenFee < GetFairFee() * 0.75f)
+		{
+			thoughts.Add(PickLine({ TEXT("What a bargain"), TEXT("Cheapest round in the county") }));
+		}
+		if (thoughts.Num() == 0)
+		{
+			thoughts.Add(PickLine({ TEXT("Not bad at all"), TEXT("It is coming along"), TEXT("Nice day for it") }));
+		}
+	}
+	return thoughts[FMath::RandHelper(thoughts.Num())];
+}
+
+void UGuestSystem::FinishReport(FDayReport& report)
+{
+	const UCourseManager* course = GetCourse();
+	if (!course)
+	{
+		return;
+	}
+	report.runningCosts = course->GetRevenueHoleCount() * costPerHole + report.guests * costPerGuest;
+
+	// Dues first, so nobody pays on the day they join.
+	if (report.day % duesEveryDays == 0)
+	{
+		report.memberDues = members * duesPerMember;
+	}
+	const int32 wanted = FMath::RoundToInt(maxMembers * FMath::Clamp((reputation - memberReputation) / (1.0f - memberReputation), 0.0f, 1.0f));
+	report.memberChange = FMath::Clamp(wanted - members, -maxMemberChange, maxMemberChange);
+	members += report.memberChange;
+	report.members = members;
+
+	// Tournament day: the prize depends on how the greens rolled.
+	if (IsTournamentDay(report.day))
+	{
+		float greens = 0.0f;
+		for (int32 holeNumber = 1; holeNumber <= 9; ++holeNumber)
+		{
+			greens += course->GetCondition(holeNumber, EConditionStat::Green) / 9.0f;
+		}
+		report.tournamentPrize = greens >= 0.8f ? 800 : greens >= 0.6f ? 400 : 100;
+		reputation = FMath::Clamp(reputation + (greens >= 0.8f ? 0.05f : greens >= 0.6f ? 0.02f : -0.02f), 0.0f, 1.0f);
+		report.news.Add(greens >= 0.8f ? FString(TEXT("The tournament was a triumph. Those greens!")) : greens >= 0.6f ? FString(TEXT("A good tournament. Better greens would pay more"))
+			: FString(TEXT("The tournament players grumbled about the greens")));
+	}
+	else if (IsTournamentDay(report.day + 1) || IsTournamentDay(report.day + 2) || IsTournamentDay(report.day + 3))
+	{
+		const int32 left = IsTournamentDay(report.day + 1) ? 1 : IsTournamentDay(report.day + 2) ? 2 : 3;
+		report.news.Add(left == 1 ? FString(TEXT("Tomorrow is tournament day. Get the greens perfect")) : FString::Printf(TEXT("Tournament day is %d days away. They will judge the greens"), left));
+	}
+
+	// One short review from up to three different holes.
+	TArray<int32> played;
+	for (const int32 holeNumber : course->GetUnlockedHoleNumbers())
+	{
+		if (GetExpectedGuests(holeNumber) > 0)
+		{
+			played.Add(holeNumber);
+		}
+	}
+	const TArray<const TCHAR*> names = { TEXT("Walter"), TEXT("June"), TEXT("Priscilla"), TEXT("Marcus"), TEXT("Agnes"), TEXT("Desmond"), TEXT("Rosa"),
+		TEXT("Clyde"), TEXT("Hattie"), TEXT("Omar"), TEXT("Beatrice"), TEXT("Felix"), TEXT("Noor"), TEXT("Gordon"), TEXT("Tilly"), TEXT("Ines") };
+	for (int32 i = 0; i < 3 && played.Num() > 0; ++i)
+	{
+		const int32 index = FMath::RandHelper(played.Num());
+		const int32 holeNumber = played[index];
+		played.RemoveAt(index);
+		const int32 stars = FMath::Clamp(FMath::RoundToInt(GetHoleSatisfaction(holeNumber) * 5.0f), 1, 5);
+		report.reviews.Add(FString::Printf(TEXT("%d|%s, hole %d|%s"), stars, names[FMath::RandHelper(names.Num())], holeNumber, *GetThought(holeNumber)));
+	}
+}
+
 void UGuestSystem::DebugSetReputation(float newReputation)
 {
 	reputation = FMath::Clamp(newReputation, 0.0f, 1.0f);
@@ -140,12 +309,16 @@ void UGuestSystem::DebugSetReputation(float newReputation)
 void UGuestSystem::WriteToSave(UGolfSaveGame& save) const
 {
 	save.reputation = reputation;
+	save.greenFee = greenFee;
+	save.members = members;
 	save.lastGuestResult = lastResult;
 }
 
 void UGuestSystem::ReadFromSave(const UGolfSaveGame& save)
 {
 	reputation = FMath::Clamp(save.reputation, 0.0f, 1.0f);
+	greenFee = save.greenFee > 0 ? FMath::Clamp(save.greenFee, minFee, maxFee) : defaultFee;
+	members = FMath::Clamp(save.members, 0, maxMembers);
 	lastResult = save.lastGuestResult;
 }
 
@@ -167,5 +340,7 @@ static FAutoConsoleCommandWithWorldAndArgs GolfSetReputationCmd(
 void UGuestSystem::ResetToNewGame()
 {
 	reputation = startingReputation;
+	greenFee = defaultFee;
+	members = 0;
 	lastResult = FGuestDayResult();
 }

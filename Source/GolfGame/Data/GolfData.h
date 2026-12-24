@@ -106,6 +106,22 @@ public:
 	// Multiplier on the player's walk speed while the mower is active (1.0 = normal).
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mower", meta = (ClampMin = "0.1"))
 	float moveSpeedMultiplier = 1.0f;
+
+	// Set this for a golf cart or work cart. Those are bought on their own and never change the mower
+	// tier. Give them a tier above every mower so they are listed last.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cart")
+	EGolfMachine cart = EGolfMachine::None;
+
+	// Set this for a pair of boots: 1 for the first, 2 for the next. The player walks faster for good.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boots")
+	int32 boots = 0;
+
+	// A part that makes the machines better for good: GreensReel, HardSteel or BigTank.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Upgrade")
+	FName upgrade;
+
+	bool IsMower() const { return !IsCart() && boots == 0 && upgrade.IsNone(); }
+	bool IsCart() const { return cart == EGolfMachine::GolfCart || cart == EGolfMachine::WorkCart; }
 };
 
 UCLASS(BlueprintType)

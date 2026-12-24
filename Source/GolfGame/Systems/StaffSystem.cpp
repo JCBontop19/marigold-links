@@ -2,6 +2,8 @@
 
 #include "Systems/StaffSystem.h"
 #include "Systems/CourseManager.h"
+#include "Systems/ClubhouseSystem.h"
+#include "Systems/MenuSystem.h"
 #include "Data/GolfData.h"
 #include "Data/GolfSettings.h"
 #include "Data/GolfSaveGame.h"
@@ -52,6 +54,7 @@ bool UStaffSystem::HireStaff(UStaffData* staff)
 
 	FStaffState newState;
 	newState.staffData = staff;
+	FillFromApplication(newState);
 	roster.Add(newState);
 	rejectedApplicants.RemoveAll([staff](const TObjectPtr<UStaffData>& other) { return other == staff; });
 	onRosterChanged.Broadcast();
@@ -79,6 +82,10 @@ bool UStaffSystem::AssignToHole(UStaffData* staff, int32 holeNumber)
 
 	if (holeNumber != -1)
 	{
+		if (staff->role != EStaffRole::Groundskeeper)
+		{
+			return false;
+		}
 		UCourseManager* course = GetCourse();
 		if (!course || !course->IsHoleUnlocked(holeNumber))
 		{
@@ -115,8 +122,19 @@ UApplicationPairData* UStaffSystem::GetNextApplicationPair() const
 			[staff](const TObjectPtr<UStaffData>& other) { return other == staff; });
 	};
 
+	// Cooks and bartenders only apply once there is a room for them.
+	const UClubhouseSystem* clubhouse = GetGameInstance() ? GetGameInstance()->GetSubsystem<UClubhouseSystem>() : nullptr;
+	auto hasRoom = [clubhouse](EStaffRole role)
+	{
+		const FName room = role == EStaffRole::Cook ? FName(TEXT("kitchen")) : role == EStaffRole::Bartender ? FName(TEXT("bar")) : NAME_None;
+		return room.IsNone() || (clubhouse && clubhouse->IsRoomBuilt(room));
+	};
 	for (UApplicationPairData* pair : registry->applicationPairs)
 	{
+		if (pair && pair->applicantA && !hasRoom(pair->applicantA->role))
+		{
+			continue;
+		}
 		if (pair && pair->applicantA && pair->applicantB && !isDecided(pair->applicantA) && !isDecided(pair->applicantB))
 		{
 			return pair;
@@ -139,9 +157,9 @@ int32 UStaffSystem::GetTotalWages() const
 	int32 total = 0;
 	for (const FStaffState& state : roster)
 	{
-		if (state.staffData)
+		if (state.staffData && !state.isOffToday)
 		{
-			total += state.staffData->dailyWage;
+			total += state.wage;
 		}
 	}
 	return total;
@@ -162,10 +180,10 @@ float UStaffSystem::GetMaintenanceForHole(int32 holeNumber) const
 	for (const FStaffState& state : roster)
 	{
 		if (state.assignedHoleNumber == holeNumber
-			&& state.staffData
+			&& state.staffData && !state.isOffToday
 			&& state.staffData->role == EStaffRole::Groundskeeper)
 		{
-			total += baseRestore * (1.0f + state.staffData->skillLevel) * GetMoraleEffect(state.morale);
+			total += baseRestore * (1.0f + state.skill) * GetMoraleEffect(state.morale);
 		}
 	}
 	return total;
@@ -177,13 +195,144 @@ TMap<int32, float> UStaffSystem::GetMaintenanceEffects() const
 	for (const FStaffState& state : roster)
 	{
 		if (state.assignedHoleNumber >= 0
-			&& state.staffData
+			&& state.staffData && !state.isOffToday
 			&& state.staffData->role == EStaffRole::Groundskeeper)
 		{
-			effects.FindOrAdd(state.assignedHoleNumber) += baseRestore * (1.0f + state.staffData->skillLevel) * GetMoraleEffect(state.morale);
+			effects.FindOrAdd(state.assignedHoleNumber) += baseRestore * (1.0f + state.skill) * GetMoraleEffect(state.morale);
 		}
 	}
 	return effects;
+}
+
+// ---------------------------------------------------------------- Learning, raises, days off
+
+void UStaffSystem::FillFromApplication(FStaffState& state)
+{
+	state.skill = state.staffData ? state.staffData->skillLevel : 0.0f;
+	state.wage = state.staffData ? state.staffData->dailyWage : 0;
+	state.skillAtRaise = state.skill;
+	state.askWage = 0;
+}
+
+bool UStaffSystem::SetDayOff(UStaffData* staff, bool isOff)
+{
+	FStaffState* state = FindStaffState(staff);
+	if (!state || state->isOffToday == isOff)
+	{
+		return false;
+	}
+	state->isOffToday = isOff;
+	onRosterChanged.Broadcast();
+	return true;
+}
+
+bool UStaffSystem::AnswerRaise(UStaffData* staff, bool isAllowed, bool& outHasLeft)
+{
+	outHasLeft = false;
+	FStaffState* state = FindStaffState(staff);
+	if (!state || state->askWage <= 0)
+	{
+		return false;
+	}
+	if (!isAllowed && FMath::FRand() < GetLeaveChance(*state))
+	{
+		outHasLeft = true;
+		FireStaff(staff);
+		RejectApplicant(staff);   // they can be asked back, at the pay they started on
+		return true;
+	}
+	if (isAllowed)
+	{
+		state->wage = state->askWage;
+	}
+	state->morale = FMath::Clamp(state->morale + (isAllowed ? 0.2f : -0.25f), 0.0f, 1.0f);
+	state->skillAtRaise = state->skill;
+	state->askWage = 0;
+	onRosterChanged.Broadcast();
+	return true;
+}
+
+float UStaffSystem::GetRoleStrength(EStaffRole role) const
+{
+	float total = 0.0f;
+	for (const FStaffState& state : roster)
+	{
+		if (state.staffData && !state.isOffToday && state.staffData->role == role)
+		{
+			total += (0.5f + state.skill) * GetMoraleEffect(state.morale);
+		}
+	}
+	return total;
+}
+
+int32 UStaffSystem::GetServiceIncome(int32 guests) const
+{
+	const UClubhouseSystem* clubhouse = GetGameInstance() ? GetGameInstance()->GetSubsystem<UClubhouseSystem>() : nullptr;
+	const UMenuSystem* menu = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMenuSystem>() : nullptr;
+	float income = guests * 1.5f * FMath::Min(GetRoleStrength(EStaffRole::ProShop), 3.0f);
+	if (clubhouse && clubhouse->IsRoomBuilt(TEXT("kitchen")))
+	{
+		income += guests * (1.5f + UMenuSystem::moneyPerDish * (menu ? menu->CountDishes(false) : 0)) * FMath::Min(GetRoleStrength(EStaffRole::Cook), 3.0f);
+	}
+	if (clubhouse && clubhouse->IsRoomBuilt(TEXT("bar")))
+	{
+		income += guests * (1.5f + UMenuSystem::moneyPerDish * (menu ? menu->CountDishes(true) : 0)) * FMath::Min(GetRoleStrength(EStaffRole::Bartender), 3.0f);
+	}
+	// A pro teaches as many lessons as there are takers, up to a full day.
+	const int32 lessons = FMath::Min(guests / 5, FMath::RoundToInt(5.0f * GetRoleStrength(EStaffRole::Instructor)));
+	return FMath::RoundToInt(income) + lessons * 30;
+}
+
+void UStaffSystem::FinishDay(TArray<FString>& outNews)
+{
+	for (FStaffState& state : roster)
+	{
+		if (!state.staffData)
+		{
+			continue;
+		}
+		const FString name = state.staffData->staffName.ToString();
+		if (state.isOffToday)
+		{
+			state.isOffToday = false;
+			state.daysInRow = 0;
+			state.morale = FMath::Min(1.0f, state.morale + dayOffMorale);
+			continue;
+		}
+		++state.daysInRow;
+		const bool isTired = state.daysInRow > daysBeforeTired;
+		state.morale = FMath::Clamp(state.morale + (isTired ? -tiredMoralePerDay : moraleRecoveryPerDay), 0.0f, 1.0f);
+		if (state.daysInRow == daysBeforeTired + 1)
+		{
+			outNews.Add(FString::Printf(TEXT("%s could use a day off"), *name));
+		}
+
+		const bool isWorking = state.staffData->role != EStaffRole::Groundskeeper || state.assignedHoleNumber >= 1;
+		if (isWorking)
+		{
+			state.skill = FMath::Min(1.0f, state.skill + skillPerDay * (1.2f - state.skill));
+		}
+		if (state.askWage == 0 && state.skill >= state.skillAtRaise + skillForRaise)
+		{
+			// The better they got, the more they ask, in steps of $5.
+			const float more = state.wage * (state.skill - state.skillAtRaise) * 2.0f;
+			state.askWage = state.wage + 5 * FMath::Max(1, FMath::RoundToInt(more / 5.0f));
+			outNews.Add(FString::Printf(TEXT("%s asks for a raise. Answer at the staff board"), *name));
+		}
+	}
+	onRosterChanged.Broadcast();
+}
+
+FText UStaffSystem::GetRoleName(EStaffRole role)
+{
+	switch (role)
+	{
+	case EStaffRole::ProShop:    return NSLOCTEXT("Staff", "Clerk", "Shop clerk");
+	case EStaffRole::Instructor: return NSLOCTEXT("Staff", "Pro", "Course pro");
+	case EStaffRole::Cook:       return NSLOCTEXT("Staff", "Cook", "Cook");
+	case EStaffRole::Bartender:  return NSLOCTEXT("Staff", "Bartender", "Bartender");
+	default:                     return NSLOCTEXT("Staff", "Keeper", "Groundskeeper");
+	}
 }
 
 // ---------------------------------------------------------------- Save and load
@@ -201,6 +350,12 @@ void UStaffSystem::WriteToSave(UGolfSaveGame& save) const
 		saved.staffData = TSoftObjectPtr<UStaffData>(state.staffData.Get());
 		saved.assignedHoleNumber = state.assignedHoleNumber;
 		saved.morale = state.morale;
+		saved.skill = state.skill;
+		saved.wage = state.wage;
+		saved.skillAtRaise = state.skillAtRaise;
+		saved.askWage = state.askWage;
+		saved.daysInRow = state.daysInRow;
+		saved.isOffToday = state.isOffToday;
 		save.roster.Add(saved);
 	}
 
@@ -228,6 +383,19 @@ void UStaffSystem::ReadFromSave(const UGolfSaveGame& save)
 		state.staffData = data;
 		state.assignedHoleNumber = saved.assignedHoleNumber;
 		state.morale = saved.morale;
+		if (saved.skill >= 0.0f)
+		{
+			state.skill = saved.skill;
+			state.wage = saved.wage;
+			state.skillAtRaise = saved.skillAtRaise;
+			state.askWage = saved.askWage;
+			state.daysInRow = saved.daysInRow;
+			state.isOffToday = saved.isOffToday;
+		}
+		else
+		{
+			FillFromApplication(state);
+		}
 		roster.Add(state);
 	}
 

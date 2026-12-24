@@ -7,6 +7,9 @@
 #include "Systems/CourseManager.h"
 #include "Systems/DayCycleSubsystem.h"
 #include "Systems/GuestSystem.h"
+#include "Systems/StaffSystem.h"
+#include "Data/GolfData.h"
+#include "EngineUtils.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 
@@ -53,6 +56,13 @@ void UGuestCrowdSubsystem::Tick(float deltaTime)
 
 	golfers.RemoveAll([](const TWeakObjectPtr<AGuestGolfer>& golfer) { return !golfer.IsValid(); });
 
+	staffTimer -= deltaTime;
+	if (staffTimer <= 0.0f)
+	{
+		staffTimer = 1.5f;
+		RefreshStaff(dayCycle->GetCurrentPhase() != EDayPhase::Close);
+	}
+
 	const bool isOpen = dayCycle->GetCurrentPhase() == EDayPhase::OpenHours;
 	if (isOpen != wasOpen)
 	{
@@ -90,6 +100,82 @@ void UGuestCrowdSubsystem::Tick(float deltaTime)
 		if (route.timer <= 0.0f)
 		{
 			SpawnGroup(route, openSeconds / FMath::Max(1, guests->GetExpectedGuests(path->holeNumber)));
+		}
+	}
+}
+
+void UGuestCrowdSubsystem::RefreshStaff(bool isWorkday)
+{
+	UWorld* world = GetWorld();
+	const UStaffSystem* staff = world->GetGameInstance()->GetSubsystem<UStaffSystem>();
+	const UGolfSettings* settings = GetDefault<UGolfSettings>();
+	UClass* personClass = settings ? settings->golferClass.LoadSynchronous() : nullptr;
+	if (!staff || !personClass)
+	{
+		return;
+	}
+
+	// Send home whoever left, moved to another hole or has the day off.
+	for (int32 i = workers.Num() - 1; i >= 0; --i)
+	{
+		const FStaffState* state = staff->FindStaffState(workers[i].staff.Get());
+		if (!isWorkday || !state || state->isOffToday || state->assignedHoleNumber != workers[i].holeNumber || !workers[i].person.IsValid())
+		{
+			if (AGuestGolfer* person = workers[i].person.Get())
+			{
+				person->Destroy();
+			}
+			workers.RemoveAt(i);
+		}
+	}
+	if (!isWorkday)
+	{
+		return;
+	}
+
+	FActorSpawnParameters params;
+	params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	for (const FStaffState& state : staff->roster)
+	{
+		const UStaffData* data = state.staffData;
+		if (!data || state.isOffToday || workers.ContainsByPredicate([data](const FWorker& worker) { return worker.staff.Get() == data; }))
+		{
+			continue;
+		}
+		AGuestGolfer* person = nullptr;
+		if (data->role == EStaffRole::Groundskeeper)
+		{
+			const FRoute* route = routes.FindByPredicate([&state](const FRoute& other) { return other.path.IsValid() && other.path->holeNumber == state.assignedHoleNumber; });
+			if (!route)
+			{
+				continue;
+			}
+			person = world->SpawnActor<AGuestGolfer>(personClass, route->path->GetActorTransform(), params);
+			if (person)
+			{
+				person->StartWork(route->path.Get(), data->staffName.ToString());
+			}
+		}
+		else
+		{
+			// Target points in the clubhouse carry these tags.
+			static const TMap<EStaffRole, FName> posts = { { EStaffRole::ProShop, TEXT("Staff.Clerk") }, { EStaffRole::Instructor, TEXT("Staff.Pro") },
+				{ EStaffRole::Cook, TEXT("Staff.Cook") }, { EStaffRole::Bartender, TEXT("Staff.Bartender") } };
+			for (TActorIterator<AActor> it(world); it && !person; ++it)
+			{
+				if (it->ActorHasTag(posts.FindRef(data->role)))
+				{
+					person = world->SpawnActor<AGuestGolfer>(personClass, it->GetActorTransform(), params);
+				}
+			}
+			if (person)
+			{
+				person->StartPost(data->staffName.ToString());
+			}
+		}
+		if (person)
+		{
+			workers.Add({ data, state.assignedHoleNumber, person });
 		}
 	}
 }

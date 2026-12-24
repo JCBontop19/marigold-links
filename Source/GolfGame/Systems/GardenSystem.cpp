@@ -23,6 +23,7 @@ void UGardenSystem::Initialize(FSubsystemCollectionBase& Collection)
 			{
 				FGardenState state;
 				state.holeNumber = hole->holeNumber;
+				state.weedMask = GetStartingWeeds(hole->holeNumber);
 				states.Add(state);
 			}
 		}
@@ -149,7 +150,7 @@ void UGardenSystem::ResetToNewGame()
 	compost = 0;
 	for (FGardenState& state : states)
 	{
-		state.weedMask = 0;
+		state.weedMask = GetStartingWeeds(state.holeNumber);
 		state.isBedPlanted = false;
 		onGardenChanged.Broadcast(state.holeNumber);
 	}
@@ -189,7 +190,7 @@ void UGardenSystem::DebugGrowAll()
 	}
 }
 
-void UGardenSystem::DebugAddCompost(int32 amount)
+void UGardenSystem::AddCompost(int32 amount)
 {
 	compost = FMath::Max(0, compost + amount);
 	onGardenChanged.Broadcast(0);
@@ -215,5 +216,5 @@ static FAutoConsoleCommandWithWorldAndArgs GolfAddCompostCmd(
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& args, UWorld* world)
 	{
 		UGardenSystem* garden = GetGardenFor(world);
-		if (garden && args.Num() > 0) { garden->DebugAddCompost(FCString::Atoi(*args[0])); }
+		if (garden && args.Num() > 0) { garden->AddCompost(FCString::Atoi(*args[0])); }
 	}));

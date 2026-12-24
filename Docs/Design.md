@@ -53,9 +53,17 @@ Each morning brings up to three optional goals, like "Mow 70% of hole 2" or "Rak
 | 2 | Riding Mower | $450 | 3.0 m |
 | 3 | Pro mower | $650 | 4.4 m |
 
-**Holes.** Nine fixed holes, bought from the framed course map in the office. Each needs cash and a mower tier.
+**Holes.** All nine are open and run-down from the first day. A hole counts as restored at 75% overall condition. That pays $150 once, and from then on the hole wears more slowly and golfers like it more. The office map colors in as holes are restored.
 
-**Staff.** Applicants come in pairs and you hire one. Groundskeepers look after the hole you give them. Skill decides how much they fix, and low morale cuts their work by up to half.
+**Staff.** Applicants come in pairs and you hire one: groundskeepers, a cook, a bartender, a shop clerk or a course pro. Skill rises with every day worked. Once it has grown enough they ask for a raise, and a no can make them quit. Five days in a row without a day off wears down morale.
+
+**Money.** You set the green fee. Golfers compare it with the reputation. Badly kept holes draw almost nobody, and water, power and seed cost money every day. Members pay dues every seventh day. Every fourteenth day is a tournament, judged on the greens.
+
+**Small jobs.** Golfers leave divots, ball marks, lost balls and litter. Every green wants its cup moved. Clippings become compost, blades need sharpening and tanks need filling.
+
+**Weather.** Sun, clouds or rain, with tomorrow shown in the office. Rain waters the grass and keeps some golfers home.
+
+**Making it yours.** Name the club and holes, write the menu, place garden pieces on the rough, paint machines and buildings, and take pictures in photo mode.
 
 **The clubhouse**
 
@@ -76,13 +84,13 @@ Each morning brings up to three optional goals, like "Mow 70% of hole 2" or "Rak
 
 | Idea | Notes |
 |---|---|
-| Tournaments | One event first: a member-guest day with a prize |
 | Swing minigame | Three-click timing, for lessons and testing holes |
-| Seasons and weather | Spring to fall changes growth and golfer numbers |
-| Pro shop and instructor staff | The shop room is open and furnished but sells nothing |
+| Seasons | Spring to fall changes growth and golfer numbers. Wind and snow |
+| Golfers on carts, snack cart | The carts exist, golfers don't use them yet |
+| Golfers in the clubhouse | Sit at the tables, eat and play pool |
 | Second floor | Guest rooms, for the country club ending |
-| Music | A warm loop, off by default |
-| Back nine | Only after the first nine are fun for 10 or more days |
+| More decorating | Nine garden pieces can be placed, moved and sold. Next: moving the benches and signs that were there, and clearing wild rocks and flowers |
+| Back nine | Holes 10 to 18 as one big purchase, after the first nine are fun for 10 or more days |
 
 ## 9. Roadmap
 
@@ -91,6 +99,6 @@ Each morning brings up to three optional goals, like "Mow 70% of hole 2" or "Rak
 
 ## 10. Open questions
 
-- Should there be a real ending, or does the course just keep growing?
-- How long until a player opens hole 9? The target is about 3 hours.
+- Answered December 24: there is an ending, the grand reopening, and play goes on after it
+- How long until all nine holes are restored? The target was about 3 hours to open hole 9.
 - Controller support before or after launch?

@@ -1,0 +1,342 @@
+// JobSpot.cpp
+
+#include "World/JobSpot.h"
+#include "Systems/HoleCoverageZone.h"
+#include "Systems/GolfAudioSubsystem.h"
+#include "Systems/MachineSystem.h"
+#include "World/GuestGolfer.h"
+#include "World/RideSubsystem.h"
+#include "Components/BoxComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Components/TextRenderComponent.h"
+#include "Data/GolfData.h"
+#include "Engine/TextRenderActor.h"
+#include "EngineUtils.h"
+#include "Systems/CourseManager.h"
+
+namespace
+{
+	UCourseJobsSystem* GetJobs(const AActor* actor)
+	{
+		const UGameInstance* gameInstance = actor ? actor->GetGameInstance() : nullptr;
+		return gameInstance ? gameInstance->GetSubsystem<UCourseJobsSystem>() : nullptr;
+	}
+
+	UMachineSystem* GetMachines(const AActor* actor)
+	{
+		const UGameInstance* gameInstance = actor ? actor->GetGameInstance() : nullptr;
+		return gameInstance ? gameInstance->GetSubsystem<UMachineSystem>() : nullptr;
+	}
+}
+
+// ---------------------------------------------------------------- Spot
+
+AJobSpot::AJobSpot()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+	mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	mesh->SetupAttachment(GetRootComponent());
+	mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	mesh->SetCanEverAffectNavigation(false);
+
+	// Answers the look trace only, so it never stops the player or a mower.
+	interactBox = CreateDefaultSubobject<UBoxComponent>(TEXT("InteractBox"));
+	interactBox->SetupAttachment(GetRootComponent());
+	interactBox->SetCollisionResponseToAllChannels(ECR_Ignore);
+	interactBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	interactBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+}
+
+void AJobSpot::Setup(const FCourseJob& job)
+{
+	jobId = job.id;
+	kind = job.kind;
+	static const TCHAR* names[] = { TEXT("SM_Divot"), TEXT("SM_BallMark"), TEXT("SM_LostBall"), TEXT("SM_Litter"), nullptr };
+	if (const TCHAR* name = names[static_cast<int32>(kind)])
+	{
+		const FString path = kind == ECourseJob::Litter ? FString::Printf(TEXT("%s%d"), name, job.id % 3) : FString(name);
+		mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Models/Jobs/%s.%s"), *path, *path), nullptr, LOAD_NoWarn | LOAD_Quiet));
+		interactBox->SetBoxExtent(FVector(38.0, 38.0, 24.0));
+		interactBox->SetRelativeLocation(FVector(0.0, 0.0, 16.0));
+	}
+	else
+	{
+		interactBox->SetBoxExtent(FVector(24.0, 24.0, 115.0));   // the whole flagstick
+		interactBox->SetRelativeLocation(FVector(0.0, 0.0, 115.0));
+	}
+}
+
+bool AJobSpot::CanInteract_Implementation(APawn* interactor) const
+{
+	const UCourseJobsSystem* jobs = GetJobs(this);
+	return jobs && jobs->FindJob(jobId) && (kind != ECourseJob::Litter || jobs->GetCarriedLitter() < UCourseJobsSystem::maxCarried);
+}
+
+FText AJobSpot::GetInteractPrompt_Implementation(APawn* interactor) const
+{
+	switch (kind)
+	{
+	case ECourseJob::Divot:    return NSLOCTEXT("Jobs", "Divot", "Press E to fill the divot");
+	case ECourseJob::BallMark: return NSLOCTEXT("Jobs", "BallMark", "Press E to fix the ball mark");
+	case ECourseJob::LostBall: return NSLOCTEXT("Jobs", "Ball", "Press E to pick up the lost ball");
+	case ECourseJob::Cup:      return NSLOCTEXT("Jobs", "Cup", "Press E to move the cup to fresh grass");
+	default:                   return CanInteract_Implementation(interactor) ? NSLOCTEXT("Jobs", "Litter", "Press E to pick up the litter")
+		: NSLOCTEXT("Jobs", "LitterFull", "Your hands are full. Empty them at a bin");
+	}
+}
+
+void AJobSpot::Interact_Implementation(APawn* interactor)
+{
+	UCourseJobsSystem* jobs = GetJobs(this);
+	const ECourseJob done = kind;   // this actor goes away with the job
+	const UObject* world = GetWorld();
+	if (jobs && jobs->DoJob(jobId))
+	{
+		URideSubsystem::ShowTool(world, TEXT("Grab"));
+		UGolfAudioSubsystem::Play(world, done == ECourseJob::Divot || done == ECourseJob::Cup ? TEXT("plant_flowers")
+			: done == ECourseJob::LostBall ? TEXT("golf_putt") : TEXT("pull_weed"), 0.6f);
+	}
+}
+
+// ---------------------------------------------------------------- Station
+
+AJobStation::AJobStation()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	SetRootComponent(mesh);
+}
+
+bool AJobStation::CanInteract_Implementation(APawn* interactor) const
+{
+	const UCourseJobsSystem* jobs = GetJobs(this);
+	const UMachineSystem* machines = GetMachines(this);
+	if (!jobs || !machines)
+	{
+		return false;
+	}
+	switch (kind)
+	{
+	case EJobStation::Bin:        return jobs->GetCarriedLitter() > 0;
+	case EJobStation::CompostBin: return jobs->GetClippings() > 0;
+	case EJobStation::FuelCan:    return machines->GetFuelCost() > 0;
+	default:                      return jobs->GetSharpness() < 0.99f;
+	}
+}
+
+FText AJobStation::GetInteractPrompt_Implementation(APawn* interactor) const
+{
+	const UCourseJobsSystem* jobs = GetJobs(this);
+	const UMachineSystem* machines = GetMachines(this);
+	if (!jobs || !machines)
+	{
+		return FText::GetEmpty();
+	}
+	const bool canUse = CanInteract_Implementation(interactor);
+	switch (kind)
+	{
+	case EJobStation::Bin:
+		return canUse ? FText::Format(NSLOCTEXT("Jobs", "Empty", "Press E to empty your hands ({0} pieces)"), jobs->GetCarriedLitter())
+			: NSLOCTEXT("Jobs", "Bin", "Litter goes in here");
+	case EJobStation::CompostBin:
+		return canUse ? FText::Format(NSLOCTEXT("Jobs", "Clippings", "Press E to take {0} compost from the grass clippings"), jobs->GetClippings())
+			: NSLOCTEXT("Jobs", "NoClippings", "Compost bin. Mowed grass fills it overnight");
+	case EJobStation::FuelCan:
+		return canUse ? FText::Format(NSLOCTEXT("Jobs", "Fuel", "Press E to fill every tank (${0})"), machines->GetFuelCost())
+			: NSLOCTEXT("Jobs", "FuelFull", "Every tank is full");
+	default:
+		return canUse ? FText::Format(NSLOCTEXT("Jobs", "Sharpen", "Press E to sharpen the blades ({0}% sharp)"), FMath::RoundToInt(jobs->GetSharpness() * 100.0f))
+			: NSLOCTEXT("Jobs", "Sharp", "The blades are sharp");
+	}
+}
+
+void AJobStation::Interact_Implementation(APawn* interactor)
+{
+	UCourseJobsSystem* jobs = GetJobs(this);
+	UMachineSystem* machines = GetMachines(this);
+	if (!jobs || !machines)
+	{
+		return;
+	}
+	const TCHAR* sound = TEXT("pull_weed");
+	bool isDone = false;
+	switch (kind)
+	{
+	case EJobStation::Bin:        isDone = jobs->EmptyLitter(); break;
+	case EJobStation::CompostBin: isDone = jobs->TakeClippings(); sound = TEXT("plant_flowers"); break;
+	case EJobStation::FuelCan:    isDone = machines->FillTanks(); sound = TEXT("clean_water"); break;
+	default:                      isDone = jobs->SharpenBlades(); sound = TEXT("rake_sand"); break;
+	}
+	if (isDone)
+	{
+		URideSubsystem::ShowTool(this, TEXT("Grab"));
+		UGolfAudioSubsystem::Play(this, sound, 0.7f);
+	}
+}
+
+// ---------------------------------------------------------------- Subsystem
+
+bool UJobSpotSubsystem::ShouldCreateSubsystem(UObject* outer) const
+{
+	const UWorld* world = Cast<UWorld>(outer);
+	return world && world->IsGameWorld() && Super::ShouldCreateSubsystem(outer);
+}
+
+void UJobSpotSubsystem::OnWorldBeginPlay(UWorld& inWorld)
+{
+	Super::OnWorldBeginPlay(inWorld);
+	UGameInstance* gameInstance = inWorld.GetGameInstance();
+	UCourseJobsSystem* jobs = gameInstance ? gameInstance->GetSubsystem<UCourseJobsSystem>() : nullptr;
+	if (!jobs || !inWorld.GetMapName().Contains(TEXT("Lvl_Course")))
+	{
+		return;
+	}
+
+	// The flag of a hole is the one standing on its green.
+	TArray<AActor*> flagActors;
+	for (TActorIterator<AActor> it(&inWorld); it; ++it)
+	{
+		if (it->GetClass()->GetName().Contains(TEXT("Flagstick")))
+		{
+			flagActors.Add(*it);
+		}
+	}
+	for (TActorIterator<AHoleCoverageZone> it(&inWorld); it; ++it)
+	{
+		if (it->stat != EConditionStat::Green || it->holeNumber < 1)
+		{
+			continue;
+		}
+		for (AActor* actor : flagActors)
+		{
+			if (FVector::DistSquared2D(actor->GetActorLocation(), it->GetActorLocation()) < FMath::Square(900.0))
+			{
+				flags.Add({ it->holeNumber, actor, actor->GetActorLocation() });
+				break;
+			}
+		}
+	}
+	for (TActorIterator<ATextRenderActor> it(&inWorld); it; ++it)
+	{
+		signs.Add(*it, it->GetTextRender()->Text.ToString());
+	}
+	if (UCourseManager* course = gameInstance->GetSubsystem<UCourseManager>())
+	{
+		namesHandle = course->onNamesChanged.AddUObject(this, &UJobSpotSubsystem::RefreshSigns);
+	}
+	jobs->onJobsChanged.AddDynamic(this, &UJobSpotSubsystem::HandleJobsChanged);
+	jobs->HandleCourseReady();
+}
+
+void UJobSpotSubsystem::Deinitialize()
+{
+	const UWorld* world = GetWorld();
+	UGameInstance* gameInstance = world ? world->GetGameInstance() : nullptr;
+	if (UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr)
+	{
+		course->onNamesChanged.Remove(namesHandle);
+	}
+	if (UCourseJobsSystem* jobs = gameInstance ? gameInstance->GetSubsystem<UCourseJobsSystem>() : nullptr)
+	{
+		jobs->onJobsChanged.RemoveDynamic(this, &UJobSpotSubsystem::HandleJobsChanged);
+	}
+	Super::Deinitialize();
+}
+
+void UJobSpotSubsystem::RefreshSigns()
+{
+	const UCourseManager* course = GetWorld()->GetGameInstance()->GetSubsystem<UCourseManager>();
+	for (const TPair<TWeakObjectPtr<ATextRenderActor>, FString>& sign : signs)
+	{
+		if (!sign.Key.IsValid() || !course)
+		{
+			continue;
+		}
+		FString words = sign.Value;
+		for (const UHoleData* hole : course->GetAllHoleData())
+		{
+			if (hole && !hole->displayName.IsEmpty())
+			{
+				words.ReplaceInline(*hole->displayName.ToString(), *course->GetHoleName(hole->holeNumber), ESearchCase::IgnoreCase);
+			}
+		}
+		sign.Key->GetTextRender()->SetText(FText::FromString(words));
+	}
+}
+
+void UJobSpotSubsystem::PlaceFlags(const UCourseJobsSystem& system)
+{
+	static const FVector2D places[UCourseJobsSystem::cupSpots] = { FVector2D(0.0, 0.0), FVector2D(330.0, 160.0), FVector2D(-260.0, 300.0), FVector2D(120.0, -380.0) };
+	for (const FFlag& flag : flags)
+	{
+		AActor* actor = flag.actor.Get();
+		if (!actor)
+		{
+			continue;
+		}
+		const FVector2D offset = places[system.GetCupSpot(flag.holeNumber)];
+		FVector spot = flag.start + FVector(offset.X, offset.Y, 0.0);
+		float z = 0.0f;
+		if (!offset.IsZero() && AGuestGolfer::FindGround(GetWorld(), spot, z))
+		{
+			spot.Z = z;
+		}
+		actor->SetActorLocation(spot);
+	}
+}
+
+void UJobSpotSubsystem::HandleJobsChanged()
+{
+	UWorld* world = GetWorld();
+	const UCourseJobsSystem* system = world && world->GetGameInstance() ? world->GetGameInstance()->GetSubsystem<UCourseJobsSystem>() : nullptr;
+	if (!system)
+	{
+		return;
+	}
+	PlaceFlags(*system);
+	RefreshSigns();   // a loaded game can bring other names
+
+	TSet<int32> shown;
+	for (int32 i = spots.Num() - 1; i >= 0; --i)
+	{
+		AJobSpot* spot = spots[i].Get();
+		if (spot && system->FindJob(spot->GetJobId()))
+		{
+			shown.Add(spot->GetJobId());
+			continue;
+		}
+		if (spot)
+		{
+			spot->Destroy();
+		}
+		spots.RemoveAt(i);
+	}
+	for (const FCourseJob& job : system->GetJobs())
+	{
+		if (shown.Contains(job.id))
+		{
+			continue;
+		}
+		FVector place = job.location;
+		if (job.kind == ECourseJob::Cup)
+		{
+			const FFlag* flag = flags.FindByPredicate([&job](const FFlag& other) { return other.holeNumber == job.holeNumber; });
+			if (!flag || !flag->actor.IsValid())
+			{
+				continue;
+			}
+			place = flag->actor->GetActorLocation();
+		}
+		FActorSpawnParameters params;
+		params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AJobSpot* spot = world->SpawnActor<AJobSpot>(place, FRotator(0.0f, job.yaw, 0.0f), params))
+		{
+			spot->Setup(job);
+			spots.Add(spot);
+		}
+	}
+}

@@ -3,6 +3,7 @@
 #include "Systems/GolfSaveSubsystem.h"
 #include "Data/GolfSaveGame.h"
 #include "Systems/CourseManager.h"
+#include "Systems/CourseJobsSystem.h"
 #include "Systems/StaffSystem.h"
 #include "Systems/ClubhouseSystem.h"
 #include "Systems/DayCycleSubsystem.h"
@@ -10,6 +11,7 @@
 #include "Systems/HazardSystem.h"
 #include "Systems/GardenSystem.h"
 #include "Systems/GoalSystem.h"
+#include "Systems/MachineSystem.h"
 #include "Systems/CourseCoverageSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -30,6 +32,7 @@ void UGolfSaveSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Collection.InitializeDependency<UHazardSystem>();
 	Collection.InitializeDependency<UGardenSystem>();
 	Collection.InitializeDependency<UGoalSystem>();
+	Collection.InitializeDependency<UMachineSystem>();
 	Super::Initialize(Collection);
 
 	if (UGameInstance* gameInstance = GetGameInstance())
@@ -90,6 +93,22 @@ bool UGolfSaveSubsystem::SaveToSlot(const FString& slotName)
 	if (UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>())
 	{
 		goals->WriteToSave(*save);
+	}
+	if (UMachineSystem* machines = gameInstance->GetSubsystem<UMachineSystem>())
+	{
+		machines->WriteToSave(*save);
+	}
+	if (const UCourseJobsSystem* jobs = gameInstance->GetSubsystem<UCourseJobsSystem>())
+	{
+		jobs->WriteToSave(*save);
+	}
+	if (const UMenuSystem* menu = gameInstance->GetSubsystem<UMenuSystem>())
+	{
+		menu->WriteToSave(*save);
+	}
+	if (const UCourseDecorSystem* decor = gameInstance->GetSubsystem<UCourseDecorSystem>())
+	{
+		decor->WriteToSave(*save);
 	}
 	if (UWorld* world = gameInstance->GetWorld())
 	{
@@ -154,6 +173,22 @@ bool UGolfSaveSubsystem::LoadFromSlot(const FString& slotName)
 	if (UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>())
 	{
 		goals->ReadFromSave(*save);
+	}
+	if (UMachineSystem* machines = gameInstance->GetSubsystem<UMachineSystem>())
+	{
+		machines->ReadFromSave(*save);
+	}
+	if (UCourseJobsSystem* jobs = gameInstance->GetSubsystem<UCourseJobsSystem>())
+	{
+		jobs->ReadFromSave(*save);
+	}
+	if (UMenuSystem* menu = gameInstance->GetSubsystem<UMenuSystem>())
+	{
+		menu->ReadFromSave(*save);
+	}
+	if (UCourseDecorSystem* decor = gameInstance->GetSubsystem<UCourseDecorSystem>())
+	{
+		decor->ReadFromSave(*save);
 	}
 	if (UWorld* world = gameInstance->GetWorld())
 	{
@@ -241,6 +276,22 @@ void UGolfSaveSubsystem::StartNewGame()
 	if (UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>())
 	{
 		goals->ResetToNewGame();
+	}
+	if (UMachineSystem* machines = gameInstance->GetSubsystem<UMachineSystem>())
+	{
+		machines->ResetToNewGame();
+	}
+	if (UCourseJobsSystem* jobs = gameInstance->GetSubsystem<UCourseJobsSystem>())
+	{
+		jobs->ResetToNewGame();
+	}
+	if (UMenuSystem* menu = gameInstance->GetSubsystem<UMenuSystem>())
+	{
+		menu->ResetToNewGame();
+	}
+	if (UCourseDecorSystem* decor = gameInstance->GetSubsystem<UCourseDecorSystem>())
+	{
+		decor->ResetToNewGame();
 	}
 	if (UWorld* world = gameInstance->GetWorld())
 	{

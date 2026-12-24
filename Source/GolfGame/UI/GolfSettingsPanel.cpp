@@ -2,6 +2,7 @@
 
 #include "UI/GolfSettingsPanel.h"
 #include "UI/GolfPrefs.h"
+#include "GameFramework/GameUserSettings.h"
 #include "UI/GolfUIStyle.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
@@ -66,6 +67,24 @@ TSharedRef<SWidget> UGolfSettingsPanel::RebuildWidget()
 		column->AddChildToVerticalBox(MakeSliderRow(NSLOCTEXT("Settings", "Effects", "Mower, menus and effects"), 1));
 		column->AddChildToVerticalBox(MakeSliderRow(NSLOCTEXT("Settings", "Nature", "Birds, wind and water"), 2));
 		column->AddChildToVerticalBox(MakeSliderRow(NSLOCTEXT("Settings", "Mouse", "Mouse speed"), 3));
+		column->AddChildToVerticalBox(MakeSliderRow(NSLOCTEXT("Settings", "Music", "Music"), 4));
+		UButton* ball = GolfUI::Button(WidgetTree, FText::GetEmpty(), TEXT("Cream"), 16);
+		ball->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandleBallFlight);
+		ballLabel = Cast<UTextBlock>(ball->GetChildAt(0));
+		UHorizontalBox* switches = WidgetTree->ConstructWidget<UHorizontalBox>();
+		column->AddChildToVerticalBox(switches)->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 0.0f));
+		UButton* quality = GolfUI::Button(WidgetTree, FText::GetEmpty(), TEXT("Cream"), 16);
+		quality->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandleQuality);
+		qualityLabel = Cast<UTextBlock>(quality->GetChildAt(0));
+		UButton* window = GolfUI::Button(WidgetTree, FText::GetEmpty(), TEXT("Cream"), 16);
+		window->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandleWindow);
+		windowLabel = Cast<UTextBlock>(window->GetChildAt(0));
+		for (UButton* each : { quality, window, ball })
+		{
+			UHorizontalBoxSlot* eachSlot = switches->AddChildToHorizontalBox(each);
+			eachSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			eachSlot->SetPadding(FMargin(4.0f, 0.0f));
+		}
 
 		UButton* done = GolfUI::Button(WidgetTree, NSLOCTEXT("Settings", "Done", "Done"), TEXT("Orange"), 20);
 		done->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandleDone);
@@ -146,7 +165,7 @@ UWidget* UGolfSettingsPanel::MakeSliderRow(const FText& label, int32 index)
 	slider->SetWidgetStyle(style);
 	slider->SetMinValue(index == 3 ? 0.2f : 0.0f);
 	slider->SetMaxValue(index == 3 ? 2.0f : 1.0f);
-	const float values[] = { prefs.masterVolume, prefs.effectsVolume, prefs.natureVolume, prefs.mouseSensitivity };
+	const float values[] = { prefs.masterVolume, prefs.effectsVolume, prefs.natureVolume, prefs.mouseSensitivity, prefs.musicVolume };
 	slider->SetValue(values[index]);
 	slider->OnValueChanged.AddDynamic(this, &UGolfSettingsPanel::HandleSlider);
 	sliders.Add(slider);
@@ -176,10 +195,51 @@ void UGolfSettingsPanel::Refresh()
 			styleLabels[i]->SetColorAndOpacity(FSlateColor(isPicked ? FLinearColor::White : GolfUI::Ink()));
 		}
 	}
+	if (ballLabel)
+	{
+		ballLabel->SetText(prefs.showBallFlight ? NSLOCTEXT("Settings", "BallOn", "Flying balls: shown") : NSLOCTEXT("Settings", "BallOff", "Flying balls: hidden"));
+	}
+	if (const UGameUserSettings* video = UGameUserSettings::GetGameUserSettings())
+	{
+		static const TCHAR* levels[] = { TEXT("low"), TEXT("medium"), TEXT("high"), TEXT("very high") };
+		const int32 level = video->GetOverallScalabilityLevel();
+		qualityLabel->SetText(FText::FromString(FString::Printf(TEXT("Graphics: %s"), level >= 0 && level < 4 ? levels[level] : TEXT("custom"))));
+		windowLabel->SetText(video->GetFullscreenMode() == EWindowMode::Windowed ? NSLOCTEXT("Settings", "Windowed", "Screen: window") : NSLOCTEXT("Settings", "Full", "Screen: full"));
+	}
 	for (int32 i = 0; i < sliders.Num() && i < sliderValues.Num(); ++i)
 	{
 		sliderValues[i]->SetText(FText::FromString(FString::Printf(TEXT("%d%%"), FMath::RoundToInt(sliders[i]->GetValue() * 100.0f))));
 	}
+}
+
+void UGolfSettingsPanel::HandleQuality()
+{
+	if (UGameUserSettings* video = UGameUserSettings::GetGameUserSettings())
+	{
+		video->SetOverallScalabilityLevel((FMath::Clamp(video->GetOverallScalabilityLevel(), -1, 3) + 1) % 4);
+		video->ApplyNonResolutionSettings();
+		video->SaveSettings();
+	}
+	Refresh();
+}
+
+void UGolfSettingsPanel::HandleWindow()
+{
+	if (UGameUserSettings* video = UGameUserSettings::GetGameUserSettings())
+	{
+		video->SetFullscreenMode(video->GetFullscreenMode() == EWindowMode::Windowed ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
+		video->ApplyResolutionSettings(false);
+		video->SaveSettings();
+	}
+	Refresh();
+}
+
+void UGolfSettingsPanel::HandleBallFlight()
+{
+	FGolfPrefs& prefs = FGolfPrefs::Get();
+	prefs.showBallFlight = !prefs.showBallFlight;
+	prefs.Changed();
+	Refresh();
 }
 
 void UGolfSettingsPanel::PickHudStyle(int32 style)
@@ -196,7 +256,7 @@ void UGolfSettingsPanel::HandleBordered() { PickHudStyle(2); }
 
 void UGolfSettingsPanel::HandleSlider(float newValue)
 {
-	if (sliders.Num() < 4)
+	if (sliders.Num() < 5)
 	{
 		return;
 	}
@@ -205,6 +265,7 @@ void UGolfSettingsPanel::HandleSlider(float newValue)
 	prefs.effectsVolume = sliders[1]->GetValue();
 	prefs.natureVolume = sliders[2]->GetValue();
 	prefs.mouseSensitivity = sliders[3]->GetValue();
+	prefs.musicVolume = sliders[4]->GetValue();
 	prefs.Changed();
 	Refresh();
 }

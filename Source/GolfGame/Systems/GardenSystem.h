@@ -70,7 +70,7 @@ public:
 
 	// Console: golf.GrowWeeds (every slot on every unlocked hole), golf.AddCompost <n>
 	void DebugGrowAll();
-	void DebugAddCompost(int32 amount);
+	void AddCompost(int32 amount);
 
 	void StartNewDay();
 	void ResetToNewGame();
@@ -79,6 +79,9 @@ public:
 
 private:
 	UCourseManager* GetCourse() const;
+
+	// A new game starts overgrown. Hole 1 is a little kinder.
+	static int32 GetStartingWeeds(int32 holeNumber) { return holeNumber == 1 ? 0b10101 : (1 << weedSlots) - 1; }
 	FGardenState* FindState(int32 holeNumber);
 	const FGardenState* FindState(int32 holeNumber) const;
 

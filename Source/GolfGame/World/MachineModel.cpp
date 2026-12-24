@@ -1,0 +1,225 @@
+// MachineModel.cpp
+
+#include "World/MachineModel.h"
+#include "Systems/MachineSystem.h"
+#include "CollisionQueryParams.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/HitResult.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+namespace
+{
+	const TCHAR* bodyNames[UMachineSystem::machineCount] =
+	{
+		TEXT("SM_Mower0"), TEXT("SM_Mower1"), TEXT("SM_Mower2"), TEXT("SM_Mower3"), TEXT("SM_GolfCart"), TEXT("SM_WorkCart")
+	};
+
+	// Where each loose part sits (cm, x forward), from the model files.
+	struct FPartSpec
+	{
+		EGolfMachine machine;
+		const TCHAR* mesh;
+		EMachinePart kind;
+		FVector offset;
+		float radius;
+		float steers;
+	};
+
+	const FPartSpec partSpecs[] =
+	{
+		{ EGolfMachine::PushMower, TEXT("SM_Mower0_Wheel"), EMachinePart::Wheel, FVector(0.0, -27.5, 13.0), 13.0f, 0.0f },
+		{ EGolfMachine::PushMower, TEXT("SM_Mower0_Wheel"), EMachinePart::Wheel, FVector(0.0, 27.5, 13.0), 13.0f, 0.0f },
+		{ EGolfMachine::PushMower, TEXT("SM_Mower0_Reel"), EMachinePart::Reel, FVector(0.0, 0.0, 13.0), 0.0f, 0.0f },
+		{ EGolfMachine::PushMower, TEXT("SM_Hands_Bar"), EMachinePart::Hands, FVector(-87.0, 0.0, 96.0), 0.0f, 0.0f },
+
+		{ EGolfMachine::WalkBehind, TEXT("SM_Mower1_Wheel"), EMachinePart::Wheel, FVector(21.0, -30.0, 9.0), 9.0f, 0.0f },
+		{ EGolfMachine::WalkBehind, TEXT("SM_Mower1_Wheel"), EMachinePart::Wheel, FVector(21.0, 30.0, 9.0), 9.0f, 0.0f },
+		{ EGolfMachine::WalkBehind, TEXT("SM_Mower1_WheelB"), EMachinePart::Wheel, FVector(-22.0, -30.5, 12.5), 12.5f, 0.0f },
+		{ EGolfMachine::WalkBehind, TEXT("SM_Mower1_WheelB"), EMachinePart::Wheel, FVector(-22.0, 30.5, 12.5), 12.5f, 0.0f },
+		{ EGolfMachine::WalkBehind, TEXT("SM_Hands_Bar"), EMachinePart::Hands, FVector(-86.0, 0.0, 97.0), 0.0f, 0.0f },
+
+		// The mowers you ride steer with the back wheels, like real ones.
+		{ EGolfMachine::RidingMower, TEXT("SM_Mower2_Wheel"), EMachinePart::Wheel, FVector(24.0, -115.0, 10.0), 10.0f, 1.0f },
+		{ EGolfMachine::RidingMower, TEXT("SM_Mower2_Wheel"), EMachinePart::Wheel, FVector(24.0, 115.0, 10.0), 10.0f, 1.0f },
+		{ EGolfMachine::RidingMower, TEXT("SM_Mower2_WheelB"), EMachinePart::Wheel, FVector(-62.0, -50.0, 30.0), 30.0f, 0.0f },
+		{ EGolfMachine::RidingMower, TEXT("SM_Mower2_WheelB"), EMachinePart::Wheel, FVector(-62.0, 50.0, 30.0), 30.0f, 0.0f },
+		{ EGolfMachine::RidingMower, TEXT("SM_Mower2_WheelR"), EMachinePart::Wheel, FVector(-166.0, -42.0, 19.0), 19.0f, -1.0f },
+		{ EGolfMachine::RidingMower, TEXT("SM_Mower2_WheelR"), EMachinePart::Wheel, FVector(-166.0, 42.0, 19.0), 19.0f, -1.0f },
+		{ EGolfMachine::RidingMower, TEXT("SM_Steer"), EMachinePart::Steer, FVector(-70.0, 0.0, 102.0), 0.0f, 0.0f },
+		{ EGolfMachine::RidingMower, TEXT("SM_Hands_Steer"), EMachinePart::SteerHands, FVector(-70.0, 0.0, 102.0), 0.0f, 0.0f },
+
+		{ EGolfMachine::ProMower, TEXT("SM_Mower3_Wheel"), EMachinePart::Wheel, FVector(-58.0, -66.0, 34.0), 34.0f, 0.0f },
+		{ EGolfMachine::ProMower, TEXT("SM_Mower3_Wheel"), EMachinePart::Wheel, FVector(-58.0, 66.0, 34.0), 34.0f, 0.0f },
+		{ EGolfMachine::ProMower, TEXT("SM_Mower3_WheelB"), EMachinePart::Wheel, FVector(-172.0, -58.0, 26.0), 26.0f, -1.0f },
+		{ EGolfMachine::ProMower, TEXT("SM_Mower3_WheelB"), EMachinePart::Wheel, FVector(-172.0, 58.0, 26.0), 26.0f, -1.0f },
+		{ EGolfMachine::ProMower, TEXT("SM_Mower3_Reel"), EMachinePart::Reel, FVector(10.0, -100.0, 15.0), 0.0f, 0.0f },
+		{ EGolfMachine::ProMower, TEXT("SM_Mower3_Reel"), EMachinePart::Reel, FVector(10.0, 0.0, 15.0), 0.0f, 0.0f },
+		{ EGolfMachine::ProMower, TEXT("SM_Mower3_Reel"), EMachinePart::Reel, FVector(10.0, 100.0, 15.0), 0.0f, 0.0f },
+		{ EGolfMachine::ProMower, TEXT("SM_Mower3_Reel"), EMachinePart::Reel, FVector(-116.0, -52.0, 15.0), 0.0f, 0.0f },
+		{ EGolfMachine::ProMower, TEXT("SM_Mower3_Reel"), EMachinePart::Reel, FVector(-116.0, 52.0, 15.0), 0.0f, 0.0f },
+		{ EGolfMachine::ProMower, TEXT("SM_Steer"), EMachinePart::Steer, FVector(-70.0, 0.0, 105.0), 0.0f, 0.0f },
+		{ EGolfMachine::ProMower, TEXT("SM_Hands_Steer"), EMachinePart::SteerHands, FVector(-70.0, 0.0, 105.0), 0.0f, 0.0f },
+
+		// Carts: the driver sits on the left, so the body is centred 33 cm to the right.
+		{ EGolfMachine::GolfCart, TEXT("SM_Cart_Wheel"), EMachinePart::Wheel, FVector(4.0, -24.0, 23.0), 23.0f, 1.0f },
+		{ EGolfMachine::GolfCart, TEXT("SM_Cart_Wheel"), EMachinePart::Wheel, FVector(4.0, 90.0, 23.0), 23.0f, 1.0f },
+		{ EGolfMachine::GolfCart, TEXT("SM_Cart_Wheel"), EMachinePart::Wheel, FVector(-164.0, -24.0, 23.0), 23.0f, 0.0f },
+		{ EGolfMachine::GolfCart, TEXT("SM_Cart_Wheel"), EMachinePart::Wheel, FVector(-164.0, 90.0, 23.0), 23.0f, 0.0f },
+		{ EGolfMachine::GolfCart, TEXT("SM_Steer"), EMachinePart::Steer, FVector(-61.0, 0.0, 119.0), 0.0f, 0.0f },
+		{ EGolfMachine::GolfCart, TEXT("SM_Hands_Steer"), EMachinePart::SteerHands, FVector(-61.0, 0.0, 119.0), 0.0f, 0.0f },
+
+		{ EGolfMachine::WorkCart, TEXT("SM_Cart_Wheel"), EMachinePart::Wheel, FVector(4.0, -24.0, 23.0), 23.0f, 1.0f },
+		{ EGolfMachine::WorkCart, TEXT("SM_Cart_Wheel"), EMachinePart::Wheel, FVector(4.0, 90.0, 23.0), 23.0f, 1.0f },
+		{ EGolfMachine::WorkCart, TEXT("SM_Cart_Wheel"), EMachinePart::Wheel, FVector(-216.0, -24.0, 23.0), 23.0f, 0.0f },
+		{ EGolfMachine::WorkCart, TEXT("SM_Cart_Wheel"), EMachinePart::Wheel, FVector(-216.0, 90.0, 23.0), 23.0f, 0.0f },
+		{ EGolfMachine::WorkCart, TEXT("SM_Steer"), EMachinePart::Steer, FVector(-61.0, 0.0, 119.0), 0.0f, 0.0f },
+		{ EGolfMachine::WorkCart, TEXT("SM_Hands_Steer"), EMachinePart::SteerHands, FVector(-61.0, 0.0, 119.0), 0.0f, 0.0f },
+		{ EGolfMachine::WorkCart, TEXT("SM_WorkCart_Load"), EMachinePart::Load, FVector::ZeroVector, 0.0f, 0.0f },
+	};
+
+	UStaticMeshComponent* AddMesh(AActor& owner, USceneComponent& parent, const TCHAR* meshName, const FVector& offset)
+	{
+		UStaticMesh* mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Models/Mower/%s.%s"), meshName, meshName), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!mesh)
+		{
+			return nullptr;
+		}
+		UStaticMeshComponent* part = NewObject<UStaticMeshComponent>(&owner);
+		part->SetStaticMesh(mesh);
+		part->SetMobility(EComponentMobility::Movable);
+		part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		part->SetCanEverAffectNavigation(false);
+		part->SetupAttachment(&parent);
+		part->SetRelativeLocation(offset);
+		part->RegisterComponent();
+		return part;
+	}
+}
+
+bool MachineModel::Build(AActor& owner, USceneComponent& parent, EGolfMachine machine, bool isInUse, TArray<FMachinePart>& outParts)
+{
+	if (machine >= EGolfMachine::None)
+	{
+		return false;
+	}
+	UStaticMeshComponent* body = AddMesh(owner, parent, bodyNames[static_cast<int32>(machine)], FVector::ZeroVector);
+	if (!body)
+	{
+		return false;
+	}
+	FMachinePart& bodyPart = outParts.AddDefaulted_GetRef();
+	bodyPart.mesh = body;
+
+	for (const FPartSpec& spec : partSpecs)
+	{
+		const bool isHands = spec.kind == EMachinePart::Hands || spec.kind == EMachinePart::SteerHands;
+		if (spec.machine != machine || (isHands && !isInUse))
+		{
+			continue;
+		}
+		if (UStaticMeshComponent* mesh = AddMesh(owner, parent, spec.mesh, spec.offset))
+		{
+			FMachinePart& part = outParts.AddDefaulted_GetRef();
+			part.mesh = mesh;
+			part.kind = spec.kind;
+			part.radius = spec.radius;
+			part.steers = spec.steers;
+			mesh->SetCastShadow(!isHands);
+		}
+	}
+	return true;
+}
+
+void MachineModel::Clear(TArray<FMachinePart>& parts)
+{
+	for (const FMachinePart& part : parts)
+	{
+		if (UStaticMeshComponent* mesh = part.mesh.Get())
+		{
+			mesh->DestroyComponent();
+		}
+	}
+	parts.Reset();
+}
+
+void MachineModel::PaintMesh(UStaticMeshComponent& component, const FString& materialName, bool hasPaint, const FLinearColor& color)
+{
+	const UStaticMesh* mesh = component.GetStaticMesh();
+	const FString wanted = TEXT("MI_") + materialName;
+	for (int32 i = 0; mesh && i < component.GetNumMaterials(); ++i)
+	{
+		UMaterialInterface* original = mesh->GetMaterial(i);
+		if (!original || original->GetName() != wanted)
+		{
+			continue;
+		}
+		if (!hasPaint)
+		{
+			component.SetMaterial(i, original);
+		}
+		else if (UMaterialInstanceDynamic* coat = component.CreateDynamicMaterialInstance(i, original))
+		{
+			coat->SetVectorParameterValue(TEXT("Color"), color);
+		}
+	}
+}
+
+void MachineModel::Paint(const TArray<FMachinePart>& parts, EGolfMachine machine, int32 paint)
+{
+	for (const FMachinePart& part : parts)
+	{
+		const bool isPlayerOrLoad = part.kind == EMachinePart::Hands || part.kind == EMachinePart::SteerHands || part.kind == EMachinePart::Load;
+		if (UStaticMeshComponent* component = isPlayerOrLoad ? nullptr : part.mesh.Get())
+		{
+			PaintMesh(*component, UMachineSystem::GetBodyMaterial(machine), paint > 0, UMachineSystem::GetPaintColor(machine, paint));
+		}
+	}
+}
+
+void MachineModel::GetBounds(EGolfMachine machine, FVector& outCenter, FVector& outExtent)
+{
+	switch (machine)
+	{
+	case EGolfMachine::RidingMower: outCenter = FVector(-84.0, 0.0, 60.0); outExtent = FVector(116.0, 116.0, 60.0); break;
+	case EGolfMachine::ProMower:    outCenter = FVector(-92.0, 0.0, 110.0); outExtent = FVector(120.0, 142.0, 110.0); break;
+	case EGolfMachine::GolfCart:    outCenter = FVector(-90.0, 33.0, 100.0); outExtent = FVector(140.0, 66.0, 100.0); break;
+	case EGolfMachine::WorkCart:    outCenter = FVector(-128.0, 33.0, 75.0); outExtent = FVector(178.0, 70.0, 75.0); break;
+	default:                        outCenter = FVector(-38.0, 0.0, 52.0); outExtent = FVector(60.0, 34.0, 52.0); break;
+	}
+}
+
+float MachineModel::StandOnGround(const UWorld& world, EGolfMachine machine, const FVector& location, float yaw, const TArray<const AActor*>& ignored, float& outPitch, float& outRoll)
+{
+	FCollisionQueryParams params(SCENE_QUERY_STAT(GolfMachineGround), false);
+	for (const AActor* actor : ignored)
+	{
+		if (actor)
+		{
+			params.AddIgnoredActor(actor);
+		}
+	}
+	const FRotator heading(0.0f, yaw, 0.0f);
+	const auto heightAt = [&](double x, double y) -> double
+	{
+		const FVector spot = location + heading.RotateVector(FVector(x, y, 0.0));
+		FHitResult hit;
+		return world.LineTraceSingleByChannel(hit, spot + FVector(0.0, 0.0, 120.0), spot - FVector(0.0, 0.0, 260.0), ECC_WorldStatic, params) ? hit.ImpactPoint.Z : location.Z;
+	};
+
+	FVector center;
+	FVector extent;
+	GetBounds(machine, center, extent);
+	const double reachX = extent.X * 0.7;
+	const double reachY = extent.Y * 0.8;
+	const double front = heightAt(center.X + reachX, center.Y);
+	const double back = heightAt(center.X - reachX, center.Y);
+	const double right = heightAt(center.X, center.Y + reachY);
+	const double left = heightAt(center.X, center.Y - reachY);
+	outPitch = FMath::Clamp(static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(front - back, reachX * 2.0))), -28.0f, 28.0f);
+	outRoll = FMath::Clamp(static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(left - right, reachY * 2.0))), -22.0f, 22.0f);
+	// The origin is ahead of the middle, so it rides up or down with the pitch.
+	return static_cast<float>((front + back) * 0.5 - center.X * FMath::Tan(FMath::DegreesToRadians(static_cast<double>(outPitch))));
+}

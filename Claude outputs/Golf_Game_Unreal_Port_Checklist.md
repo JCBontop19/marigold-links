@@ -11,7 +11,7 @@ Moving from Godot 4.5 (2D pixel art) to Unreal Engine 5.9 (stylized low-poly, fi
 - **Done and working in the project:** first-person character, mowing system (mower, cut-mask, travel-direction stripes, daily regrowth), stylized turf material, lighting and the day/night sun, the full nine-hole course (landscape, layers, bunkers, ponds, trees, flags, tee markers), paved cart paths as spline meshes, crisp fairway and green shapes from the coverage zones (shape mask), mowing linked to hole condition (all nine holes have coverage zones), DayCycle clock, HUD widget, clubhouse exterior and interior blockouts with a working fade door, desks interactable, interior lighting and materials, locked Kitchen/Bar door, exterior polish (pitched tiled roof, framed windows with glass, sign, corner posts, stone base, porch with steps, cream walls).
 - **Done and passing `GolfSystemTest` (66/66):** the data layer and Data Assets, CourseManager, StaffSystem, DayCycle, ClubhouseSystem.
 - **Code written, needs confirming in the project:** the interaction component, the UI manager and panel base classes.
-- **Next:** balance the later game, then a tournament and a packaged build.
+- **Next (made Dec 24, not installed yet):** batch 1 in `Golf_Game_Feature_Backlog.md` (barn, climbing on and off, golf cart, visible hands, map). Batch 2 replaces unlocking holes with restoring them.
 
 ---
 
@@ -340,3 +340,19 @@ Run these against each ported system. If a number doesn't match, the port is wro
 - [x] New C++ was checked against the 5.9 headers before building; the build passed first time
 - [ ] The next Visual Studio build picks up four small edits that are only live-compiled: driver or iron swing sounds, clubhouse card spacing, the push mower handle position, and the key start on the ride-on mowers
 - [x] New `GolfSystemTest` checks for furniture limits, turning, free moves and comfort (written; run them after the next build)
+
+### Overnight work: barn to Steam materials (Dec 24)
+
+- [x] Barn, carts, map and paint checked in Play and polished (steering wheel height, paint pots, store icons)
+- [x] `Lvl_SystemTest` runs `GolfSystemTest` on its own: 129 checks pass. Running it writes over the autosave, so copy `Auto.sav` first
+- [x] New rules: `CourseJobsSystem` (divots, ball marks, lost balls, litter, cups, clippings, blades), `MenuSystem`, `UCourseDecorSystem`. Changed: guests, staff, goals, machines, course
+- [x] New in the world: `JobSpot`, `JobStation` (bins, fuel, grindstone, compost), `CourseDecor`, `WeatherSubsystem`, `PhotoMode`. Staff and thought bubbles live in `GuestGolfer`
+- [x] New screens: course office (replaces the hole unlock panel), names, menu, garden catalogue, ending. Shared pieces are in `UI/GolfUIParts`
+- [x] Staff stand at Target Points tagged `Staff.Clerk`, `Staff.Pro`, `Staff.Cook` and `Staff.Bartender` (Outliner folder `Stations`)
+- [x] Old saves load. Holes that were still locked come back open and run-down
+- [x] First packaged build. `DefaultGame.ini` lists the folders that code loads by name. Add a line when a new folder is loaded that way
+- [x] Test commands: `golf.Weather 0/1/2/-1`, `golf.Carts`, `golf.AddCompost`, `golf.SetReputation`
+- Keys: M map, R staff, B garden, C photo mode, E use, P pause
+- Rebuild watcher: `Saved/A_rebuild/rebuild_watcher.bat` builds and reopens Unreal when `Saved/ImportModels/build_go.txt` appears
+
+**Still to check by hand:** how the songs and rain sound, how the carts feel to drive, M closing the map, how dark 5 AM looks, and the grass in the packaged game

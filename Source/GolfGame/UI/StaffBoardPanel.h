@@ -12,6 +12,7 @@ class UStaffData;
 class UStaffBoardPanel;
 class UTextBlock;
 class UVerticalBox;
+struct FStaffState;
 
 // One line of the board. isHired decides which buttons it gets.
 UCLASS()
@@ -35,7 +36,18 @@ private:
 	UFUNCTION()
 	void HandleAction();   // let go, or hire
 
+	UFUNCTION()
+	void HandleDayOff();
+
+	UFUNCTION()
+	void HandleAllow();
+
+	UFUNCTION()
+	void HandleDeny();
+
 	void CycleHole(int32 step);
+	void AnswerRaise(bool isAllowed);
+	void AddRaiseLine(UVerticalBox* lines, const FStaffState& state);
 
 	UPROPERTY()
 	TObjectPtr<UStaffBoardPanel> board;
@@ -52,8 +64,8 @@ class GOLFGAME_API UStaffBoardPanel : public UGolfPanelBase
 	GENERATED_BODY()
 
 public:
-	// Rebuilds every row from the staff system.
-	void Refresh();
+	// Rebuilds every row from the staff system. The message takes the place of the wages line.
+	void Refresh(const FText& message = FText::GetEmpty());
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;

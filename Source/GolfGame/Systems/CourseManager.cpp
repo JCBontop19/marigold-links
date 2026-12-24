@@ -1,6 +1,8 @@
 // CourseManager.cpp
 
 #include "Systems/CourseManager.h"
+#include "Systems/GuestSystem.h"
+#include "Systems/MachineSystem.h"
 #include "Data/GolfData.h"
 #include "Data/GolfSettings.h"
 #include "Data/GolfSaveGame.h"
@@ -40,16 +42,21 @@ void UCourseManager::Initialize(FSubsystemCollectionBase& Collection)
 
 	for (const UHoleData* hole : holeDataList)
 	{
-		FHoleState state;
-		state.holeNumber = hole->holeNumber;
-		state.isUnlocked = hole->startsUnlocked;
-		state.fairwayCondition = hole->startingFairwayCondition;
-		state.roughCondition = hole->startingRoughCondition;
-		state.greenCondition = hole->startingGreenCondition;
-		holeStates.Add(state);
+		holeStates.Add(MakeStartingState(*hole));
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("CourseManager: loaded %d holes"), holeDataList.Num());
+}
+
+FHoleState UCourseManager::MakeStartingState(const UHoleData& hole)
+{
+	FHoleState state;
+	state.holeNumber = hole.holeNumber;
+	state.isUnlocked = hole.startsUnlocked || hole.countsForRevenue;
+	state.fairwayCondition = hole.startingFairwayCondition;
+	state.roughCondition = hole.startingRoughCondition;
+	state.greenCondition = hole.startingGreenCondition;
+	return state;
 }
 
 // ---------------------------------------------------------------- Cash
@@ -83,7 +90,7 @@ UEquipmentData* UCourseManager::GetOwnedEquipmentData() const
 	}
 	for (UEquipmentData* equipment : registry->equipment)
 	{
-		if (equipment && equipment->tier == ownedEquipmentTier)
+		if (equipment && equipment->IsMower() && equipment->tier == FMath::Max(0, GetMowerInUse()))
 		{
 			return equipment;
 		}
@@ -91,8 +98,32 @@ UEquipmentData* UCourseManager::GetOwnedEquipmentData() const
 	return nullptr;
 }
 
+void UCourseManager::SetMowerInUse(int32 tier)
+{
+	if (tier != mowerInUse)
+	{
+		mowerInUse = tier;
+		onEquipmentTierChanged.Broadcast(ownedEquipmentTier);   // the mower Blueprint reads its size and speed again
+	}
+}
+
 bool UCourseManager::PurchaseEquipment(UEquipmentData* equipment)
 {
+	if (equipment && !equipment->upgrade.IsNone())
+	{
+		UMachineSystem* gear = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMachineSystem>() : nullptr;
+		return gear && !gear->HasUpgrade(equipment->upgrade) && TrySpendCash(equipment->cost) && gear->AddUpgrade(equipment->upgrade);
+	}
+	if (equipment && equipment->boots > 0)
+	{
+		UMachineSystem* gear = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMachineSystem>() : nullptr;
+		return gear && gear->GetBootsLevel() < equipment->boots && TrySpendCash(equipment->cost) && gear->SetBootsLevel(equipment->boots);
+	}
+	if (equipment && equipment->IsCart())
+	{
+		UMachineSystem* machines = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMachineSystem>() : nullptr;
+		return machines && !machines->IsOwned(equipment->cart) && TrySpendCash(equipment->cost) && machines->AddCart(equipment->cart);
+	}
 	if (!equipment || equipment->tier <= ownedEquipmentTier)
 	{
 		return false;
@@ -242,6 +273,71 @@ float UCourseManager::GetCondition(int32 holeNumber, EConditionStat stat) const
 	return 0.0f;
 }
 
+FString UCourseManager::GetHoleName(int32 holeNumber) const
+{
+	if (holeNames.IsValidIndex(holeNumber) && !holeNames[holeNumber].IsEmpty())
+	{
+		return holeNames[holeNumber];
+	}
+	const UHoleData* hole = GetHoleData(holeNumber);
+	return hole ? hole->displayName.ToString() : FString();
+}
+
+void UCourseManager::SetHoleName(int32 holeNumber, const FString& name)
+{
+	const UHoleData* hole = GetHoleData(holeNumber);
+	if (!hole)
+	{
+		return;
+	}
+	holeNames.SetNum(FMath::Max(holeNames.Num(), holeNumber + 1));
+	const FString clean = name.TrimStartAndEnd().Left(maxNameLength);
+	holeNames[holeNumber] = clean.Equals(hole->displayName.ToString()) ? FString() : clean;
+	onNamesChanged.Broadcast();
+}
+
+float UCourseManager::GetHoleCondition(int32 holeNumber) const
+{
+	return GetCondition(holeNumber, EConditionStat::Fairway) * UGuestSystem::fairwayWeight
+		+ GetCondition(holeNumber, EConditionStat::Rough) * UGuestSystem::roughWeight
+		+ GetCondition(holeNumber, EConditionStat::Green) * UGuestSystem::greenWeight;
+}
+
+bool UCourseManager::IsRestored(int32 holeNumber) const
+{
+	const FHoleState* state = FindHoleState(holeNumber);
+	return state && state->isRestored;
+}
+
+int32 UCourseManager::GetRestoredCount() const
+{
+	int32 count = 0;
+	for (const FHoleState& state : holeStates)
+	{
+		count += state.isRestored ? 1 : 0;
+	}
+	return count;
+}
+
+TArray<int32> UCourseManager::CheckRestoredHoles()
+{
+	TArray<int32> restored;
+	for (FHoleState& state : holeStates)
+	{
+		const UHoleData* hole = GetHoleData(state.holeNumber);
+		if (hole && hole->countsForRevenue && state.isUnlocked && !state.isRestored && GetHoleCondition(state.holeNumber) >= restoredAt)
+		{
+			state.isRestored = true;
+			restored.Add(state.holeNumber);
+		}
+	}
+	for (const int32 holeNumber : restored)
+	{
+		onHoleRestored.Broadcast(holeNumber);
+	}
+	return restored;
+}
+
 void UCourseManager::ApplyConditionChange(int32 holeNumber, EConditionStat stat, float delta)
 {
 	FHoleState* state = FindHoleState(holeNumber);
@@ -318,16 +414,30 @@ void UCourseManager::WriteToSave(UGolfSaveGame& save) const
 	save.playerCash = playerCash;
 	save.ownedEquipmentTier = ownedEquipmentTier;
 	save.holeStates = holeStates;
+	save.holesVersion = UGolfSaveGame::currentHolesVersion;
+	save.clubName = clubName;
+	save.holeNames = holeNames;
 }
 
 void UCourseManager::ReadFromSave(const UGolfSaveGame& save)
 {
+	clubName = save.clubName;
+	holeNames = save.holeNames;
 	playerCash = save.playerCash;
 	ownedEquipmentTier = save.ownedEquipmentTier;
 	for (const FHoleState& saved : save.holeStates)
 	{
 		if (FHoleState* state = FindHoleState(saved.holeNumber))
 		{
+			const UHoleData* hole = GetHoleData(saved.holeNumber);
+			if (save.holesVersion < 1 && hole && hole->countsForRevenue)
+			{
+				// Holes were bought back then. The ones that were not start run-down, the rest keep their shape.
+				*state = saved.isUnlocked ? saved : MakeStartingState(*hole);
+				state->isUnlocked = true;
+				state->isRestored = saved.isUnlocked && GetHoleCondition(saved.holeNumber) >= restoredAt;
+				continue;
+			}
 			*state = saved;
 		}
 	}
@@ -337,19 +447,15 @@ void UCourseManager::ReadFromSave(const UGolfSaveGame& save)
 
 void UCourseManager::ResetToNewGame()
 {
+	clubName.Reset();
+	holeNames.Reset();
 	playerCash = startingCash;
 	ownedEquipmentTier = 0;
 
 	holeStates.Reset();
 	for (const UHoleData* hole : holeDataList)
 	{
-		FHoleState state;
-		state.holeNumber = hole->holeNumber;
-		state.isUnlocked = hole->startsUnlocked;
-		state.fairwayCondition = hole->startingFairwayCondition;
-		state.roughCondition = hole->startingRoughCondition;
-		state.greenCondition = hole->startingGreenCondition;
-		holeStates.Add(state);
+		holeStates.Add(MakeStartingState(*hole));
 	}
 
 	onCashChanged.Broadcast(playerCash);

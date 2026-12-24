@@ -33,6 +33,13 @@ public:
 	// Morale regained each day the course is closed out with everyone paid.
 	static constexpr float moraleRecoveryPerDay = 0.05f;
 
+	// Learning, raises and days off.
+	static constexpr float skillPerDay = 0.014f;       // slows down near the top
+	static constexpr float skillForRaise = 0.07f;      // gained since the pay was last settled
+	static constexpr int32 daysBeforeTired = 5;
+	static constexpr float tiredMoralePerDay = 0.07f;
+	static constexpr float dayOffMorale = 0.30f;
+
 	// How much of a groundskeeper's work gets done at this morale (minMoraleEffect..1).
 	static float GetMoraleEffect(float morale) { return FMath::Lerp(minMoraleEffect, 1.0f, FMath::Clamp(morale, 0.0f, 1.0f)); }
 
@@ -55,6 +62,30 @@ public:
 	// Pass -1 to unassign. Fails if the staff member is not hired or the hole is locked.
 	UFUNCTION(BlueprintCallable, Category = "Staff")
 	bool AssignToHole(UStaffData* staff, int32 holeNumber);
+
+	// A day off is unpaid, nothing gets done, and they come back rested. Can be taken back until close.
+	UFUNCTION(BlueprintCallable, Category = "Staff")
+	bool SetDayOff(UStaffData* staff, bool isOff);
+
+	// Answers a raise. False when they were not asking. outHasLeft is only ever true after a no.
+	UFUNCTION(BlueprintCallable, Category = "Staff")
+	bool AnswerRaise(UStaffData* staff, bool isAllowed, bool& outHasLeft);
+
+	// Chance that a no makes them leave, 0 to 1.
+	static float GetLeaveChance(const FStaffState& state) { return 0.12f + (1.0f - FMath::Clamp(state.morale, 0.0f, 1.0f)) * 0.5f; }
+
+	// Everybody at work in this job today, each counting 0.5 to 1.5 by skill and mood.
+	UFUNCTION(BlueprintPure, Category = "Staff")
+	float GetRoleStrength(EStaffRole role) const;
+
+	// Lessons, the shop, and the kitchen and bar when somebody works there.
+	UFUNCTION(BlueprintPure, Category = "Staff")
+	int32 GetServiceIncome(int32 guests) const;
+
+	// After pay: mood, learning, new raise requests. Fills in lines for the report.
+	void FinishDay(TArray<FString>& outNews);
+
+	static FText GetRoleName(EStaffRole role);
 
 	UFUNCTION(BlueprintCallable, Category = "Staff")
 	void RejectApplicant(UStaffData* staff);
@@ -95,4 +126,5 @@ public:
 
 private:
 	UCourseManager* GetCourse() const;
+	static void FillFromApplication(FStaffState& state);
 };

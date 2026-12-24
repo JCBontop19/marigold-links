@@ -10,6 +10,9 @@
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
 #include "Data/GolfTypes.h"
+#include "Systems/CourseJobsSystem.h"
+#include "Systems/MenuSystem.h"
+#include "World/CourseDecor.h"
 #include "GolfSaveGame.generated.h"
 
 class UStaffData;
@@ -28,6 +31,25 @@ struct GOLFGAME_API FSavedStaff
 
 	UPROPERTY()
 	float morale = 1.0f;
+
+	// Below 0 = saved before staff could learn: start from the application.
+	UPROPERTY()
+	float skill = -1.0f;
+
+	UPROPERTY()
+	int32 wage = 0;
+
+	UPROPERTY()
+	float skillAtRaise = 0.0f;
+
+	UPROPERTY()
+	int32 askWage = 0;
+
+	UPROPERTY()
+	int32 daysInRow = 0;
+
+	UPROPERTY()
+	bool isOffToday = false;
 };
 
 USTRUCT()
@@ -81,6 +103,12 @@ public:
 	UPROPERTY()
 	TArray<FHoleState> holeStates;
 
+	// 0 = saved when holes still had to be unlocked. Those that were locked come back run-down.
+	static constexpr int32 currentHolesVersion = 1;
+
+	UPROPERTY()
+	int32 holesVersion = 0;
+
 	// --- DayCycle ---
 	UPROPERTY()
 	int32 currentDay = 1;
@@ -111,6 +139,13 @@ public:
 	UPROPERTY()
 	FGuestDayResult lastGuestResult;
 
+	// 0 = saved before the fee could be set.
+	UPROPERTY()
+	int32 greenFee = 0;
+
+	UPROPERTY()
+	int32 members = 0;
+
 	// --- HazardSystem ---
 	UPROPERTY()
 	TArray<FHazardState> hazardStates;
@@ -135,6 +170,74 @@ public:
 
 	UPROPERTY()
 	TArray<FSavedPlacedItem> placedItems;
+
+	// --- MachineSystem (empty in saves from before the barn: everything is parked, no carts) ---
+	UPROPERTY()
+	TArray<FMachineState> machines;
+
+	UPROPERTY()
+	bool ownsGolfCart = false;
+
+	UPROPERTY()
+	bool ownsWorkCart = false;
+
+	UPROPERTY()
+	int32 bootsLevel = 0;
+
+	// Fuel used up per machine, so an old save starts with full tanks.
+	UPROPERTY()
+	TArray<float> fuelUsed;
+
+	UPROPERTY()
+	TArray<FName> upgrades;
+
+	UPROPERTY()
+	TArray<FMenuDish> dishes;
+
+	// Empty = the names the course came with. Holes by number.
+	UPROPERTY()
+	FString clubName;
+
+	UPROPERTY()
+	TArray<FString> holeNames;
+
+	UPROPERTY()
+	TArray<FDailyGoal> longGoals;
+
+	UPROPERTY()
+	bool hasSeenEnding = false;
+
+	UPROPERTY()
+	TArray<FCourseDecor> courseDecor;
+
+	// --- Small jobs ---
+	UPROPERTY()
+	bool hasJobs = false;
+
+	UPROPERTY()
+	TArray<FCourseJob> jobs;
+
+	UPROPERTY()
+	TArray<int32> freshCups;
+
+	UPROPERTY()
+	TArray<int32> stripedHoles;
+
+	UPROPERTY()
+	TArray<int32> cupMoves;
+
+	UPROPERTY()
+	int32 carriedLitter = 0;
+
+	UPROPERTY()
+	int32 clippings = 0;
+
+	UPROPERTY()
+	float bladeSharpness = 1.0f;
+
+	// In EGolfBuilding order, 0 = the original color.
+	UPROPERTY()
+	TArray<int32> buildingPaint;
 
 	// --- Cut mask (mowing progress), downsampled single channel. Empty = nothing mowed. ---
 	UPROPERTY()

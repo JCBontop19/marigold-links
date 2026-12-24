@@ -6,9 +6,13 @@
 #include "Systems/StaffSystem.h"
 #include "Systems/GuestSystem.h"
 #include "Systems/ClubhouseSystem.h"
+#include "Data/GolfData.h"
 #include "Systems/HazardSystem.h"
+#include "Systems/CourseJobsSystem.h"
+#include "World/WeatherSubsystem.h"
 #include "Systems/GardenSystem.h"
 #include "Systems/GoalSystem.h"
+#include "Systems/MachineSystem.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/GameInstance.h"
 #include "Kismet/GameplayStatics.h"
@@ -118,7 +122,7 @@ void UDayCycleSubsystem::RunCloseProcessing()
 	}
 
 	// Guests play on the course as it stands now, before maintenance and decay change it.
-	const FGuestDayResult guestResult = guestSystem->ProcessDay();
+	FGuestDayResult guestResult = guestSystem->ProcessDay();
 	const int32 revenue = guestResult.revenue;
 	const int32 wages = staff->GetTotalWages();
 
@@ -126,6 +130,10 @@ void UDayCycleSubsystem::RunCloseProcessing()
 	const TMap<int32, float> effects = staff->GetMaintenanceEffects();
 	for (const TPair<int32, float>& effect : effects)
 	{
+		if (UCourseJobsSystem* jobs = gameInstance->GetSubsystem<UCourseJobsSystem>())
+		{
+			jobs->TidyHole(effect.Key);
+		}
 		course->ApplyConditionChange(effect.Key, EConditionStat::Fairway, effect.Value);
 		course->ApplyConditionChange(effect.Key, EConditionStat::Rough, effect.Value);
 		course->ApplyConditionChange(effect.Key, EConditionStat::Green, effect.Value);
@@ -133,31 +141,44 @@ void UDayCycleSubsystem::RunCloseProcessing()
 
 	for (const int32 holeNumber : course->GetUnlockedHoleNumbers())
 	{
-		course->ApplyConditionChange(holeNumber, EConditionStat::Fairway, naturalDecayAmount);
-		course->ApplyConditionChange(holeNumber, EConditionStat::Rough, naturalDecayAmount);
-		course->ApplyConditionChange(holeNumber, EConditionStat::Green, naturalDecayAmount);
+		// A restored hole has strong roots and wears more slowly.
+		// Rain gives a little back.
+		const float decay = (course->IsRestored(holeNumber) ? restoredDecayAmount : naturalDecayAmount)
+			+ (UWeatherSubsystem::GetWeather(currentDay) == EWeather::Rain ? UWeatherSubsystem::rainRestore : 0.0f);
+		course->ApplyConditionChange(holeNumber, EConditionStat::Fairway, decay);
+		course->ApplyConditionChange(holeNumber, EConditionStat::Rough, decay);
+		course->ApplyConditionChange(holeNumber, EConditionStat::Green, decay);
 	}
 
-	// Everyone was paid and the day finished, so spirits lift a little.
-	staff->RecoverMorale(UStaffSystem::moraleRecoveryPerDay);
 
+	const TArray<int32> restored = course->CheckRestoredHoles();
+	guestResult.restoredToday = restored.Num();
 	UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>();
 	const int32 goalBonus = goals ? goals->EvaluateDay(guestResult) : 0;
 
 	const UClubhouseSystem* clubhouse = gameInstance->GetSubsystem<UClubhouseSystem>();
 	const int32 clubhouseIncome = clubhouse ? clubhouse->GetDailyIncome(guestResult.guests) : 0;
-
-	const int32 net = revenue + clubhouseIncome - wages + goalBonus;
-	course->AddCash(net);
+	const int32 serviceIncome = staff->GetServiceIncome(guestResult.guests);   // before anybody's mood changes
 
 	FDayReport report;
 	report.day = currentDay;
+	report.guests = guestResult.guests;
+	guestSystem->FinishReport(report);
+	for (const int32 holeNumber : restored)
+	{
+		report.restoredBonus += UCourseManager::restoredReward;
+		report.news.Add(FString::Printf(TEXT("Hole %d, %s, is restored"), holeNumber, *course->GetHoleName(holeNumber)));
+	}
+	staff->FinishDay(report.news);
+
+	const int32 net = revenue + clubhouseIncome + serviceIncome + report.memberDues + report.restoredBonus + report.tournamentPrize
+		- wages - report.runningCosts + goalBonus;
+	course->AddCash(net);
 	report.revenue = revenue;
 	report.wages = wages;
 	report.net = net;
 	report.goalBonus = goalBonus;
-	report.clubhouseIncome = clubhouseIncome;
-	report.guests = guestResult.guests;
+	report.clubhouseIncome = clubhouseIncome + serviceIncome;
 	report.satisfaction = guestResult.satisfaction;
 	report.reputation = guestSystem->GetReputation();   // includes any goal bonus
 	lastReport = report;
@@ -203,6 +224,10 @@ bool UDayCycleSubsystem::CloseOutDay()
 		{
 			hazards->StartNewDay();
 		}
+		if (UCourseJobsSystem* jobs = gameInstance->GetSubsystem<UCourseJobsSystem>())
+		{
+			jobs->StartNewDay();
+		}
 		if (UGardenSystem* garden = gameInstance->GetSubsystem<UGardenSystem>())
 		{
 			garden->StartNewDay();
@@ -215,6 +240,10 @@ bool UDayCycleSubsystem::CloseOutDay()
 	}
 
 	SetPhase(EDayPhase::MorningPrep);
+	if (UMachineSystem* machines = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMachineSystem>() : nullptr)
+	{
+		machines->PutAllInBarn();   // before the event, because the autosave listens to it
+	}
 	onDayStarted.Broadcast(currentDay);
 	return true;
 }

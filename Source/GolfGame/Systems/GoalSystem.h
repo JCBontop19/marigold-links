@@ -44,6 +44,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Goals")
 	TArray<FDailyGoal> GetGoals() const { return goals; }
 
+	// One for the week and one for the season.
+	UFUNCTION(BlueprintPure, Category = "Goals")
+	TArray<FDailyGoal> GetLongGoals() const { return longGoals; }
+
+	static constexpr int32 weekDays = 7;
+	static constexpr int32 seasonDays = 28;
+
+	// All nine holes restored and four and a half stars. True once, until TakeEnding is called.
+	bool IsEndingReady() const { return isEndingReady; }
+	void TakeEnding() { isEndingReady = false; }
+
 	// "Rake or clean 2 hazards (1/2)"
 	UFUNCTION(BlueprintPure, Category = "Goals")
 	FText GetGoalText(const FDailyGoal& goal) const;
@@ -75,6 +86,19 @@ private:
 
 	void CountOne(EGoalType type);
 
+	UFUNCTION()
+	void HandleJobsChanged();
+
+	void RefreshLongGoals();
+	int32 EvaluateLongGoals(const FGuestDayResult& result);
+	FDailyGoal MakeLongGoal(int32 days, int32 today) const;
+
 	UPROPERTY()
 	TArray<FDailyGoal> goals;
+
+	UPROPERTY()
+	TArray<FDailyGoal> longGoals;
+
+	bool hasSeenEnding = false;
+	bool isEndingReady = false;
 };

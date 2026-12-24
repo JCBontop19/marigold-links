@@ -1,0 +1,178 @@
+// WeatherSubsystem.cpp
+
+#include "World/WeatherSubsystem.h"
+#include "Systems/DayCycleSubsystem.h"
+#include "Systems/GolfAudioSubsystem.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/GameInstance.h"
+#include "EngineUtils.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInterface.h"
+
+namespace
+{
+	constexpr int32 dropCount = 700;
+	constexpr double reach = 1100.0;     // half the box of rain that travels with the camera
+	constexpr double fallSpeed = 1500.0;
+}
+
+int32 UWeatherSubsystem::forced = -1;
+
+static FAutoConsoleCommand GolfWeatherCmd(
+	TEXT("golf.Weather"),
+	TEXT("golf.Weather <0 sun, 1 clouds, 2 rain, -1 by the day>: force the weather for testing."),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& args)
+	{
+		UWeatherSubsystem::forced = args.Num() > 0 ? FCString::Atoi(*args[0]) : -1;
+	}));
+
+bool UWeatherSubsystem::ShouldCreateSubsystem(UObject* outer) const
+{
+	const UWorld* world = Cast<UWorld>(outer);
+	return world && world->IsGameWorld() && Super::ShouldCreateSubsystem(outer);
+}
+
+EWeather UWeatherSubsystem::GetWeather(int32 day)
+{
+	if (forced >= 0)
+	{
+		return static_cast<EWeather>(FMath::Min(forced, 2));
+	}
+	if (day <= 2)
+	{
+		return EWeather::Sunny;   // the first days show the course at its best
+	}
+	const float roll = FRandomStream(day * 7919 + 13).FRand();
+	return roll < 0.20f ? EWeather::Rain : roll < 0.45f ? EWeather::Cloudy : EWeather::Sunny;
+}
+
+FText UWeatherSubsystem::GetName(EWeather weather)
+{
+	switch (weather)
+	{
+	case EWeather::Rain:   return NSLOCTEXT("Weather", "Rain", "Rain");
+	case EWeather::Cloudy: return NSLOCTEXT("Weather", "Cloudy", "Cloudy");
+	default:               return NSLOCTEXT("Weather", "Sunny", "Sunny");
+	}
+}
+
+void UWeatherSubsystem::Build()
+{
+	holder = GetWorld()->SpawnActor<AActor>();
+	if (!holder)
+	{
+		return;
+	}
+	USceneComponent* root = NewObject<USceneComponent>(holder);
+	holder->SetRootComponent(root);
+	root->RegisterComponent();
+
+	mood = NewObject<UPostProcessComponent>(holder);
+	mood->SetupAttachment(root);
+	mood->bUnbound = true;
+	mood->Priority = 5.0f;
+	mood->BlendWeight = 0.0f;
+	mood->Settings.bOverride_ColorSaturation = true;
+	mood->Settings.ColorSaturation = FVector4(0.62, 0.66, 0.74, 1.0);
+	mood->Settings.bOverride_ColorGain = true;
+	mood->Settings.ColorGain = FVector4(0.80, 0.86, 0.94, 1.0);
+	mood->RegisterComponent();
+
+	drops = NewObject<UInstancedStaticMeshComponent>(holder);
+	drops->SetupAttachment(root);
+	drops->SetMobility(EComponentMobility::Movable);
+	drops->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	if (UMaterialInterface* material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Audio/M_Rain.M_Rain"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		drops->SetMaterial(0, material);
+	}
+	drops->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	drops->SetCastShadow(false);
+	drops->SetCanEverAffectNavigation(false);
+	drops->RegisterComponent();
+	TArray<FTransform> start;
+	for (int32 i = 0; i < dropCount; ++i)
+	{
+		places.Add(FVector(FMath::FRandRange(-reach, reach), FMath::FRandRange(-reach, reach), FMath::FRandRange(-reach, reach)));
+		start.Add(FTransform(FRotator::ZeroRotator, FVector(0.0, 0.0, -100000.0), FVector(0.014, 0.014, 0.55)));
+	}
+	drops->AddInstances(start, false, true);
+}
+
+void UWeatherSubsystem::MoveDrops(float deltaTime, const FVector& eye)
+{
+	TArray<FTransform> now;
+	now.Reserve(places.Num());
+	const int32 shown = FMath::RoundToInt(places.Num() * rain);
+	auto wrap = [](double value) { return value - 2.0 * reach * FMath::FloorToDouble((value + reach) / (2.0 * reach)); };
+	for (int32 i = 0; i < places.Num(); ++i)
+	{
+		FVector& place = places[i];
+		place.Z -= fallSpeed * deltaTime;
+		place.X += 90.0 * deltaTime;
+		// Drops keep their place in the world and wrap round the camera as it moves.
+		const FVector near(wrap(place.X - eye.X), wrap(place.Y - eye.Y), wrap(place.Z - eye.Z));
+		now.Add(FTransform(FRotator(3.0, 0.0, 0.0), i < shown ? eye + near : FVector(0.0, 0.0, -100000.0), FVector(0.014, 0.014, 0.55)));
+	}
+	drops->BatchUpdateInstancesTransforms(0, now, true, true, true);
+}
+
+void UWeatherSubsystem::Tick(float deltaTime)
+{
+	Super::Tick(deltaTime);
+	UWorld* world = GetWorld();
+	const UDayCycleSubsystem* dayCycle = world->GetGameInstance() ? world->GetGameInstance()->GetSubsystem<UDayCycleSubsystem>() : nullptr;
+	const APlayerController* controller = UGameplayStatics::GetPlayerController(world, 0);
+	if (!dayCycle || !controller || !world->GetName().Contains(TEXT("Lvl_Course")))
+	{
+		return;
+	}
+	const EWeather weather = GetWeather(dayCycle->GetCurrentDay());
+	rain = FMath::FInterpConstantTo(rain, weather == EWeather::Rain ? 1.0f : 0.0f, deltaTime, 0.15f);
+	gray = FMath::FInterpConstantTo(gray, weather == EWeather::Rain ? 1.0f : weather == EWeather::Cloudy ? 0.45f : 0.0f, deltaTime, 0.15f);
+	if (gray <= 0.0f && !holder)
+	{
+		return;
+	}
+	if (!holder)
+	{
+		Build();
+	}
+	if (!drops || !mood)
+	{
+		return;
+	}
+	FVector eye;
+	FRotator look;
+	controller->GetPlayerViewPoint(eye, look);
+	const bool isIndoors = UGolfAudioSubsystem::IsIndoors(eye);
+	mood->BlendWeight = isIndoors ? 0.0f : gray;
+	// Haze swallows the blue sky. The density the level came with is remembered on the first try.
+	static float clearDensity = -1.0f;
+	static TWeakObjectPtr<UExponentialHeightFogComponent> haze;
+	if (!haze.IsValid())
+	{
+		for (TActorIterator<AExponentialHeightFog> it(world); it; ++it)
+		{
+			haze = it->GetComponent();
+			clearDensity = haze.IsValid() ? haze->FogDensity : 0.0f;
+			break;
+		}
+	}
+	if (haze.IsValid())
+	{
+		haze->SetFogDensity(clearDensity + gray * 0.045f);
+	}
+	drops->SetVisibility(rain > 0.0f && !isIndoors);
+	if (rain > 0.0f && !isIndoors)
+	{
+		MoveDrops(deltaTime, eye);
+	}
+}

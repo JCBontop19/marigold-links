@@ -35,13 +35,16 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "UI")
 	bool IsPanelOpen() const { return activePanel != nullptr; }
+	UGolfPanelBase* GetActivePanel() const { return activePanel; }
+
+	// Photo mode hides the HUD too.
+	void SetHudVisible(bool visible);
 
 	// The HUD widget registers itself so it can be hidden while a panel is open.
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void RegisterHud(UUserWidget* hudWidget);
 
 private:
-	void SetHudVisible(bool visible);
 
 	UPROPERTY()
 	TObjectPtr<UGolfPanelBase> activePanel;

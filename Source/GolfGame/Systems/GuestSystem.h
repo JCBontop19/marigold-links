@@ -5,16 +5,15 @@
 // and natural decay, so guests play on the course as the player left it):
 //
 //   satisfaction (per hole)  = fairway*0.35 + rough*0.15 + green*0.50   (each condition 0..1)
-//                              minus hazard penalties (UHazardSystem: unraked bunker, dirty pond)
-//   arrivals (per hole)      = baseGuestsPerHole * lerp(0.5, 1.5, reputation)
-//   paying guests (per hole) = round(arrivals * lerp(minPlayFraction, 1, satisfaction))
-//   revenue                  = paying guests * greenFee
+//                              minus hazards, weeds and a fee that is too high, plus beds, comfort
+//                              and a little extra for a restored hole
+//   arrivals (per hole)      = baseGuestsPerHole * lerp(0.4, 1.4, reputation) * how good the fee looks
+//   paying guests (per hole) = round(arrivals * lerp(minPlayFraction, 1, satisfaction squared))
+//   revenue                  = paying guests * the green fee the player set
 //
-// Reputation (0..1, starts 0.5) drifts toward the day's average satisfaction by reputationRate
-// every day. So a well-kept course slowly draws more guests, and a neglected one loses them.
-// At reputation 0.5 and perfect conditions a hole earns 200, the same as the old placeholder.
-//
-// All numbers below are first-pass values: tune them by feel.
+// Squaring matters: nine neglected holes barely pay for themselves, nine good ones pay well.
+// Reputation (0..1, shown as half a star to five) drifts toward the day's average satisfaction.
+// Members join once the reputation is good, and pay dues every seventh day.
 
 #pragma once
 
@@ -38,12 +37,23 @@ public:
 	static constexpr float fairwayWeight = 0.35f;
 	static constexpr float roughWeight = 0.15f;
 	static constexpr float greenWeight = 0.50f;
-	static constexpr int32 baseGuestsPerHole = 8;
-	static constexpr int32 greenFee = 25;
-	static constexpr float minPlayFraction = 0.25f;        // even a neglected hole keeps some diehards
-	static constexpr float minArrivalMultiplier = 0.5f;    // at reputation 0
-	static constexpr float maxArrivalMultiplier = 1.5f;    // at reputation 1
-	static constexpr float startingReputation = 0.5f;
+	static constexpr int32 baseGuestsPerHole = 6;
+	static constexpr int32 defaultFee = 20;
+	static constexpr int32 minFee = 5;
+	static constexpr int32 maxFee = 80;
+	static constexpr int32 feeStep = 5;
+	static constexpr float maxFeePenalty = 0.25f;          // satisfaction lost at twice the expected fee
+	static constexpr int32 costPerHole = 10;               // water, power and seed, every day
+	static constexpr int32 costPerGuest = 4;
+	static constexpr float memberReputation = 0.45f;       // members start joining above this
+	static constexpr int32 maxMembers = 60;
+	static constexpr int32 maxMemberChange = 3;            // per day, up or down
+	static constexpr int32 duesPerMember = 25;
+	static constexpr int32 duesEveryDays = 7;
+	static constexpr float minPlayFraction = 0.10f;        // even a neglected hole keeps some diehards
+	static constexpr float minArrivalMultiplier = 0.4f;    // at reputation 0
+	static constexpr float maxArrivalMultiplier = 1.4f;    // at reputation 1
+	static constexpr float startingReputation = 0.3f;
 	static constexpr float reputationRate = 0.2f;          // how fast reputation follows satisfaction
 
 	// 0..1, how happy guests are with this hole right now. 0 for an unknown hole.
@@ -53,7 +63,36 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Guests")
 	float GetReputation() const { return reputation; }
 
-	// lerp(0.5, 1.5, reputation)
+	// --- Green fee ---
+	UFUNCTION(BlueprintPure, Category = "Guests")
+	int32 GetGreenFee() const { return greenFee; }
+
+	UFUNCTION(BlueprintCallable, Category = "Guests")
+	void SetGreenFee(int32 newFee) { greenFee = FMath::Clamp(newFee, minFee, maxFee); }
+
+	// What golfers think a round here is worth. Grows with the reputation.
+	UFUNCTION(BlueprintPure, Category = "Guests")
+	float GetFairFee() const { return FMath::Lerp(12.0f, 42.0f, reputation); }
+
+	// Half stars, 1 to 10.
+	UFUNCTION(BlueprintPure, Category = "Guests")
+	int32 GetHalfStars() const { return FMath::Clamp(FMath::RoundToInt(reputation * 10.0f), 1, 10); }
+
+	UFUNCTION(BlueprintPure, Category = "Guests")
+	int32 GetMembers() const { return members; }
+
+	// Every fourteenth day.
+	UFUNCTION(BlueprintPure, Category = "Guests")
+	static bool IsTournamentDay(int32 day) { return day > 0 && day % 14 == 0; }
+	static constexpr float tournamentCrowd = 1.6f;
+
+	// What a golfer on this hole would say about it right now.
+	FString GetThought(int32 holeNumber) const;
+
+	// Running costs, members and reviews. Called by the day cycle after ProcessDay.
+	void FinishReport(FDayReport& report);
+
+	// lerp(0.4, 1.4, reputation)
 	UFUNCTION(BlueprintPure, Category = "Guests")
 	float GetArrivalMultiplier() const;
 
@@ -90,6 +129,12 @@ private:
 
 	UPROPERTY()
 	float reputation = startingReputation;
+
+	UPROPERTY()
+	int32 greenFee = defaultFee;
+
+	UPROPERTY()
+	int32 members = 0;
 
 	UPROPERTY()
 	FGuestDayResult lastResult;

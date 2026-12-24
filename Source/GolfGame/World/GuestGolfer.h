@@ -26,6 +26,12 @@ public:
 	// Starts walking. sideOffsetCm keeps members of a group side by side.
 	void StartRound(AGolferPath* inPath, float sideOffsetCm, float startDelay);
 
+	// A groundskeeper: walks the hole back and forth with a rake and stops to work.
+	void StartWork(AGolferPath* inPath, const FString& staffName);
+
+	// Clubhouse staff: stands at one place.
+	void StartPost(const FString& staffName);
+
 	// The course has closed: stop playing and walk off quickly.
 	void HurryUp() { isHurrying = true; }
 
@@ -70,6 +76,26 @@ protected:
 private:
 	static void Tint(UStaticMeshComponent* part, const FLinearColor& color, int32 slot = 0);
 	void PlaceOnPath(float deltaTime);
+	void Dress(int32 seed);
+	void TickWork(float deltaTime);
+
+	// Says something about the hole, when the player is close enough to read it.
+	void SayThought();
+
+	// The ball leaves the club and lands near the next stop (a setting turns this off).
+	void HitBall(bool isPutt);
+	void TickBall(float deltaTime);
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> ball;
+	FVector ballFrom = FVector::ZeroVector;
+	FVector ballTo = FVector::ZeroVector;
+	float ballTime = -1.0f;
+	float ballSeconds = 1.0f;
+	float ballHeight = 0.0f;
+
+	// One golfer in four is a regular: always the same look, and known by name.
+	FString regularName;
 
 	TWeakObjectPtr<AGolferPath> path;
 	TArray<float> stops;            // distances along the path where a shot is played
@@ -84,4 +110,12 @@ private:
 	float smoothZ = 0.0f;
 	bool hasGround = false;
 	bool isHurrying = false;
+	bool isWorker = false;
+	float walkDirection = 1.0f;
+	float workTime = 0.0f;
+	float age = 0.0f;
+
+	UPROPERTY()
+	TObjectPtr<class UWidgetComponent> bubble;
+	float bubbleTime = 0.0f;
 };

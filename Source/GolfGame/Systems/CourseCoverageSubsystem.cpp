@@ -3,6 +3,8 @@
 #include "Systems/CourseCoverageSubsystem.h"
 #include "Systems/HoleCoverageZone.h"
 #include "Systems/CourseManager.h"
+#include "Systems/CourseJobsSystem.h"
+#include "Systems/MachineSystem.h"
 #include "Systems/DayCycleSubsystem.h"
 #include "Data/GolfData.h"
 #include "Data/GolfSettings.h"
@@ -278,6 +280,13 @@ float UCourseCoverageSubsystem::GetRestorePerFullMow(EConditionStat stat, int32 
 		}
 	}
 
+	// The greens reel is the only thing that does greens properly.
+	const UMachineSystem* machines = GetWorld()->GetGameInstance()->GetSubsystem<UMachineSystem>();
+	if (stat == EConditionStat::Green && machines && machines->HasUpgrade(TEXT("GreensReel")))
+	{
+		return baseMower * 1.5f;
+	}
+
 	// No tool owned for this stat yet (for example a green before the aerator): the push mower
 	// still helps a little, at half strength.
 	return bestForStat > 0.0f ? bestForStat : baseMower * 0.5f;
@@ -386,7 +395,12 @@ int32 UCourseCoverageSubsystem::ApplyCoverageToCourse(bool force)
 			continue;   // locked holes are not maintained
 		}
 
-		const float restore = coverage * GetRestorePerFullMow(stat, ownedTier);
+		UCourseJobsSystem* jobs = gameInstance->GetSubsystem<UCourseJobsSystem>();
+		const float restore = coverage * GetRestorePerFullMow(stat, ownedTier) * (jobs ? jobs->GetBladeFactor() : 1.0f);
+		if (jobs && stat == EConditionStat::Fairway)
+		{
+			jobs->ReportFairwayMowed(holeNumber, coverage);
+		}
 		course->ApplyConditionChange(holeNumber, stat, restore);
 
 		UE_LOG(LogGolfCoverage, Display, TEXT("Hole %d %s: coverage %.2f -> +%.3f condition"),

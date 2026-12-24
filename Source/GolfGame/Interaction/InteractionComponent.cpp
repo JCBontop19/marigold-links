@@ -1,5 +1,6 @@
 #include "Interaction/InteractionComponent.h"
 #include "Interaction/Interactable.h"
+#include "World/RideSubsystem.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/Controller.h"
 #include "Engine/World.h"
@@ -16,6 +17,11 @@ AActor* UInteractionComponent::FindInteractableInView(APawn* pawn) const
 	if (!controller || !world)
 	{
 		return nullptr;
+	}
+	const URideSubsystem* ride = world->GetSubsystem<URideSubsystem>();
+	if (ride && ride->IsRiding())
+	{
+		return nullptr;   // nothing is in reach from the seat, and E climbs off
 	}
 
 	FVector viewLocation;
@@ -39,6 +45,33 @@ AActor* UInteractionComponent::FindInteractableInView(APawn* pawn) const
 	return nullptr;
 }
 
+void UInteractionComponent::GateMowing(APawn* pawn)
+{
+	if (!isOrdered && pawn->GetController())
+	{
+		isOrdered = true;
+		AddTickPrerequisiteActor(pawn->GetController());
+		pawn->AddTickPrerequisiteComponent(this);
+		TArray<AActor*> carried;
+		pawn->GetAttachedActors(carried, true, true);
+		for (AActor* actor : carried)
+		{
+			if (actor)
+			{
+				actor->AddTickPrerequisiteComponent(this);
+			}
+		}
+	}
+	if (!URideSubsystem::CanMow(pawn))
+	{
+		const FBoolProperty* property = FindFProperty<FBoolProperty>(pawn->GetClass(), TEXT("isMowing"));
+		if (property && property->GetPropertyValue_InContainer(pawn))
+		{
+			property->SetPropertyValue_InContainer(pawn, false);
+		}
+	}
+}
+
 void UInteractionComponent::TickComponent(float deltaTime, ELevelTick tickType, FActorComponentTickFunction* thisTickFunction)
 {
 	Super::TickComponent(deltaTime, tickType, thisTickFunction);
@@ -48,6 +81,8 @@ void UInteractionComponent::TickComponent(float deltaTime, ELevelTick tickType, 
 	{
 		return;
 	}
+
+	GateMowing(pawn);
 
 	AActor* target = FindInteractableInView(pawn);
 
@@ -69,9 +104,15 @@ bool UInteractionComponent::TryInteract()
 {
 	APawn* pawn = Cast<APawn>(GetOwner());
 	AActor* target = focusedActor.Get();
-	if (!pawn || !target)
+	if (!pawn)
 	{
 		return false;
+	}
+	if (!target)
+	{
+		// Nothing to use: E lets go of the mower, or climbs off.
+		URideSubsystem* ride = GetWorld() ? GetWorld()->GetSubsystem<URideSubsystem>() : nullptr;
+		return ride && ride->LetGo();
 	}
 	if (!IInteractable::Execute_CanInteract(target, pawn))
 	{

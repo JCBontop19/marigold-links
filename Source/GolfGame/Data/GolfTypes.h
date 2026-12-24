@@ -14,8 +14,52 @@ UENUM(BlueprintType)
 enum class EStaffRole : uint8
 {
 	Groundskeeper,
-	ProShop,
-	Instructor
+	ProShop UMETA(DisplayName = "Shop clerk"),
+	Instructor UMETA(DisplayName = "Course pro"),
+	Cook,
+	Bartender
+};
+
+// Everything that is parked in the barn. The first four match the mower tiers 0-3.
+UENUM(BlueprintType)
+enum class EGolfMachine : uint8
+{
+	PushMower,
+	WalkBehind,
+	RidingMower,
+	ProMower,
+	GolfCart,
+	WorkCart,
+	None
+};
+
+// Buildings that can be painted at the paint bench.
+UENUM(BlueprintType)
+enum class EGolfBuilding : uint8
+{
+	Barn,
+	Clubhouse
+};
+
+// Runtime state for one machine (see UMachineSystem).
+USTRUCT(BlueprintType)
+struct GOLFGAME_API FMachineState
+{
+	GENERATED_BODY()
+
+	// Left somewhere on the course. Otherwise it is in its spot in the barn.
+	UPROPERTY(BlueprintReadOnly, Category = "Machine")
+	bool isParkedOut = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Machine")
+	FVector location = FVector::ZeroVector;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Machine")
+	float yaw = 0.0f;
+
+	// Index into UMachineSystem's paint list. 0 = the color it came in.
+	UPROPERTY(BlueprintReadOnly, Category = "Machine")
+	int32 paint = 0;
 };
 
 UENUM(BlueprintType)
@@ -54,6 +98,10 @@ struct GOLFGAME_API FHoleState
 
 	UPROPERTY(BlueprintReadOnly, Category = "Hole")
 	float greenCondition = 1.0f;
+
+	// Brought back to good shape once. It stays restored: it wears slower and golfers like it more.
+	UPROPERTY(BlueprintReadOnly, Category = "Hole")
+	bool isRestored = false;
 };
 
 // Runtime state for one hired staff member (the StaffData asset holds the fixed definition).
@@ -71,6 +119,27 @@ struct GOLFGAME_API FStaffState
 
 	UPROPERTY(BlueprintReadOnly, Category = "Staff")
 	float morale = 1.0f;
+
+	// Both start at what the application said. Skill grows with every day worked, pay only with a raise.
+	UPROPERTY(BlueprintReadOnly, Category = "Staff")
+	float skill = -1.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Staff")
+	int32 wage = 0;
+
+	// Skill when the pay was last settled, and what they ask for now (0 = nothing).
+	UPROPERTY(BlueprintReadOnly, Category = "Staff")
+	float skillAtRaise = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Staff")
+	int32 askWage = 0;
+
+	// Days worked since the last day off, and whether today is one.
+	UPROPERTY(BlueprintReadOnly, Category = "Staff")
+	int32 daysInRow = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Staff")
+	bool isOffToday = false;
 };
 
 USTRUCT(BlueprintType)
@@ -109,6 +178,34 @@ struct GOLFGAME_API FDayReport
 	// Course reputation after the day, 0..1.
 	UPROPERTY(BlueprintReadOnly, Category = "Report")
 	float reputation = 0.5f;
+
+	// Water, power and seed. Paid whether anybody comes or not (already taken out of net).
+	UPROPERTY(BlueprintReadOnly, Category = "Report")
+	int32 runningCosts = 0;
+
+	// Weekly dues, on the days they come in (already in net).
+	UPROPERTY(BlueprintReadOnly, Category = "Report")
+	int32 memberDues = 0;
+
+	// Prize money for holes restored today (already in net).
+	UPROPERTY(BlueprintReadOnly, Category = "Report")
+	int32 restoredBonus = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Report")
+	int32 tournamentPrize = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Report")
+	int32 members = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Report")
+	int32 memberChange = 0;
+
+	// What golfers wrote, and what happened with the staff and the holes.
+	UPROPERTY(BlueprintReadOnly, Category = "Report")
+	TArray<FString> reviews;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Report")
+	TArray<FString> news;
 };
 
 // What the guest system produced for one day (revenue is before wages).
@@ -128,6 +225,10 @@ struct GOLFGAME_API FGuestDayResult
 
 	UPROPERTY(BlueprintReadOnly, Category = "Guests")
 	float reputation = 0.5f;
+
+	// Holes restored today (filled in at close, for the longer goals).
+	UPROPERTY(BlueprintReadOnly, Category = "Guests")
+	int32 restoredToday = 0;
 };
 
 USTRUCT(BlueprintType)
@@ -173,7 +274,11 @@ enum class EGoalType : uint8
 	TendHazards,
 	Guests,
 	Satisfaction,
-	PullWeeds
+	PullWeeds,
+	SmallJobs,
+	RestoreHoles,
+	EarnFees,
+	Reputation
 };
 
 // One optional goal for the day (see UGoalSystem).
@@ -203,6 +308,13 @@ struct GOLFGAME_API FDailyGoal
 
 	UPROPERTY(BlueprintReadOnly, Category = "Goals")
 	float rewardReputation = 0.0f;
+
+	// Longer goals: 7 for the week, 28 for the season, and the last day they count.
+	UPROPERTY(BlueprintReadOnly, Category = "Goals")
+	int32 days = 1;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Goals")
+	int32 lastDay = 0;
 };
 
 // Runtime state for one hole's weeds and flower bed (see UGardenSystem).

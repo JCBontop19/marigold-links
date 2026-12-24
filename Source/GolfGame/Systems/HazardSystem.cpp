@@ -3,6 +3,7 @@
 #include "Systems/HazardSystem.h"
 #include "Systems/GolfAudioSubsystem.h"
 #include "Systems/CourseManager.h"
+#include "World/RideSubsystem.h"
 #include "Data/GolfData.h"
 #include "Data/GolfSaveGame.h"
 #include "Engine/GameInstance.h"
@@ -23,6 +24,8 @@ void UHazardSystem::Initialize(FSubsystemCollectionBase& Collection)
 			{
 				FHazardState state;
 				state.holeNumber = hole->holeNumber;
+				state.sandNeedsRaking = hole->hasSandHazard;
+				state.waterCondition = hole->hasWaterHazard ? startingWater : 1.0f;
 				states.Add(state);
 			}
 		}
@@ -118,6 +121,7 @@ bool UHazardSystem::RakeSand(int32 holeNumber)
 	state->sandNeedsRaking = false;
 	UE_LOG(LogTemp, Display, TEXT("[Hazards] hole %d bunker raked"), holeNumber);
 	UGolfAudioSubsystem::Play(GetGameInstance(), TEXT("rake_sand"));
+	URideSubsystem::ShowTool(GetGameInstance(), TEXT("Rake"));
 	onHazardChanged.Broadcast(holeNumber);
 	onHazardTended.Broadcast(holeNumber);
 	return true;
@@ -133,6 +137,7 @@ bool UHazardSystem::CleanWater(int32 holeNumber)
 	state->waterCondition = 1.0f;
 	UE_LOG(LogTemp, Display, TEXT("[Hazards] hole %d water cleaned"), holeNumber);
 	UGolfAudioSubsystem::Play(GetGameInstance(), TEXT("clean_water"));
+	URideSubsystem::ShowTool(GetGameInstance(), TEXT("Net"));
 	onHazardChanged.Broadcast(holeNumber);
 	onHazardTended.Broadcast(holeNumber);
 	return true;
@@ -287,8 +292,8 @@ void UHazardSystem::ResetToNewGame()
 {
 	for (FHazardState& state : states)
 	{
-		state.sandNeedsRaking = false;
-		state.waterCondition = 1.0f;
+		state.sandNeedsRaking = HasSand(state.holeNumber);
+		state.waterCondition = HasWater(state.holeNumber) ? startingWater : 1.0f;
 	}
 	for (const FHazardState& state : states)
 	{

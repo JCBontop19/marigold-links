@@ -71,6 +71,13 @@ private:
 
 	void ApplyPrefs();
 	void FindSoundSpots();
+	void TickMusic(float deltaTime);
+
+	UPROPERTY()
+	TObjectPtr<class UAudioComponent> musicPlayer;
+	float musicPause = 4.0f;
+	int32 lastSong = -1;
+
 	void TickNature(float deltaTime, const APawn* pawn);
 	void TickMower(float deltaTime, const APawn* pawn);
 	void TickFootsteps(float deltaTime, const APawn* pawn);
@@ -109,6 +116,7 @@ private:
 
 	int32 lastCash = 0;
 	int32 lastDoneGoals = 0;
+	int32 lastTier = 0;
 	float quietTime = 0.0f;         // cash sounds are skipped for a moment after a load
 
 	float engineLevel = 0.0f;

@@ -9,17 +9,18 @@ In development since September 2026 by Jacob Davis.
 | | |
 |---|---|
 | ![The clubhouse](Docs/clubhouse.jpg) | ![The stream and a bridge](Docs/stream.jpg) |
-| ![Pushing the reel mower down hole 1](Docs/mowing.jpg) | ![Golfers teeing off on hole 9](Docs/hud.jpg) |
+| ![A mowed strip stopping at the rough](Docs/mowing.jpg) | ![The barn](Docs/barn.jpg) |
 | ![The course map in the office](Docs/office-map.jpg) | ![The equipment store](Docs/store.jpg) |
-| ![The kitchen, furnished](Docs/kitchen.jpg) | |
 
 ## What you can do
 
-- **Mow by hand.** Four mowers, from a reel mower to a ride-on with five cutting reels. Stripes follow the way you drove, and how much you cut decides how much each hole recovers.
-- **Keep it tidy.** Rake bunkers, clean ponds, pull weeds, and turn compost into marigold beds.
-- **Run the business.** Hire from pairs of applicants, assign your crew, buy equipment, and open new holes from the map on your office wall.
-- **Open the clubhouse.** Unlock a kitchen and bar, then place furniture on a grid. A comfortable room earns more.
-- **Welcome golfers.** Better care brings a better reputation, and you see more golfers out on the course.
+- **Bring a course back.** All nine holes are open and run-down on day one. Restore them one at a time, by hand.
+- **Mow for real.** Four mowers, from a reel mower to a ride-on with five cutting reels. Stripes follow the way you drove, and how much you cut decides how much each hole recovers.
+- **Get around.** Take machines out of the barn, drive a golf cart, and paint everything from the mowers to the clubhouse.
+- **Do the small jobs.** Rake bunkers, clean ponds, pull weeds, fill divots, move the cups and turn clippings into compost.
+- **Run the business.** Set the green fee, win members, and hire groundskeepers, a cook, a bartender, a clerk and a course pro. They get better with practice, and ask for raises.
+- **Listen to golfers.** They tell you what they think as you walk past, and leave reviews.
+- **Make it yours.** Furnish the clubhouse, write your own menu, decorate the course, name every hole and take pictures in photo mode.
 
 ## How it's built
 
@@ -27,8 +28,8 @@ The game rules are in C++ as Game Instance subsystems that don't know about the 
 
 | Folder in `Source/GolfGame` | What it does |
 |---|---|
-| `Systems` | Cash and holes, day cycle, staff, guests, hazards, garden, goals, clubhouse, saving, sound |
-| `World` | Golfers that walk each hole, furniture placing, the mower model, garden spots |
+| `Systems` | Cash and holes, day cycle, staff, guests, hazards, garden, small jobs, goals, clubhouse, machines, menu, saving, sound |
+| `World` | Golfers that walk each hole, furniture placing, machines, small jobs, decorating, weather, photo mode |
 | `UI` | HUD, screens built in code, shared style, settings |
 | `Interaction` | Look at something and press E |
 | `Data` | Data assets for holes, equipment, staff, rooms and furniture |
@@ -49,11 +50,11 @@ You need Windows, Unreal Engine 5.9, Visual Studio 2022 with the C++ game worklo
 3. Open the solution, build **Development Editor**, then open the project.
 4. Open `Content/Maps/MainMenu` and press Play.
 
-**Controls:** WASD to move, mouse to look, hold left click to mow, E to interact, P to pause.
+**Controls:** WASD to move, mouse to look, hold left click to mow, E to use things and climb on or off, M for the map, R for staff, B for the garden catalogue, C for photo mode, P to pause.
 
 ## Status
 
-Playable from the first day through all nine holes. Next up: a tournament, seasons, and a packaged build. The full plan is in [Docs/Design.md](Docs/Design.md).
+Playable from the first morning to the grand reopening, and the first standalone build runs. Next up: golfers on carts, a snack cart, seasons and controller support. The full plan is in [Docs/Design.md](Docs/Design.md).
 
 ## Credits
 

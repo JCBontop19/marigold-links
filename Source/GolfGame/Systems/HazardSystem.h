@@ -42,6 +42,8 @@ public:
 	static constexpr float waterPenaltyMax = 0.15f;         // satisfaction lost when the water is fully foul
 	static constexpr float waterAttentionThreshold = 0.7f;  // below this, the pond counts as "needs attention"
 
+	static constexpr float startingWater = 0.35f;           // a new game starts with everything neglected
+
 	// Fires when a hole's hazard changes (rolled, raked, cleaned, loaded).
 	UPROPERTY(BlueprintAssignable, Category = "Hazards")
 	FOnHazardChanged onHazardChanged;

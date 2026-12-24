@@ -52,6 +52,7 @@ public:
 
 	// --- Economy constants ---
 	// Revenue now comes from UGuestSystem (guests x green fee, driven by hole condition and reputation).
+	static constexpr float restoredDecayAmount = -0.02f;
 	static constexpr float naturalDecayAmount = -0.03f;   // per stat, per day
 	static constexpr int32 midnightCashPenalty = 100;
 	static constexpr float midnightMoralePenalty = 0.15f;

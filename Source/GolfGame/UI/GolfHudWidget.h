@@ -55,6 +55,9 @@ private:
 	void HandlePhaseChanged(EDayPhase newPhase);
 
 	UFUNCTION()
+	void HandleHoleRestored(int32 holeNumber);
+
+	UFUNCTION()
 	void HandleDayEnded();
 
 	UFUNCTION()
