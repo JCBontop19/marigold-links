@@ -154,7 +154,12 @@ static void FillApplicant(const UUserWidget* panel, const UStaffData* staff, con
 	{
 		return;
 	}
-	SetLabel(panel, *FString::Printf(TEXT("Applicant%sLabel"), *side), FText::FromString(staff->staffName.ToString()));
+	const FString name = staff->staffName.ToString();
+	SetLabel(panel, *FString::Printf(TEXT("Applicant%sLabel"), *side), FText::FromString(name));
+	if (UTextBlock* signature = Cast<UTextBlock>(panel->GetWidgetFromName(*FString::Printf(TEXT("Applicant%sLabel"), *side))))
+	{
+		signature->SetFont(GolfUI::Handwriting(name, 30));   // signed by hand
+	}
 	SetLabel(panel, *FString::Printf(TEXT("Skill%s"), *side), Percent(staff->skillLevel));
 	SetLabel(panel, *FString::Printf(TEXT("Wage%s"), *side), FText::FromString(GolfUI::Dollars(staff->dailyWage).ToString() + TEXT(" a day")));
 	SetBar(panel, *FString::Printf(TEXT("SkillBar%s"), *side), staff->skillLevel);

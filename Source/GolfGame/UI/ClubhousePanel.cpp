@@ -60,7 +60,7 @@ UWidget* UClubhouseCard::BuildRoom()
 	const int32 price = needsWork ? UClubhouseSystem::renovationCost : room->buildCost;
 
 	UVerticalBox* column = WidgetTree->ConstructWidget<UVerticalBox>();
-	column->AddChildToVerticalBox(GolfUI::Text(WidgetTree, room->displayName, 24, true));
+	column->AddChildToVerticalBox(GolfUI::Text(WidgetTree, room->displayName, 24, GolfUI::EFace::Place));
 	UTextBlock* about = GolfUI::Text(WidgetTree, needsWork
 		? NSLOCTEXT("Clubhouse", "NeedsWork", "Renovate the clubhouse first, then this room can open.") : room->description, 15, false, GolfUI::SoftInk());
 	about->SetWrapTextAt(400.0f);
@@ -173,8 +173,8 @@ TSharedRef<SWidget> UClubhousePanel::RebuildWidget()
 
 		UVerticalBox* column = WidgetTree->ConstructWidget<UVerticalBox>();
 		frame->AddChild(column);
-		column->AddChildToVerticalBox(GolfUI::Text(WidgetTree, NSLOCTEXT("Clubhouse", "Title", "Clubhouse"), 40, true, GolfUI::Terracotta()))->SetHorizontalAlignment(HAlign_Center);
-		cashText = GolfUI::Text(WidgetTree, FText::GetEmpty(), 22, true, GolfUI::Leaf());
+		column->AddChildToVerticalBox(GolfUI::Text(WidgetTree, NSLOCTEXT("Clubhouse", "Title", "Clubhouse"), 40, GolfUI::EFace::Place, GolfUI::Terracotta()))->SetHorizontalAlignment(HAlign_Center);
+		cashText = GolfUI::Text(WidgetTree, FText::GetEmpty(), 22, GolfUI::EFace::Number, GolfUI::Leaf());
 		column->AddChildToVerticalBox(cashText)->SetHorizontalAlignment(HAlign_Center);
 		summary = GolfUI::Text(WidgetTree, FText::GetEmpty(), 16, false, GolfUI::SoftInk());
 		UVerticalBoxSlot* summarySlot = column->AddChildToVerticalBox(summary);

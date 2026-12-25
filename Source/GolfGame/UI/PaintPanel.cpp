@@ -135,7 +135,7 @@ TSharedRef<SWidget> UPaintPanel::RebuildWidget()
 
 		UVerticalBox* column = WidgetTree->ConstructWidget<UVerticalBox>();
 		frame->AddChild(column);
-		column->AddChildToVerticalBox(GolfUI::Text(WidgetTree, NSLOCTEXT("Paint", "Title", "Paint bench"), 38, true, GolfUI::Terracotta()))->SetHorizontalAlignment(HAlign_Center);
+		column->AddChildToVerticalBox(GolfUI::Text(WidgetTree, NSLOCTEXT("Paint", "Title", "Paint bench"), 38, GolfUI::EFace::Place, GolfUI::Terracotta()))->SetHorizontalAlignment(HAlign_Center);
 		column->AddChildToVerticalBox(GolfUI::Text(WidgetTree, NSLOCTEXT("Paint", "About", "Pick a color for your machines and buildings. It's free, and the first pot puts the original back."), 15, false, GolfUI::SoftInk()))
 			->SetHorizontalAlignment(HAlign_Center);
 		rows = WidgetTree->ConstructWidget<UVerticalBox>();

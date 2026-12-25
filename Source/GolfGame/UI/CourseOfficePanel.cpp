@@ -56,7 +56,7 @@ TSharedRef<SWidget> UCourseOfficePanel::RebuildWidget()
 			boxSlot->SetHorizontalAlignment(HAlign_Center);
 			boxSlot->SetPadding(FMargin(0.0f, above, 0.0f, 0.0f));
 		};
-		title = GolfUI::Text(WidgetTree, FText::GetEmpty(), 34, true, GolfUI::Terracotta());
+		title = GolfUI::Text(WidgetTree, FText::GetEmpty(), 34, GolfUI::EFace::Headline, GolfUI::Terracotta());
 		title->SetWrapTextAt(420.0f);
 		title->SetJustification(ETextJustify::Center);
 		addLeft(title, 4.0f);
@@ -74,7 +74,7 @@ TSharedRef<SWidget> UCourseOfficePanel::RebuildWidget()
 		feeRow->AddChildToHorizontalBox(less)->SetVerticalAlignment(VAlign_Center);
 		USizeBox* feeBox = WidgetTree->ConstructWidget<USizeBox>();
 		feeBox->SetWidthOverride(150.0f);
-		feeText = GolfUI::Text(WidgetTree, FText::GetEmpty(), 44, true, GolfUI::Leaf());
+		feeText = GolfUI::Text(WidgetTree, FText::GetEmpty(), 44, GolfUI::EFace::Number, GolfUI::Leaf());
 		feeText->SetJustification(ETextJustify::Center);
 		feeBox->AddChild(feeText);
 		feeRow->AddChildToHorizontalBox(feeBox)->SetVerticalAlignment(VAlign_Center);

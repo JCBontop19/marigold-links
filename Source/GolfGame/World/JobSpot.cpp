@@ -345,7 +345,17 @@ void UJobSpotSubsystem::RefreshSigns()
 				words.ReplaceInline(*hole->displayName.ToString(), *course->GetHoleName(hole->holeNumber), ESearchCase::IgnoreCase);
 			}
 		}
-		sign.Key->GetTextRender()->SetText(FText::FromString(words));
+		// Long names get smaller letters so they stay on the board.
+		constexpr float letterSize = 17.0f;
+		constexpr float boardWidth = 150.0f;
+		UTextRenderComponent* letters = sign.Key->GetTextRender();
+		letters->SetWorldSize(letterSize);
+		letters->SetText(FText::FromString(words));
+		const float width = letters->GetTextLocalSize().Y;
+		if (width > boardWidth)
+		{
+			letters->SetWorldSize(letterSize * boardWidth / width);
+		}
 	}
 }
 

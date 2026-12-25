@@ -57,7 +57,10 @@ TSharedRef<SWidget> UStaffBoardRow::RebuildWidget()
 		add(GolfUI::Image(WidgetTree, GetTypeHash(staff->staffName.ToString()) % 2 ? TEXT("Ico_PersonA") : TEXT("Ico_PersonB"), 54.0f), false);
 		UVerticalBox* about = WidgetTree->ConstructWidget<UVerticalBox>();
 		add(about, true);
-		about->AddChildToVerticalBox(GolfUI::Text(WidgetTree, FText::FromString(staff->staffName.ToString()), 21, true));
+		// People sign the board themselves.
+		UTextBlock* signature = GolfUI::Text(WidgetTree, FText::FromString(staff->staffName.ToString()), 23);
+		signature->SetFont(GolfUI::Handwriting(staff->staffName.ToString(), 23));
+		about->AddChildToVerticalBox(signature);
 
 		const FText job = UStaffSystem::GetRoleName(staff->role);
 		auto percent = [](float value) { return FMath::RoundToInt(value * 100.0f); };

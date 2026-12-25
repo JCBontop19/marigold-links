@@ -67,7 +67,7 @@ TSharedRef<SWidget> UMenuPanel::RebuildWidget()
 {
 	if (WidgetTree && !WidgetTree->RootWidget)
 	{
-		UVerticalBox* column = GolfUI::Card(WidgetTree, FVector2D(1180.0, 900.0), NSLOCTEXT("Menu", "Title", "Kitchen and bar menu"));
+		UVerticalBox* column = GolfUI::Card(WidgetTree, FVector2D(1180.0, 900.0), NSLOCTEXT("Menu", "Title", "Kitchen and bar menu"), GolfUI::EFace::Place);
 		UHorizontalBox* page = WidgetTree->ConstructWidget<UHorizontalBox>();
 		column->AddChildToVerticalBox(page)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 

@@ -62,7 +62,7 @@ TSharedRef<SWidget> UNightPanel::RebuildWidget()
 		column->AddChildToVerticalBox(GolfUI::Text(WidgetTree, NSLOCTEXT("Night", "About", "Lit holes are played while you sleep. The greens wear a little"), 16, false, GolfUI::SoftInk()))->SetHorizontalAlignment(HAlign_Center);
 		rows = WidgetTree->ConstructWidget<UVerticalBox>();
 		column->AddChildToVerticalBox(rows)->SetPadding(FMargin(0.0f, 6.0f));
-		total = GolfUI::Text(WidgetTree, FText::GetEmpty(), 20, true);
+		total = GolfUI::Text(WidgetTree, FText::GetEmpty(), 20, GolfUI::EFace::Number);
 		column->AddChildToVerticalBox(total)->SetHorizontalAlignment(HAlign_Center);
 		UButton* close = GolfUI::Button(WidgetTree, NSLOCTEXT("Night", "Close", "Done"), TEXT("Orange"), 20);
 		close->OnClicked.AddDynamic(this, &UNightPanel::HandleClose);

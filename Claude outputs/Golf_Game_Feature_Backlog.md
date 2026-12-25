@@ -174,8 +174,16 @@ More to do with your hands.
 ## Custom fonts (asked for Dec 25)
 
 - [x] Draw 14 fonts from scratch: 3 for headlines, 3 for reading text (each with a bold), 2 each for buttons, numbers, wooden signs and handwriting
-- [ ] **Jacob:** pick one per kind of text on the fonts page
-- [ ] Put the picks in the game, replacing Caprasimo and Nunito
+- [x] Picked and in the game. Caprasimo and Nunito are no longer used anywhere
+- [x] Marigold Bloom: logo and headlines, with a gold marigold on every i and j
+- [x] Marigold Stripe: big banners (We're open!, tournament day, the grand reopening)
+- [x] Marigold Ranch: names of places (Hardware Store, Clubhouse, the barn sign, the round logo)
+- [x] Meadow Text: main reading text. Caddie Text: golfer thoughts. Porch Text: the day report
+- [x] Pennant Label: buttons. Tin Numbers: money, clock, scores. Carved Sign: tee signs and the wooden logo
+- [x] Everyone has their own handwriting: 5 styles, and the same name always writes the same way
+- [ ] **Jacob:** look over the three extra handwritings (Tidy, Bubbly, Quick)
+- [x] Logos, maps, tee signs and Steam pictures redone in the new fonts
+- [ ] Retake the main menu background and Steam scenes with the new course look
 
 ## Batch 12. Next (approved Dec 24)
 
@@ -203,6 +211,16 @@ Each one opens after this many restored holes:
 - [ ] Hole-by-hole detail pass: ball washers and small props
 - [ ] Optional clubhouse outside details: flower boxes, chimney, porch roof
 - [ ] Delete `Lvl_Course_Old` once the new course has been played for a while
+
+## Tutorial video (asked for Dec 25)
+
+After the new golfers, flags and upgrades are in. Made in Unreal with cameras on tracks, about 90 seconds.
+
+- [ ] Short test shot of hole 1 to try the camera moves
+- [ ] Full video: sunrise and logo, mowing, cleaning up, golfers arriving, fee, staff and upgrades, day report, before and after
+- [ ] Captions in the game fonts and the game's own sounds. No voice for now
+- [ ] Leave each step on screen long enough to talk over, and keep a copy without captions
+- [ ] **Jacob:** maybe a voice over later
 
 ## Before release
 

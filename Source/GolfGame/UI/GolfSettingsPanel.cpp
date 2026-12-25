@@ -120,8 +120,8 @@ UWidget* UGolfSettingsPanel::MakeStyleChoice(int32 style)
 	grass->AddChild(plate);
 	UVerticalBox* lines = WidgetTree->ConstructWidget<UVerticalBox>();
 	plate->AddChild(lines);
-	UTextBlock* cash = GolfUI::Text(WidgetTree, FText::FromString(TEXT("$1,250")), 25, true, GolfUI::Gold());
-	UTextBlock* day = GolfUI::Text(WidgetTree, FText::FromString(TEXT("Day 4, 10:20 AM")), 14, false, GolfUI::Cream());
+	UTextBlock* cash = GolfUI::Text(WidgetTree, FText::FromString(TEXT("$1,250")), 25, GolfUI::EFace::Number, GolfUI::Gold());
+	UTextBlock* day = GolfUI::Text(WidgetTree, FText::FromString(TEXT("Day 4, 10:20 AM")), 14, GolfUI::EFace::Number, GolfUI::Cream());
 	for (UTextBlock* line : { cash, day })
 	{
 		if (style == 2)
@@ -178,7 +178,7 @@ UWidget* UGolfSettingsPanel::MakeSliderRow(const FText& label, int32 index)
 
 	USizeBox* valueSize = WidgetTree->ConstructWidget<USizeBox>();
 	valueSize->SetWidthOverride(82.0f);
-	UTextBlock* value = GolfUI::Text(WidgetTree, FText::GetEmpty(), 17, false, GolfUI::SoftInk());
+	UTextBlock* value = GolfUI::Text(WidgetTree, FText::GetEmpty(), 17, GolfUI::EFace::Number, GolfUI::SoftInk());
 	value->SetJustification(ETextJustify::Right);
 	valueSize->AddChild(value);
 	sliderValues.Add(value);

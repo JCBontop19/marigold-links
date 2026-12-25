@@ -78,7 +78,7 @@ void GolfUI::AddHoleRow(UWidgetTree* tree, UVerticalBox* list, const UGameInstan
 	card->AddChild(row);
 	USizeBox* numberBox = tree->ConstructWidget<USizeBox>();
 	numberBox->SetWidthOverride(38.0f);
-	numberBox->AddChild(Text(tree, FText::AsNumber(holeNumber), 27, true, Terracotta()));
+	numberBox->AddChild(Text(tree, FText::AsNumber(holeNumber), 27, EFace::Number, Terracotta()));
 	row->AddChildToHorizontalBox(numberBox)->SetVerticalAlignment(VAlign_Center);
 	UVerticalBox* words = tree->ConstructWidget<UVerticalBox>();
 	UHorizontalBoxSlot* wordsSlot = row->AddChildToHorizontalBox(words);
@@ -107,7 +107,7 @@ void GolfUI::AddHoleRow(UWidgetTree* tree, UVerticalBox* list, const UGameInstan
 	row->AddChildToHorizontalBox(barBox)->SetVerticalAlignment(VAlign_Center);
 }
 
-UVerticalBox* GolfUI::Card(UWidgetTree* tree, const FVector2D& size, const FText& title)
+UVerticalBox* GolfUI::Card(UWidgetTree* tree, const FVector2D& size, const FText& title, EFace face)
 {
 	UCanvasPanel* canvas = tree->ConstructWidget<UCanvasPanel>();
 	tree->RootWidget = canvas;
@@ -125,7 +125,7 @@ UVerticalBox* GolfUI::Card(UWidgetTree* tree, const FVector2D& size, const FText
 	frameSlot->SetSize(size);
 	UVerticalBox* column = tree->ConstructWidget<UVerticalBox>();
 	frame->AddChild(column);
-	UVerticalBoxSlot* titleSlot = column->AddChildToVerticalBox(Text(tree, title, 38, true, Terracotta()));
+	UVerticalBoxSlot* titleSlot = column->AddChildToVerticalBox(Text(tree, title, 38, face, Terracotta()));
 	titleSlot->SetHorizontalAlignment(HAlign_Center);
 	titleSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 14.0f));
 	return column;
@@ -162,11 +162,12 @@ UHorizontalBox* GolfUI::Stars(UWidgetTree* tree, int32 halfStars, float size)
 	return row;
 }
 
-static void AddLine(UWidgetTree* tree, UVerticalBox* list, const FString& text, int32 size, const FLinearColor& color, float above)
+static UTextBlock* AddLine(UWidgetTree* tree, UVerticalBox* list, const FString& text, int32 size, const FLinearColor& color, float above)
 {
-	UTextBlock* block = GolfUI::Text(tree, FText::FromString(text), size, false, color);
+	UTextBlock* block = GolfUI::Text(tree, FText::FromString(text), size, GolfUI::EFace::News, color);
 	block->SetAutoWrapText(true);
 	list->AddChildToVerticalBox(block)->SetPadding(FMargin(0.0f, above, 0.0f, 0.0f));
+	return block;
 }
 
 void GolfUI::AddReportNotes(UWidgetTree* tree, const UGameInstance* gameInstance)
@@ -221,9 +222,11 @@ void GolfUI::AddReportNotes(UWidgetTree* tree, const UGameInstance* gameInstance
 		{
 			UHorizontalBox* head = tree->ConstructWidget<UHorizontalBox>();
 			head->AddChildToHorizontalBox(Stars(tree, FCString::Atoi(*parts[0]) * 2, 17.0f))->SetVerticalAlignment(VAlign_Center);
-			head->AddChildToHorizontalBox(Text(tree, FText::FromString(parts[1]), 14, false, SoftInk()))->SetPadding(FMargin(8.0f, 0.0f, 0.0f, 0.0f));
+			head->AddChildToHorizontalBox(Text(tree, FText::FromString(parts[1]), 14, EFace::NewsBold, SoftInk()))->SetPadding(FMargin(8.0f, 0.0f, 0.0f, 0.0f));
 			list->AddChildToVerticalBox(head)->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 0.0f));
-			AddLine(tree, list, parts[2], 16, Ink(), 0.0f);
+			FString who;   // "Dana, hole 4"
+			parts[1].Split(TEXT(","), &who, nullptr);
+			AddLine(tree, list, parts[2], 16, Ink(), 0.0f)->SetFont(Handwriting(who, 17));   // golfers fill in their own cards
 		}
 	}
 

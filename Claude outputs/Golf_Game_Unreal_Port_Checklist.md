@@ -101,7 +101,7 @@ Base classes written in `Phase5Source/` (interaction component, `IInteractable`,
 
 - [x] HUD widget (`WBP_Hud`): day, time, phase, cash. Created and added to the viewport at BeginPlay.
 - [ ] Confirm the HUD binds to delegates (no polling) and hides while a panel is open.
-- [ ] Choose new fonts (OFL or CC0 only). Pixelify Sans was chosen for pixel art and may not suit the new look.
+- [x] Choose new fonts (OFL or CC0 only). Done: all fonts were drawn for this game. Pixelify Sans was chosen for pixel art and may not suit the new look.
 - [x] Report panel (opens only during Close, closes the day).
 - [x] Application panel (two applicants, hire one, reject the other). Offers the next undecided pair, with a Decide later button (Dec 22).
 - [x] Hole unlock panel (dynamic list, buttons disabled by tier/cash), done.
@@ -380,6 +380,8 @@ Run these against each ported system. If a number doesn't match, the port is wro
 - [x] `Lvl_SystemTest`: 148 checks pass. All three saves load
 - [x] Landscape `Rough` layer is 0 under every floor, path and building, so no grass grows there. `Fairway` layer covers fairways and tees
 - [x] `SM_CartPath` and `SM_Forecourt` use full precision UVs. Without it the path lines turn into thick stripes far from the start
-- [ ] Import the picked custom fonts and swap them for Caprasimo and Nunito
+- [x] Fonts are in `Content/UI/Fonts`. In code use `GolfUI::EFace` (Headline, Place, Celebrate, Reading, Label, Number, Talk, News) or `GolfUI::Handwriting(name, size)`
+- [x] `Slate.DefaultTextShapingMethod=2` in `DefaultEngine.ini` must stay. Without it the gold marigolds and letter spacing are lost
+- [x] Tee signs use `F_SignLetters` with `M_SignLetters`. Names too long for the board shrink to fit
 
 **Check by hand:** mowing a whole fairway with each mower, the walk between holes, the office map and M map in meters, and continuing a save at an odd time like 9:22

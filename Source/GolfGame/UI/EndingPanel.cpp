@@ -19,7 +19,7 @@ TSharedRef<SWidget> UEndingPanel::RebuildWidget()
 	const UGuestSystem* guests = GetGameInstance() ? GetGameInstance()->GetSubsystem<UGuestSystem>() : nullptr;
 	if (WidgetTree && !WidgetTree->RootWidget && course && dayCycle && guests)
 	{
-		UVerticalBox* column = GolfUI::Card(WidgetTree, FVector2D(980.0, 700.0), NSLOCTEXT("Ending", "Title", "The grand reopening"));
+		UVerticalBox* column = GolfUI::Card(WidgetTree, FVector2D(980.0, 700.0), NSLOCTEXT("Ending", "Title", "The grand reopening"), GolfUI::EFace::Celebrate);
 		auto add = [column](UWidget* child, float above)
 		{
 			UVerticalBoxSlot* boxSlot = column->AddChildToVerticalBox(child);

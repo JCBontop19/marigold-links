@@ -31,11 +31,57 @@ namespace GolfUI
 		return LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/UI/Art/T_%s.T_%s"), *name, *name));
 	}
 
-	// title = the chunky display face, otherwise the plain reading face.
-	inline FSlateFontInfo Font(int32 size, bool title = false)
+	// Every font was drawn for this game. Each kind of text has its own.
+	enum class EFace : uint8
 	{
-		const TCHAR* path = title ? TEXT("/Game/UI/Fonts/F_Caprasimo.F_Caprasimo") : TEXT("/Game/UI/Fonts/F_Nunito_ExtraBold.F_Nunito_ExtraBold");
-		return FSlateFontInfo(LoadObject<UObject>(nullptr, path), size);
+		Reading,       // Meadow Text: descriptions, notes, lists
+		ReadingBold,   // the same, for text over the scenery or on dark cards
+		Headline,      // Marigold Bloom: titles, with a gold marigold on every i and j
+		Place,         // Marigold Ranch: the names of buildings and shops
+		Celebrate,     // Marigold Stripe: big banners
+		Label,         // Pennant Label: buttons
+		Number,        // Tin Numbers: money, clock, percentages
+		Talk,          // Caddie Text: what golfers are thinking
+		News,          // Porch Text: the day report and other clubhouse news
+		NewsBold
+	};
+
+	inline FSlateFontInfo Font(int32 size, EFace face)
+	{
+		const TCHAR* name = TEXT("MeadowText");
+		bool isBold = false;
+		switch (face)
+		{
+		case EFace::ReadingBold: isBold = true; break;
+		case EFace::Headline: name = TEXT("MarigoldBloom"); break;
+		case EFace::Place: name = TEXT("MarigoldRanch"); break;
+		case EFace::Celebrate: name = TEXT("MarigoldStripe"); break;
+		case EFace::Label: name = TEXT("PennantLabel"); size = FMath::RoundToInt32(size * 1.12f); break;   // it is narrow
+		case EFace::Number: name = TEXT("TinNumbers"); break;
+		case EFace::Talk: name = TEXT("CaddieText"); break;
+		case EFace::NewsBold: isBold = true;
+		case EFace::News: name = TEXT("PorchText"); break;
+		default: break;
+		}
+		return FSlateFontInfo(LoadObject<UObject>(nullptr, *FString::Printf(TEXT("/Game/UI/Fonts/F_%s.F_%s"), name, name)), size,
+			isBold ? FName(TEXT("Bold")) : FName(TEXT("Default")));
+	}
+
+	// title = the headline face, otherwise the reading face.
+	inline FSlateFontInfo Font(int32 size, bool title = false) { return Font(size, title ? EFace::Headline : EFace::Reading); }
+
+	// Everybody writes differently. The same name always gets the same handwriting.
+	inline FSlateFontInfo Handwriting(const FString& who, int32 size)
+	{
+		struct FHand { const TCHAR* name; float scale; };
+		static const FHand hands[] = { { TEXT("PencilNote"), 1.18f }, { TEXT("MarkerNote"), 1.06f }, { TEXT("TidyNote"), 1.24f }, { TEXT("BubblyNote"), 1.02f }, { TEXT("QuickNote"), 1.24f } };
+		uint32 sum = 6418;   // picked so that two applicants on the same page never match
+		for (const TCHAR letter : who)
+		{
+			sum = sum * 31 + letter;
+		}
+		const FHand& hand = hands[(sum >> 8) % UE_ARRAY_COUNT(hands)];
+		return FSlateFontInfo(LoadObject<UObject>(nullptr, *FString::Printf(TEXT("/Game/UI/Fonts/F_%s.F_%s"), hand.name, hand.name)), FMath::RoundToInt32(size * hand.scale));
 	}
 
 	inline FSlateBrush Picture(const FString& name, float size)
@@ -90,20 +136,25 @@ namespace GolfUI
 		return style;
 	}
 
-	inline UTextBlock* Text(UWidgetTree* tree, const FText& text, int32 size, bool title = false, const FLinearColor& color = Ink())
+	inline UTextBlock* Text(UWidgetTree* tree, const FText& text, int32 size, EFace face, const FLinearColor& color = Ink())
 	{
 		UTextBlock* block = tree->ConstructWidget<UTextBlock>();
 		block->SetText(text);
-		block->SetFont(Font(size, title));
+		block->SetFont(Font(size, face));
 		block->SetColorAndOpacity(FSlateColor(color));
 		return block;
+	}
+
+	inline UTextBlock* Text(UWidgetTree* tree, const FText& text, int32 size, bool title = false, const FLinearColor& color = Ink())
+	{
+		return Text(tree, text, size, title ? EFace::Headline : EFace::Reading, color);
 	}
 
 	inline UButton* Button(UWidgetTree* tree, const FText& text, const FString& kind, int32 size = 16)
 	{
 		UButton* button = tree->ConstructWidget<UButton>();
 		button->SetStyle(ButtonStyle(kind));
-		UTextBlock* label = Text(tree, text, size, false, kind == TEXT("Cream") ? Ink() : FLinearColor::White);
+		UTextBlock* label = Text(tree, text, size, EFace::Label, kind == TEXT("Cream") ? Ink() : FLinearColor::White);
 		if (UButtonSlot* buttonSlot = Cast<UButtonSlot>(button->AddChild(label)))
 		{
 			buttonSlot->SetPadding(FMargin(0.0f));

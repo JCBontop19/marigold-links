@@ -410,7 +410,7 @@ void UGolfHudWidget::RefreshGoals()
 		iconSlot->SetVerticalAlignment(VAlign_Top);
 		iconSlot->SetPadding(FMargin(0.0f, 1.0f, 8.0f, 0.0f));
 
-		UTextBlock* label = GolfUI::Text(WidgetTree, text, 15, false, isDone ? GolfUI::Hex(TEXT("B7E57C")) : GolfUI::Cream());
+		UTextBlock* label = GolfUI::Text(WidgetTree, text, 15, GolfUI::EFace::ReadingBold, isDone ? GolfUI::Hex(TEXT("B7E57C")) : GolfUI::Cream());
 		label->SetWrapTextAt(270.0f);
 		row->AddChildToHorizontalBox(label)->SetVerticalAlignment(VAlign_Center);
 		goalsList->AddChildToVerticalBox(row)->SetPadding(FMargin(0.0f, 3.0f));

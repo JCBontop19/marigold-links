@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/GolfUIStyle.h"
 
 class UEditableTextBox;
 class UGameInstance;
@@ -15,7 +16,7 @@ class UWidgetTree;
 namespace GolfUI
 {
 	// Dimmed background, a card in the middle with a title, and the column to fill. Makes it the root.
-	UVerticalBox* Card(UWidgetTree* tree, const FVector2D& size, const FText& title);
+	UVerticalBox* Card(UWidgetTree* tree, const FVector2D& size, const FText& title, EFace face = EFace::Headline);
 
 	UEditableTextBox* TextBox(UWidgetTree* tree, const FText& hint);
 
