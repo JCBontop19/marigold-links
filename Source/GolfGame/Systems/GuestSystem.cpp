@@ -222,6 +222,13 @@ static FString PickLine(std::initializer_list<const TCHAR*> lines)
 
 FString UGuestSystem::GetThought(int32 holeNumber) const
 {
+	bool isComplaint = false;
+	return GetThoughtAnd(holeNumber, isComplaint);
+}
+
+FString UGuestSystem::GetThoughtAnd(int32 holeNumber, bool& isComplaint) const
+{
+	isComplaint = false;
 	const UGameInstance* gameInstance = GetGameInstance();
 	const UCourseManager* course = GetCourse();
 	const UHazardSystem* hazards = gameInstance ? gameInstance->GetSubsystem<UHazardSystem>() : nullptr;
@@ -269,6 +276,7 @@ FString UGuestSystem::GetThought(int32 holeNumber) const
 	{
 		thoughts.Add(PickLine({ TEXT("Bit steep for what you get"), TEXT("My wallet feels light"), TEXT("I paid how much for this?") }));
 	}
+	const int32 complaints = thoughts.Num();
 	if (thoughts.Num() < 2)
 	{
 		if (fairway > 0.75f && green > 0.75f)
@@ -294,7 +302,9 @@ FString UGuestSystem::GetThought(int32 holeNumber) const
 			thoughts.Add(PickLine({ TEXT("Not bad at all"), TEXT("It is coming along"), TEXT("Nice day for it") }));
 		}
 	}
-	return thoughts[FMath::RandHelper(thoughts.Num())];
+	const int32 picked = FMath::RandHelper(thoughts.Num());
+	isComplaint = picked < complaints;
+	return thoughts[picked];
 }
 
 void UGuestSystem::FinishReport(FDayReport& report)
@@ -363,8 +373,11 @@ void UGuestSystem::FinishReport(FDayReport& report)
 		const int32 index = FMath::RandHelper(played.Num());
 		const int32 holeNumber = played[index];
 		played.RemoveAt(index);
-		const int32 stars = FMath::Clamp(FMath::RoundToInt(GetHoleSatisfaction(holeNumber) * 5.0f), 1, 5);
-		report.reviews.Add(FString::Printf(TEXT("%d|%s, hole %d|%s"), stars, names[FMath::RandHelper(names.Num())], holeNumber, *GetThought(holeNumber)));
+		// Nobody gives five stars and grumbles.
+		bool isComplaint = false;
+		const FString words = GetThoughtAnd(holeNumber, isComplaint);
+		const int32 stars = FMath::Clamp(FMath::RoundToInt(GetHoleSatisfaction(holeNumber) * 5.0f) - (isComplaint ? 1 : 0), 1, isComplaint ? 3 : 5);
+		report.reviews.Add(FString::Printf(TEXT("%d|%s, hole %d|%s"), stars, names[FMath::RandHelper(names.Num())], holeNumber, *words));
 	}
 }
 

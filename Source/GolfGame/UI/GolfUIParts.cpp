@@ -246,6 +246,18 @@ void GolfUI::AddReportNotes(UWidgetTree* tree, const UGameInstance* gameInstance
 	{
 		AddLine(tree, list, FString::Printf(TEXT("Driving range: %s"), *Dollars(report.rangeIncome).ToString()), 16, Ink(), 2.0f);
 	}
+	if (report.cartIncome > 0)
+	{
+		AddLine(tree, list, FString::Printf(TEXT("Cart rentals: %s"), *Dollars(report.cartIncome).ToString()), 16, Ink(), 2.0f);
+	}
+	if (report.snackIncome > 0)
+	{
+		AddLine(tree, list, FString::Printf(TEXT("Snack cart: %s"), *Dollars(report.snackIncome).ToString()), 16, Ink(), 2.0f);
+	}
+	if (report.snacksSold > 0)
+	{
+		AddLine(tree, list, FString::Printf(TEXT("Snacks you sold: %s (already paid)"), *Dollars(report.snacksSold).ToString()), 16, Ink(), 2.0f);
+	}
 	if (report.restoredBonus > 0)
 	{
 		AddLine(tree, list, FString::Printf(TEXT("Restoration grant: %s"), *Dollars(report.restoredBonus).ToString()), 16, Ink(), 2.0f);

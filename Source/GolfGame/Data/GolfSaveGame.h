@@ -207,6 +207,9 @@ public:
 	UPROPERTY()
 	int32 bootsLevel = 0;
 
+	UPROPERTY()
+	bool ownsSnackCart = false;
+
 	// Fuel used up per machine, so an old save starts with full tanks.
 	UPROPERTY()
 	TArray<float> fuelUsed;
@@ -242,6 +245,28 @@ public:
 
 	UPROPERTY()
 	TArray<FCourseDecor> courseDecor;
+
+	// --- ExtrasSystem ---
+	UPROPERTY()
+	int32 clubCarts = 0;
+
+	UPROPERTY()
+	int32 snacksSoldToday = 0;
+
+	UPROPERTY()
+	int32 lettersRead = 0;
+
+	UPROPERTY()
+	int32 lastLetterDay = 0;
+
+	UPROPERTY()
+	int32 bitesToday = 0;
+
+	UPROPERTY()
+	TArray<int32> fishCaught;
+
+	UPROPERTY()
+	TArray<float> fishBiggest;
 
 	// --- Small jobs ---
 	UPROPERTY()

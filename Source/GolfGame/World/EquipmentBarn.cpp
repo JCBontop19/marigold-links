@@ -29,6 +29,7 @@ FTransform AEquipmentBarn::GetSpot(EGolfMachine machine) const
 	case EGolfMachine::ProMower:    spot.X = 0.0; break;
 	case EGolfMachine::RidingMower: spot.X = isFull ? 433.0 : -58.0; break;
 	case EGolfMachine::WorkCart:    spot.X = (isFull ? 635.0 : 140.0) + 33.0; break;
+	case EGolfMachine::SnackCart:   spot.X = 985.0 + 33.0; break;   // outside, beside the barn
 	default: break;
 	}
 	return FTransform(FRotator(0.0f, 90.0f, 0.0f), spot) * GetActorTransform();

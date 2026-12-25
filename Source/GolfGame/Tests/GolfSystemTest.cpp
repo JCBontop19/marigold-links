@@ -9,6 +9,7 @@
 #include "Systems/ClubhouseSystem.h"
 #include "Systems/GuestSystem.h"
 #include "Systems/HazardSystem.h"
+#include "Systems/ExtrasSystem.h"
 #include "Systems/CourseJobsSystem.h"
 #include "World/WeatherSubsystem.h"
 #include "Systems/GardenSystem.h"
@@ -491,6 +492,30 @@ void AGolfSystemTest::RunMachineTests()
 	ExpectTrue(TEXT("Push mower is owned"), machines->IsOwned(EGolfMachine::PushMower));
 	ExpectTrue(TEXT("Walk-behind is owned at tier 1"), machines->IsOwned(EGolfMachine::WalkBehind));
 	ExpectTrue(TEXT("Riding mower is not owned at tier 1"), !machines->IsOwned(EGolfMachine::RidingMower));
+	// Club carts are bought one after another, and only as many are rented as there are takers.
+	UExtrasSystem* extras = GetGI(GetWorld())->GetSubsystem<UExtrasSystem>();
+	extras->ResetToNewGame();
+	ExpectInt(TEXT("No carts, no rentals"), 0, extras->GetRentalIncome(50));
+	ExpectTrue(TEXT("Buy a club cart"), extras->AddClubCart());
+	ExpectInt(TEXT("One cart, busy all day"), UExtrasSystem::ridesPerCart * UExtrasSystem::rentalPrice, extras->GetRentalIncome(50));
+	ExpectInt(TEXT("A quiet day rents fewer"), 2 * UExtrasSystem::rentalPrice, extras->GetRentalIncome(8));
+	for (int32 i = 1; i < UExtrasSystem::maxClubCarts; ++i)
+	{
+		extras->AddClubCart();
+	}
+	ExpectTrue(TEXT("No more than six"), !extras->AddClubCart());
+	ExpectInt(TEXT("Nobody sells snacks without a cart"), 0, extras->GetSnackIncome(50));
+	const UExtrasSystem::FCatch catchOne = extras->Catch();
+	ExpectTrue(TEXT("A fish is a sensible size"), catchOne.inches >= UExtrasSystem::fish[catchOne.kind].smallest && catchOne.inches <= UExtrasSystem::fish[catchOne.kind].biggest);
+	UGolfSaveGame* pastimes = NewObject<UGolfSaveGame>();
+	extras->WriteToSave(*pastimes);
+	extras->ResetToNewGame();
+	ExpectInt(TEXT("New game has no club carts"), 0, extras->GetClubCarts());
+	extras->ReadFromSave(*pastimes);
+	ExpectInt(TEXT("Club carts are saved"), UExtrasSystem::maxClubCarts, extras->GetClubCarts());
+	ExpectInt(TEXT("Fish are saved"), 1, extras->GetCaught(catchOne.kind));
+	extras->ResetToNewGame();
+
 	ExpectTrue(TEXT("No golf cart to start with"), !machines->IsOwned(EGolfMachine::GolfCart));
 
 	// Buying a cart: paid once, and the mower tier stays.

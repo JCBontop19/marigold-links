@@ -18,6 +18,7 @@
 #include "Data/GolfData.h"
 #include "World/ClubhouseDecorSubsystem.h"
 #include "World/RideSubsystem.h"
+#include "World/Leisure.h"
 #include "World/WeatherSubsystem.h"
 #include "World/CourseDecor.h"
 #include "Systems/GuestSystem.h"
@@ -265,6 +266,8 @@ static bool TickHud(TWeakObjectPtr<UUserWidget> weakHud, float deltaTime)
 		const FString gardenPrompt = garden->GetHudPrompt().ToString();
 		prompt = gardenPrompt.IsEmpty() ? prompt : gardenPrompt;
 	}
+	const FString fishing = AFishingDock::GetHudPrompt(world).ToString();
+	prompt = fishing.IsEmpty() ? prompt : fishing;
 	if (const URideSubsystem* ride = prompt.IsEmpty() ? world->GetSubsystem<URideSubsystem>() : nullptr)
 	{
 		prompt = ride->GetHudPrompt().ToString();

@@ -189,9 +189,10 @@ More to do with your hands.
 
 Each one opens after this many restored holes:
 
-- [ ] **2:** mailbox
-- [ ] **3:** golfers on rented carts, fishing at the pond
-- [ ] **4:** snack cart (you can drive it and sell if there is no staff), club dog and geese
+- [x] **2:** mailbox outside the clubhouse. 18 letters, some with a little money or compost in them
+- [x] **3:** golfers on rented club carts (buy up to 6, $14 a ride), fishing at the gazebo pond (rod and dock, five fish, eight bites a day)
+- [x] **4:** snack cart. Drive it yourself and press F near golfers, or hire Penny or Arlo
+- [ ] **4:** club dog and geese
 - [ ] **5:** pro shop shelves, beehives by the marigolds (fed beds give more honey)
 - [ ] **6:** outdoor patio, scorecard wall
 - [ ] **7:** hot air balloon rides. Balloons already drift over on some sunny mornings

@@ -2,6 +2,7 @@
 
 #include "Systems/CourseManager.h"
 #include "Systems/GuestSystem.h"
+#include "Systems/ExtrasSystem.h"
 #include "Systems/GardenSystem.h"
 #include "Systems/MachineSystem.h"
 #include "Data/GolfData.h"
@@ -165,6 +166,10 @@ FString UCourseManager::GetOpenedBy(int32 restored) const
 	{
 		names.Add(TEXT("the full garden catalogue"));
 	}
+	if (restored == UExtrasSystem::mailRestored)
+	{
+		names.Add(TEXT("a mailbox by the clubhouse (no charge)"));
+	}
 	if (restored == UGuestSystem::nightRestored)
 	{
 		names.Add(TEXT("night golf"));
@@ -189,6 +194,11 @@ bool UCourseManager::PurchaseEquipment(UEquipmentData* equipment)
 		garden->AddCompost(-amount);
 		AddCash(amount * UGardenSystem::sackPrice);
 		return true;
+	}
+	if (equipment && equipment->upgrade == TEXT("ClubCart"))
+	{
+		UExtrasSystem* extras = GetGameInstance()->GetSubsystem<UExtrasSystem>();   // these are bought one after another
+		return extras && extras->GetClubCarts() < UExtrasSystem::maxClubCarts && TrySpendCash(equipment->cost) && extras->AddClubCart();
 	}
 	if (equipment && !equipment->upgrade.IsNone())
 	{

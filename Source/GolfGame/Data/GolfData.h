@@ -63,6 +63,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hole")
 	TArray<FVector2D> pins;
 
+	// Where rented carts drive, in world cm: along the cart path, off it beside every shot, and back.
+	// cartStops are places in cartRoute, one for each distance along the walking path in cartShots.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hole")
+	TArray<FVector2D> cartRoute;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hole")
+	TArray<int32> cartStops;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hole")
+	TArray<float> cartShots;
+
 	// False for non-golf areas (hub/clubhouse levels): no revenue, hidden from the unlock list.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hole")
 	bool countsForRevenue = true;
@@ -133,7 +144,7 @@ public:
 	FName upgrade;
 
 	bool IsMower() const { return !IsCart() && boots == 0 && upgrade.IsNone(); }
-	bool IsCart() const { return cart == EGolfMachine::GolfCart || cart == EGolfMachine::WorkCart; }
+	bool IsCart() const { return cart == EGolfMachine::GolfCart || cart == EGolfMachine::WorkCart || cart == EGolfMachine::SnackCart; }
 };
 
 UCLASS(BlueprintType)
@@ -252,6 +263,10 @@ class GOLFGAME_API UGolfDataRegistry : public UDataAsset
 	GENERATED_BODY()
 
 public:
+	// The middle of the cart path all the way round, for the snack cart.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Registry")
+	TArray<FVector2D> cartPath;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Registry")
 	TArray<TObjectPtr<UHoleData>> holes;
 

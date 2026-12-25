@@ -37,6 +37,7 @@ namespace
 		{ TEXT("Leaf"), TEXT("4F8A34") },
 		{ TEXT("MarigoldB"), TEXT("FFC64A") },
 		{ TEXT("Shutter"), TEXT("2F7F7A") },
+		{ TEXT("SnackPaint"), TEXT("D8402C") },
 	};
 }
 
@@ -70,6 +71,10 @@ bool UMachineSystem::IsOwned(EGolfMachine machine) const
 	{
 		return ownsWorkCart;
 	}
+	if (machine == EGolfMachine::SnackCart)
+	{
+		return ownsSnackCart;
+	}
 	const UGameInstance* gameInstance = GetGameInstance();
 	const UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr;
 	return IsMower(machine) && course && static_cast<int32>(machine) <= course->GetOwnedEquipmentTier();
@@ -81,7 +86,7 @@ bool UMachineSystem::AddCart(EGolfMachine cart)
 	{
 		return false;
 	}
-	(cart == EGolfMachine::GolfCart ? ownsGolfCart : ownsWorkCart) = true;
+	(cart == EGolfMachine::GolfCart ? ownsGolfCart : cart == EGolfMachine::WorkCart ? ownsWorkCart : ownsSnackCart) = true;
 	onMachineChanged.Broadcast(cart);
 	return true;
 }
@@ -124,6 +129,7 @@ FText UMachineSystem::GetName(EGolfMachine machine)
 	case EGolfMachine::ProMower:    return NSLOCTEXT("Machines", "Pro", "pro mower");
 	case EGolfMachine::GolfCart:    return NSLOCTEXT("Machines", "Cart", "golf cart");
 	case EGolfMachine::WorkCart:    return NSLOCTEXT("Machines", "Work", "work cart");
+	case EGolfMachine::SnackCart:   return NSLOCTEXT("Machines", "Snack", "snack cart");
 	default:                        return FText::GetEmpty();
 	}
 }
@@ -270,6 +276,7 @@ void UMachineSystem::ResetToNewGame()
 	upgrades.Reset();
 	ownsGolfCart = false;
 	ownsWorkCart = false;
+	ownsSnackCart = false;
 }
 
 void UMachineSystem::WriteToSave(UGolfSaveGame& save) const
@@ -282,6 +289,7 @@ void UMachineSystem::WriteToSave(UGolfSaveGame& save) const
 	save.upgrades = upgrades;
 	save.progressVersion = 1;
 	save.ownsWorkCart = ownsWorkCart;
+	save.ownsSnackCart = ownsSnackCart;
 }
 
 void UMachineSystem::ReadFromSave(const UGolfSaveGame& save)
@@ -308,6 +316,7 @@ void UMachineSystem::ReadFromSave(const UGolfSaveGame& save)
 		}
 	}
 	ownsWorkCart = save.ownsWorkCart;
+	ownsSnackCart = save.ownsSnackCart;
 }
 
 static FAutoConsoleCommandWithWorld GolfCartsCmd(
@@ -321,5 +330,6 @@ static FAutoConsoleCommandWithWorld GolfCartsCmd(
 			machines->AddUpgrade(TEXT("Barn2"));
 			machines->AddCart(EGolfMachine::GolfCart);
 			machines->AddCart(EGolfMachine::WorkCart);
+			machines->AddCart(EGolfMachine::SnackCart);
 		}
 	}));

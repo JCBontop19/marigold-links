@@ -61,6 +61,10 @@ public:
 	// "Press E to climb off", for a few seconds after getting on.
 	FText GetHudPrompt() const;
 
+	// Somebody hired drives this one today, so it is not in its spot.
+	void SetLent(EGolfMachine machine);
+	bool IsLent(EGolfMachine machine) const { return machine != EGolfMachine::None && lent == machine; }
+
 	// Weeds pulled beside the work cart give twice the compost.
 	bool IsWorkCartNear(const FVector& location) const;
 
@@ -104,6 +108,13 @@ private:
 	void Drive(float deltaTime, ACharacter& driver, APlayerController& controller);
 	bool IsBlocked(const ACharacter& driver, float distance) const;
 	void TickTool(float deltaTime, const ACharacter* driver);
+
+	// Golfers close enough to the snack cart to buy something, whether it is parked or driven.
+	TArray<class AGuestGolfer*> FindCustomers() const;
+	void ServeCustomers();
+	int32 customers = 0;          // for the prompt, counted a few times a second
+	float customerTimer = 0.0f;
+	EGolfMachine lent = EGolfMachine::None;
 
 	UPROPERTY()
 	TObjectPtr<AEquipmentBarn> barn;

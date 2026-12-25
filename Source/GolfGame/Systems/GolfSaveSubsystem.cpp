@@ -12,6 +12,7 @@
 #include "Systems/GardenSystem.h"
 #include "Systems/GoalSystem.h"
 #include "Systems/MachineSystem.h"
+#include "Systems/ExtrasSystem.h"
 #include "Systems/CourseCoverageSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -106,6 +107,10 @@ bool UGolfSaveSubsystem::SaveToSlot(const FString& slotName)
 	{
 		menu->WriteToSave(*save);
 	}
+	if (const UExtrasSystem* extras = gameInstance->GetSubsystem<UExtrasSystem>())
+	{
+		extras->WriteToSave(*save);
+	}
 	if (const UCourseDecorSystem* decor = gameInstance->GetSubsystem<UCourseDecorSystem>())
 	{
 		decor->WriteToSave(*save);
@@ -187,6 +192,10 @@ bool UGolfSaveSubsystem::LoadFromSlot(const FString& slotName)
 	if (UMenuSystem* menu = gameInstance->GetSubsystem<UMenuSystem>())
 	{
 		menu->ReadFromSave(*save);
+	}
+	if (UExtrasSystem* extras = gameInstance->GetSubsystem<UExtrasSystem>())
+	{
+		extras->ReadFromSave(*save);
 	}
 	if (UCourseDecorSystem* decor = gameInstance->GetSubsystem<UCourseDecorSystem>())
 	{
@@ -290,6 +299,10 @@ void UGolfSaveSubsystem::StartNewGame()
 	if (UMenuSystem* menu = gameInstance->GetSubsystem<UMenuSystem>())
 	{
 		menu->ResetToNewGame();
+	}
+	if (UExtrasSystem* extras = gameInstance->GetSubsystem<UExtrasSystem>())
+	{
+		extras->ResetToNewGame();
 	}
 	if (UCourseDecorSystem* decor = gameInstance->GetSubsystem<UCourseDecorSystem>())
 	{

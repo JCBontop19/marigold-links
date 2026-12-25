@@ -24,7 +24,7 @@ class GOLFGAME_API UMachineSystem : public UGameInstanceSubsystem
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
-	static constexpr int32 machineCount = 6;
+	static constexpr int32 machineCount = 7;
 
 	// Bought, painted, moved or put away.
 	UPROPERTY(BlueprintAssignable, Category = "Machines")
@@ -50,7 +50,7 @@ public:
 	// Things you walk behind have a handle, the rest have a seat.
 	static bool IsRideOn(EGolfMachine machine) { return machine >= EGolfMachine::RidingMower && machine < EGolfMachine::None; }
 	static bool IsMower(EGolfMachine machine) { return machine <= EGolfMachine::ProMower; }
-	static bool IsCart(EGolfMachine machine) { return machine == EGolfMachine::GolfCart || machine == EGolfMachine::WorkCart; }
+	static bool IsCart(EGolfMachine machine) { return machine >= EGolfMachine::GolfCart && machine < EGolfMachine::None; }
 
 	// "riding mower", for the middle of a sentence.
 	static FText GetName(EGolfMachine machine);
@@ -150,4 +150,5 @@ private:
 	TArray<FName> upgrades;
 	bool ownsGolfCart = false;
 	bool ownsWorkCart = false;
+	bool ownsSnackCart = false;
 };

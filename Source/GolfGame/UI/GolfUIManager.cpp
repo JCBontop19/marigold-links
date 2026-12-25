@@ -1,4 +1,5 @@
 #include "UI/GolfUIManager.h"
+#include "UI/GolfPrefs.h"
 #include "UI/GolfPanelBase.h"
 #include "Blueprint/UserWidget.h"
 #include "Engine/GameInstance.h"
@@ -9,6 +10,7 @@
 #include "Systems/GardenSystem.h"
 #include "Systems/DayCycleSubsystem.h"
 #include "Systems/MachineSystem.h"
+#include "Systems/ExtrasSystem.h"
 #include "Data/GolfData.h"
 #include "UI/GolfUIStyle.h"
 #include "UI/GolfUIParts.h"
@@ -91,13 +93,25 @@ static void FillCartRow(const UUserWidget* row, const UEquipmentData* equipment,
 		canBuy = amount > 0;
 		label = canBuy ? FText::Format(NSLOCTEXT("Store", "Sell", "Sell  ${0}"), amount * UGardenSystem::sackPrice) : NSLOCTEXT("Store", "NoCompost", "No compost");
 	}
+	FText about = equipment->description;
+	if (equipment->upgrade == TEXT("ClubCart"))
+	{
+		const UExtrasSystem* extras = course->GetGameInstance()->GetSubsystem<UExtrasSystem>();
+		const int32 carts = extras ? extras->GetClubCarts() : 0;
+		about = FText::Format(NSLOCTEXT("Store", "Carts", "{0}. You have {1} of {2}"), about, carts, UExtrasSystem::maxClubCarts);
+		if (carts >= UExtrasSystem::maxClubCarts)
+		{
+			canBuy = false;
+			label = NSLOCTEXT("Store", "AllCarts", "Owned");
+		}
+	}
 	SetLabel(row, TEXT("InfoLabel"), equipment->equipmentName);
-	SetLabel(row, TEXT("RowSub"), lock.IsEmpty() ? equipment->description : lock);
+	SetLabel(row, TEXT("RowSub"), lock.IsEmpty() ? about : lock);
 	SetButtonLabel(row, TEXT("Buy"), label, canBuy);
 	EnableBuy(row, canBuy);
 	if (UImage* icon = Cast<UImage>(row->GetWidgetFromName(TEXT("RowIcon"))))
 	{
-		icon->SetBrush(GolfUI::Picture(!equipment->upgrade.IsNone() ? *(TEXT("Ico_") + equipment->upgrade.ToString()) : equipment->boots > 0 ? TEXT("Ico_Boots") : equipment->cart == EGolfMachine::GolfCart ? TEXT("Ico_GolfCart") : TEXT("Ico_WorkCart"), 64.0f));
+		icon->SetBrush(GolfUI::Picture(!equipment->upgrade.IsNone() ? *(TEXT("Ico_") + equipment->upgrade.ToString()) : equipment->boots > 0 ? TEXT("Ico_Boots") : equipment->cart == EGolfMachine::GolfCart ? TEXT("Ico_GolfCart") : equipment->cart == EGolfMachine::SnackCart ? TEXT("Ico_SnackCart") : TEXT("Ico_WorkCart"), 64.0f));
 	}
 }
 
@@ -113,7 +127,7 @@ static void FillEquipmentRow(const UUserWidget* row, const UEquipmentData* equip
 	const FText lock = isOwned ? FText::GetEmpty() : course->GetLockReason(equipment);
 	const bool canBuy = !isOwned && lock.IsEmpty() && course->GetPlayerCash() >= equipment->cost;
 	SetLabel(row, TEXT("RowSub"), !lock.IsEmpty() ? lock : FText::FromString(equipment->tier == 0
-		? FString(TEXT("Where every greenkeeper starts")) : FString::Printf(TEXT("Cuts %.1f m wide and brings grass back faster"), equipment->cutRadiusCm * 0.02f)));
+		? FString(TEXT("Where every greenkeeper starts")) : FString::Printf(TEXT("Cuts %.1f %s wide, grass heals faster"), equipment->cutRadiusCm * (FGolfPrefs::Get().useMeters ? 0.02f : 0.02f / 0.9144f), FGolfPrefs::Get().useMeters ? TEXT("meters") : TEXT("yards"))));
 	SetButtonLabel(row, TEXT("Buy"), isOwned ? FText::FromString(TEXT("Owned")) : !lock.IsEmpty() ? NSLOCTEXT("Store", "Locked", "Locked")
 		: PriceLabel(TEXT("Buy"), equipment->cost, course->GetPlayerCash()), canBuy);
 	EnableBuy(row, canBuy);

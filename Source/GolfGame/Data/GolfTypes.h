@@ -17,7 +17,8 @@ enum class EStaffRole : uint8
 	ProShop UMETA(DisplayName = "Shop clerk"),
 	Instructor UMETA(DisplayName = "Course pro"),
 	Cook,
-	Bartender
+	Bartender,
+	SnackCart UMETA(DisplayName = "Snack cart")
 };
 
 // Everything that is parked in the barn. The first four match the mower tiers 0-3.
@@ -30,6 +31,7 @@ enum class EGolfMachine : uint8
 	ProMower,
 	GolfCart,
 	WorkCart,
+	SnackCart,
 	None
 };
 
@@ -211,6 +213,17 @@ struct GOLFGAME_API FDayReport
 	// Buckets of balls at the driving range (already in net).
 	UPROPERTY(BlueprintReadOnly, Category = "Report")
 	int32 rangeIncome = 0;
+
+	// Club carts golfers rented, and what somebody hired for the snack cart sold (both already in net).
+	UPROPERTY(BlueprintReadOnly, Category = "Report")
+	int32 cartIncome = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Report")
+	int32 snackIncome = 0;
+
+	// Snacks the player sold. Paid on the spot, so not in net.
+	UPROPERTY(BlueprintReadOnly, Category = "Report")
+	int32 snacksSold = 0;
 
 	// What golfers wrote, and what happened with the staff and the holes.
 	UPROPERTY(BlueprintReadOnly, Category = "Report")

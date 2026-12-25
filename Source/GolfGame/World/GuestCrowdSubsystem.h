@@ -39,6 +39,14 @@ private:
 
 	void SpawnGroup(FRoute& route, float secondsPerGuest);
 
+	// A pair in a rented cart, if one is free. False if they have to walk.
+	bool SpawnRiders(AGolferPath* path, UClass* golferClass);
+	TArray<TWeakObjectPtr<class AClubCart>> carts;
+
+	// Whoever was hired for the snack cart drives it while the course is open.
+	void RefreshSnackCart(bool isOpen);
+	TWeakObjectPtr<class AClubCart> snackCart;
+
 	// Everybody on the payroll who is working today is somewhere to be seen.
 	void RefreshStaff(bool isWorkday);
 
@@ -63,6 +71,7 @@ private:
 		TWeakObjectPtr<AGuestGolfer> person;
 	};
 	TArray<FWorker> workers;
+	int32 crowdDay = -1;
 	float staffTimer = 0.0f;
 
 	TArray<FRoute> routes;

@@ -21,7 +21,7 @@ namespace
 	constexpr float shyDistance = 480.0f;
 	constexpr float farAway = 6500.0f;
 
-	const TCHAR* kinds[] = { TEXT("Goldfinch"), TEXT("Robin"), TEXT("Bluebird") };
+	const TCHAR* birdKinds[] = { TEXT("Goldfinch"), TEXT("Robin"), TEXT("Bluebird") };
 
 	UStaticMesh* LoadBird(const TCHAR* kind, const TCHAR* part)
 	{
@@ -52,7 +52,7 @@ ABird::ABird()
 
 void ABird::Setup(int32 inKind)
 {
-	const TCHAR* kind = kinds[FMath::Clamp(inKind, 0, static_cast<int32>(UE_ARRAY_COUNT(kinds)) - 1)];
+	const TCHAR* kind = birdKinds[FMath::Clamp(inKind, 0, static_cast<int32>(UE_ARRAY_COUNT(birdKinds)) - 1)];
 	sitting = LoadBird(kind, TEXT(""));
 	flying = LoadBird(kind, TEXT("_Fly"));
 	for (UStaticMeshComponent* wing : wings)
@@ -254,7 +254,7 @@ void UBirdSubsystem::AddBird(const FVector& player, const FVector& ahead)
 	const FVector from = spot + ahead.RotateAngleAxis(FMath::FRandRange(-60.0f, 60.0f), FVector::UpVector) * 4200.0 + FVector(0.0, 0.0, 1700.0);
 	if (ABird* bird = GetWorld()->SpawnActor<ABird>(from, FRotator::ZeroRotator, params))
 	{
-		bird->Setup(FMath::RandHelper(static_cast<int32>(UE_ARRAY_COUNT(kinds))));
+		bird->Setup(FMath::RandHelper(static_cast<int32>(UE_ARRAY_COUNT(birdKinds))));
 		bird->SetOnBath(isBath);
 		bird->FlyTo(from, spot, false);
 		birds.Add(bird);

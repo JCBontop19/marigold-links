@@ -5,6 +5,7 @@
 #include "Systems/CourseManager.h"
 #include "Systems/StaffSystem.h"
 #include "Systems/GuestSystem.h"
+#include "Systems/ExtrasSystem.h"
 #include "Systems/ClubhouseSystem.h"
 #include "Data/GolfData.h"
 #include "Systems/HazardSystem.h"
@@ -165,6 +166,10 @@ void UDayCycleSubsystem::RunCloseProcessing()
 	report.day = currentDay;
 	report.guests = guestResult.guests;
 	guestSystem->FinishReport(report);
+	if (UExtrasSystem* extras = gameInstance->GetSubsystem<UExtrasSystem>())
+	{
+		extras->FinishReport(report);
+	}
 	for (const int32 holeNumber : restored)
 	{
 		report.restoredBonus += UCourseManager::restoredReward;
@@ -178,7 +183,7 @@ void UDayCycleSubsystem::RunCloseProcessing()
 	}
 	staff->FinishDay(report.news);
 
-	const int32 net = revenue + clubhouseIncome + serviceIncome + report.memberDues + report.rangeIncome + report.restoredBonus + report.tournamentPrize
+	const int32 net = revenue + clubhouseIncome + serviceIncome + report.memberDues + report.rangeIncome + report.cartIncome + report.snackIncome + report.restoredBonus + report.tournamentPrize
 		- wages - report.runningCosts + goalBonus;
 	course->AddCash(net);
 	report.revenue = revenue;
@@ -238,6 +243,10 @@ bool UDayCycleSubsystem::CloseOutDay()
 		if (UCourseJobsSystem* jobs = gameInstance->GetSubsystem<UCourseJobsSystem>())
 		{
 			jobs->StartNewDay();
+		}
+		if (UExtrasSystem* extras = gameInstance->GetSubsystem<UExtrasSystem>())
+		{
+			extras->StartDay();
 		}
 		if (UGardenSystem* garden = gameInstance->GetSubsystem<UGardenSystem>())
 		{

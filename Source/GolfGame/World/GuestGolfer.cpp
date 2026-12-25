@@ -68,7 +68,7 @@ void AGuestGolfer::BeginPlay()
 	Super::BeginPlay();
 	person->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Models/People/SK_Person.SK_Person"), nullptr, LOAD_NoWarn | LOAD_Quiet));
 	person->SetAnimInstanceClass(UPersonAnim::StaticClass());
-	static const TCHAR* names[] = { TEXT("Swing"), TEXT("Putt"), TEXT("Walk"), TEXT("Idle"), TEXT("Hips"), TEXT("Cheer"), TEXT("Sad"), TEXT("Rake"), TEXT("Carry"), TEXT("Push") };
+	static const TCHAR* names[] = { TEXT("Swing"), TEXT("Putt"), TEXT("Walk"), TEXT("Idle"), TEXT("Hips"), TEXT("Cheer"), TEXT("Sad"), TEXT("Rake"), TEXT("Carry"), TEXT("Push"), TEXT("Sit"), TEXT("Drive") };
 	static_assert(UE_ARRAY_COUNT(names) == static_cast<int32>(EMove::Count));
 	for (const TCHAR* name : names)
 	{
@@ -343,6 +343,172 @@ void AGuestGolfer::StartPractice(const FVector& ballSpot, const FVector& target,
 	Stand();
 }
 
+// ---------------------------------------------------------------- Riding
+
+void AGuestGolfer::StartRide(AActor* cart, const FVector& inSeat, bool isDriver, AGolferPath* inPath, const TArray<float>& shots, float sideOffsetCm)
+{
+	cartActor = cart;
+	seat = inSeat;
+	isDriving = isDriver;
+	path = inPath;
+	pathLength = inPath && inPath->GetSpline() ? inPath->GetSpline()->GetSplineLength() : 0.0f;
+	stops = shots;
+	sideOffset = sideOffsetCm;
+	Dress(FMath::Rand(), false);
+	TakeSeat();
+}
+
+void AGuestGolfer::StartDriving(AActor* cart, const FVector& inSeat, const FString& staffName)
+{
+	isWorker = true;
+	cartActor = cart;
+	seat = inSeat;
+	isDriving = true;
+	Dress(GetTypeHash(staffName), true);
+	TakeSeat();
+}
+
+void AGuestGolfer::TakeSeat()
+{
+	ride = ERide::Seated;
+	Hold(NAME_None, false);
+	Play(isDriving ? EMove::Drive : EMove::Sit, 0.35f);
+	if (AActor* cart = cartActor.Get())
+	{
+		AttachToActor(cart, FAttachmentTransformRules(EAttachmentRule::KeepWorld, EAttachmentRule::KeepWorld, EAttachmentRule::KeepWorld, false));
+		SetActorRelativeLocation(seat);
+		SetActorRelativeRotation(FRotator::ZeroRotator);
+	}
+}
+
+void AGuestGolfer::HopOut(int32 shot)
+{
+	if (ride != ERide::Seated || !stops.IsValidIndex(shot) || !path.IsValid() || isHurrying)
+	{
+		return;
+	}
+	nextStop = shot;
+	distance = stops[shot];
+	ride = ERide::ToBall;
+	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	SetActorRotation(FRotator(0.0, GetActorRotation().Yaw, 0.0));
+	AddActorWorldOffset(GetActorRightVector() * (isDriving ? -85.0 : 85.0));
+	smoothZ = groundZ = static_cast<float>(GetActorLocation().Z);
+	hasGround = true;
+	groundTimer = 0.0f;
+	waitTime = isDriving ? 0.0f : 4.2f;   // the driver plays first
+	Hold(nextStop == stops.Num() - 1 ? TEXT("Putter") : TEXT("Iron"), false);
+}
+
+bool AGuestGolfer::WalkTo(const FVector& target, float deltaTime)
+{
+	FVector here = GetActorLocation();
+	const FVector offset = (target - here) * FVector(1.0, 1.0, 0.0);
+	const double left = offset.Size();
+	const float speed = walkSpeedCm * (isHurrying ? 1.6f : 1.1f);
+	const double step = FMath::Min(left, static_cast<double>(speed * deltaTime));
+	here += offset.GetSafeNormal() * step;
+	groundTimer -= deltaTime;
+	if (groundTimer <= 0.0f)
+	{
+		groundTimer = 0.12f;
+		FindGround(GetWorld(), here, groundZ);
+	}
+	smoothZ = FMath::FInterpTo(smoothZ, groundZ, deltaTime, 10.0f);
+	here.Z = smoothZ;
+	SetActorLocation(here);
+	if (left > 25.0)
+	{
+		SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0.0, offset.Rotation().Yaw, 0.0), deltaTime, 7.0f));
+	}
+	Play(EMove::Walk, 0.3f);
+	walkRate = speed / walkCmPerSecond;
+	return left - step < 6.0;
+}
+
+void AGuestGolfer::TickRide(float deltaTime)
+{
+	const AActor* cart = cartActor.Get();
+	if (!cart)
+	{
+		Destroy();
+		return;
+	}
+	if (ride == ERide::Seated)
+	{
+		return;
+	}
+	if (isHurrying && ride != ERide::ToCart)
+	{
+		swingTime = -1.0f;
+		ride = ERide::ToCart;
+	}
+	const USplineComponent* spline = path.IsValid() ? path->GetSpline() : nullptr;
+	const bool isPutt = nextStop == stops.Num() - 1;
+	if (ride == ERide::ToBall && spline)
+	{
+		const FVector direction = spline->GetDirectionAtDistanceAlongSpline(distance, ESplineCoordinateSpace::World).GetSafeNormal2D();
+		const FVector spot = spline->GetLocationAtDistanceAlongSpline(distance, ESplineCoordinateSpace::World) + FVector(-direction.Y, direction.X, 0.0) * sideOffset;
+		if (WalkTo(spot, deltaTime))
+		{
+			ride = ERide::Playing;
+		}
+	}
+	else if (ride == ERide::Playing && swingTime >= 0.0f)
+	{
+		const UCourseManager* course = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCourseManager>() : nullptr;
+		const UHoleData* hole = course && path.IsValid() ? course->GetHoleData(path->holeNumber) : nullptr;
+		if (TickSwing(deltaTime, isPutt, nextStop == 0 && hole && hole->par >= 4))
+		{
+			waitTime = FMath::FRandRange(0.8f, 1.6f);
+			standTime = 0.0f;
+			React();
+			SayThought();
+			ride = ERide::ToCart;
+		}
+		PlaceOnPath(deltaTime);
+	}
+	else if (ride == ERide::Playing)
+	{
+		waitTime -= deltaTime;
+		Stand();
+		PlaceOnPath(deltaTime);
+		if (waitTime <= 0.0f)
+		{
+			BeginSwing(isPutt);
+		}
+	}
+	else if (waitTime > 0.0f && !isHurrying)
+	{
+		waitTime -= deltaTime;   // watch it land first
+		standTime -= deltaTime;
+		if (standTime <= 0.0f)
+		{
+			Stand();
+		}
+	}
+	else
+	{
+		const FVector door = cart->GetActorTransform().TransformPosition(seat + FVector(0.0, isDriving ? -85.0 : 85.0, 0.0));
+		if (WalkTo(door, deltaTime))
+		{
+			TakeSeat();
+		}
+	}
+}
+
+int32 AGuestGolfer::BuySnack()
+{
+	if (!WantsSnack())
+	{
+		return 0;
+	}
+	hasSnack = true;
+	static const TCHAR* thanks[] = { TEXT("Oh, a lemonade! Perfect"), TEXT("One pink cone, please"), TEXT("You read my mind"), TEXT("Cookies! Best hole so far"), TEXT("I was hoping you would come by"), TEXT("Keep the change") };
+	Say((regularName.IsEmpty() ? FString() : regularName + TEXT(": ")) + thanks[FMath::RandHelper(UE_ARRAY_COUNT(thanks))]);
+	return FMath::RandRange(5, 9);
+}
+
 void AGuestGolfer::TickPractice(float deltaTime)
 {
 	practiceLeft -= deltaTime;
@@ -571,12 +737,22 @@ void AGuestGolfer::SayThought()
 	{
 		return;
 	}
+	Say((regularName.IsEmpty() ? FString() : regularName + TEXT(": ")) + guests->GetThought(route->holeNumber));
+}
+
+void AGuestGolfer::Say(const FString& line)
+{
+	if (bubble)
+	{
+		bubble->DestroyComponent();
+		bubble = nullptr;
+	}
 	UThoughtBubble* words = CreateWidget<UThoughtBubble>(GetGameInstance(), UThoughtBubble::StaticClass());
 	if (!words)
 	{
 		return;
 	}
-	words->thought = (regularName.IsEmpty() ? FString() : regularName + TEXT(": ")) + guests->GetThought(route->holeNumber);
+	words->thought = line;
 	bubble = NewObject<UWidgetComponent>(this);
 	bubble->SetupAttachment(GetRootComponent());
 	bubble->SetRelativeLocation(FVector(0.0, 0.0, 205.0));
@@ -593,7 +769,21 @@ void AGuestGolfer::Tick(float deltaTime)
 {
 	Super::Tick(deltaTime);
 	walkRate = 1.0f;
-	if (isWorker)
+	if (bubble)
+	{
+		bubbleTime -= deltaTime;
+		if (bubbleTime <= 0.0f)
+		{
+			bubble->DestroyComponent();
+			bubble = nullptr;
+		}
+	}
+	if (ride != ERide::None)
+	{
+		TickBall(deltaTime);
+		TickRide(deltaTime);
+	}
+	else if (isWorker)
 	{
 		TickWork(deltaTime);
 	}
@@ -620,16 +810,6 @@ void AGuestGolfer::Tick(float deltaTime)
 
 void AGuestGolfer::TickRound(float deltaTime)
 {
-	if (bubble)
-	{
-		bubbleTime -= deltaTime;
-		if (bubbleTime <= 0.0f)
-		{
-			bubble->DestroyComponent();
-			bubble = nullptr;
-		}
-	}
-
 	if (isHurrying)
 	{
 		swingTime = -1.0f;

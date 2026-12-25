@@ -3,6 +3,10 @@
 #include "World/GuestCrowdSubsystem.h"
 #include "World/GolferPath.h"
 #include "World/GuestGolfer.h"
+#include "World/ClubCart.h"
+#include "World/RideSubsystem.h"
+#include "Systems/ExtrasSystem.h"
+#include "Systems/MachineSystem.h"
 #include "Data/GolfSettings.h"
 #include "Systems/CourseManager.h"
 #include "Systems/DayCycleSubsystem.h"
@@ -61,11 +65,34 @@ void UGuestCrowdSubsystem::Tick(float deltaTime)
 
 	golfers.RemoveAll([](const TWeakObjectPtr<AGuestGolfer>& golfer) { return !golfer.IsValid(); });
 
+	// A new day starts with an empty course, also when the evening was skipped.
+	if (dayCycle->GetCurrentDay() != crowdDay)
+	{
+		crowdDay = dayCycle->GetCurrentDay();
+		for (const TWeakObjectPtr<AClubCart>& cart : carts)
+		{
+			if (cart.IsValid())
+			{
+				cart->Destroy();
+			}
+		}
+		for (const TWeakObjectPtr<AGuestGolfer>& golfer : golfers)
+		{
+			if (golfer.IsValid())
+			{
+				golfer->Destroy();
+			}
+		}
+		carts.Reset();
+		golfers.Reset();
+	}
+
 	staffTimer -= deltaTime;
 	if (staffTimer <= 0.0f)
 	{
 		staffTimer = 1.5f;
 		RefreshStaff(dayCycle->GetCurrentPhase() != EDayPhase::Close);
+		RefreshSnackCart(dayCycle->GetCurrentPhase() == EDayPhase::OpenHours);
 	}
 
 	const bool isOpen = dayCycle->GetCurrentPhase() == EDayPhase::OpenHours;
@@ -84,6 +111,13 @@ void UGuestCrowdSubsystem::Tick(float deltaTime)
 			for (const TWeakObjectPtr<AGuestGolfer>& golfer : golfers)
 			{
 				golfer->HurryUp();
+			}
+			for (const TWeakObjectPtr<AClubCart>& cart : carts)
+			{
+				if (cart.IsValid())
+				{
+					cart->HurryUp();
+				}
 			}
 			for (const FPracticeSpot& spot : practiceSpots)
 			{
@@ -221,6 +255,10 @@ void UGuestCrowdSubsystem::RefreshStaff(bool isWorkday)
 			continue;
 		}
 		AGuestGolfer* person = nullptr;
+		if (data->role == EStaffRole::SnackCart)
+		{
+			continue;   // see RefreshSnackCart
+		}
 		if (data->role == EStaffRole::Groundskeeper)
 		{
 			const FRoute* route = routes.FindByPredicate([&state](const FRoute& other) { return other.path.IsValid() && other.path->holeNumber == state.assignedHoleNumber; });
@@ -258,9 +296,100 @@ void UGuestCrowdSubsystem::RefreshStaff(bool isWorkday)
 	}
 }
 
+bool UGuestCrowdSubsystem::SpawnRiders(AGolferPath* path, UClass* golferClass)
+{
+	carts.RemoveAll([](const TWeakObjectPtr<AClubCart>& cart) { return !cart.IsValid(); });
+	const UGameInstance* gameInstance = GetWorld()->GetGameInstance();
+	const UExtrasSystem* extras = gameInstance->GetSubsystem<UExtrasSystem>();
+	const UHoleData* hole = gameInstance->GetSubsystem<UCourseManager>()->GetHoleData(path->holeNumber);
+	const int32 holeNumber = path->holeNumber;
+	if (!extras || !hole || carts.Num() >= extras->GetClubCarts() || hole->cartRoute.Num() < 3
+		|| carts.ContainsByPredicate([holeNumber](const TWeakObjectPtr<AClubCart>& cart) { return cart->GetHole() == holeNumber; }))
+	{
+		return false;
+	}
+	const APlayerController* controller = GetWorld()->GetFirstPlayerController();
+	const APawn* player = controller ? controller->GetPawn() : nullptr;
+	const FVector start(hole->cartRoute[0].X, hole->cartRoute[0].Y, 0.0);
+	if (player && FVector::DistSquared2D(player->GetActorLocation(), start) < FMath::Square(1800.0))
+	{
+		return false;   // not out of thin air in front of the player
+	}
+	FActorSpawnParameters params;
+	params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AClubCart* cart = GetWorld()->SpawnActor<AClubCart>(AClubCart::StaticClass(), FTransform(start), params);
+	static const int32 cartPaints[] = { 0, 7, 4, 1, 5, 3 };   // every club cart its own color
+	if (!cart || !cart->StartRentals(*hole, path, golferClass, cartPaints[carts.Num() % UE_ARRAY_COUNT(cartPaints)]))
+	{
+		if (cart)
+		{
+			cart->Destroy();
+		}
+		return false;
+	}
+	carts.Add(cart);
+	golfers.Append(cart->GetRiders());
+	return true;
+}
+
+void UGuestCrowdSubsystem::RefreshSnackCart(bool isOpen)
+{
+	UWorld* world = GetWorld();
+	const UGameInstance* gameInstance = world->GetGameInstance();
+	const UStaffSystem* staff = gameInstance->GetSubsystem<UStaffSystem>();
+	const UMachineSystem* machines = gameInstance->GetSubsystem<UMachineSystem>();
+	URideSubsystem* ride = world->GetSubsystem<URideSubsystem>();
+	const UGolfSettings* settings = GetDefault<UGolfSettings>();
+	const UGolfDataRegistry* registry = settings ? settings->dataRegistry.LoadSynchronous() : nullptr;
+	UClass* personClass = settings ? settings->golferClass.LoadSynchronous() : nullptr;
+	if (!staff || !machines || !ride || !registry || !personClass || !ride->HasBarn())
+	{
+		return;
+	}
+	const FStaffState* seller = staff->roster.FindByPredicate([](const FStaffState& state) { return state.staffData && !state.isOffToday && state.staffData->role == EStaffRole::SnackCart; });
+	const bool isWanted = isOpen && seller && machines->IsOwned(EGolfMachine::SnackCart);
+	if (snackCart.IsValid())
+	{
+		if (!isWanted)
+		{
+			snackCart->Destroy();
+			ride->SetLent(EGolfMachine::None);
+		}
+		return;
+	}
+	// The player keeps it for as long as they have it out.
+	if (!isWanted || ride->GetMachineInUse() == EGolfMachine::SnackCart || machines->GetState(EGolfMachine::SnackCart).isParkedOut || registry->cartPath.Num() < 3)
+	{
+		return;
+	}
+	TArray<FVector2D> tees;
+	for (const UHoleData* hole : registry->holes)
+	{
+		if (hole && hole->countsForRevenue && hole->cartRoute.IsValidIndex(hole->cartStops.Num() > 0 ? hole->cartStops[0] : -1))
+		{
+			tees.Add(hole->cartRoute[hole->cartStops[0]]);
+		}
+	}
+	FActorSpawnParameters params;
+	params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector start(registry->cartPath[0].X, registry->cartPath[0].Y, 0.0);
+	if (AClubCart* cart = world->SpawnActor<AClubCart>(AClubCart::StaticClass(), FTransform(start), params))
+	{
+		if (cart->StartSnackRound(registry->cartPath, tees, personClass, seller->staffData->staffName.ToString()))
+		{
+			snackCart = cart;
+			ride->SetLent(EGolfMachine::SnackCart);
+		}
+		else
+		{
+			cart->Destroy();
+		}
+	}
+}
+
 void UGuestCrowdSubsystem::SpawnGroup(FRoute& route, float secondsPerGuest)
 {
-	const int32 groupSize = FMath::RandRange(1, 3);
+	int32 groupSize = FMath::RandRange(1, 3);
 	route.timer = FMath::Max(8.0f, secondsPerGuest * groupSize);
 
 	const UGolfSettings* settings = GetDefault<UGolfSettings>();
@@ -268,6 +397,12 @@ void UGuestCrowdSubsystem::SpawnGroup(FRoute& route, float secondsPerGuest)
 	AGolferPath* path = route.path.Get();
 	if (!golferClass || !path)
 	{
+		return;
+	}
+
+	if (golfers.Num() + 2 <= maxGolfers && FMath::FRand() < UExtrasSystem::rideShare && SpawnRiders(path, golferClass))
+	{
+		route.timer = FMath::Max(20.0f, secondsPerGuest * 2.0f);
 		return;
 	}
 

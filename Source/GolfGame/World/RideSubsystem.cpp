@@ -5,11 +5,13 @@
 #include "UI/StaffBoardPanel.h"
 #include "World/CourseDecor.h"
 #include "World/EquipmentBarn.h"
+#include "World/GuestGolfer.h"
 #include "World/MachineModel.h"
 #include "World/MowerModelComponent.h"
 #include "World/ParkedMachine.h"
 #include "Systems/CourseManager.h"
 #include "Systems/DayCycleSubsystem.h"
+#include "Systems/ExtrasSystem.h"
 #include "Systems/GardenSystem.h"
 #include "Systems/GolfAudioSubsystem.h"
 #include "Systems/GolfSaveSubsystem.h"
@@ -48,6 +50,7 @@ namespace
 		case EGolfMachine::RidingMower: return { 1.0f, 700.0f, 88.0f, 0.45f };
 		case EGolfMachine::ProMower:    return { 1.0f, 600.0f, 78.0f, 0.40f };
 		case EGolfMachine::WorkCart:    return { 1.8f, 480.0f, 70.0f, 0.0f };
+		case EGolfMachine::SnackCart:   return { 1.9f, 480.0f, 72.0f, 0.0f };
 		default:                        return { 2.4f, 620.0f, 76.0f, 0.0f };
 		}
 	}
@@ -195,6 +198,10 @@ FText URideSubsystem::GetHudPrompt() const
 	{
 		return NSLOCTEXT("Machines", "NoFuel", "Out of fuel. Fill up at the can by the barn");
 	}
+	if (customers > 0)
+	{
+		return FText::Format(NSLOCTEXT("Machines", "Serve", "F   Sell snacks to {0} {0}|plural(one=golfer,other=golfers)"), customers);
+	}
 	if (!IsHolding() || sinceTaken > 5.0f)
 	{
 		return FText::GetEmpty();
@@ -295,7 +302,7 @@ void URideSubsystem::RemoveParked(EGolfMachine machine)
 void URideSubsystem::ShowParked(EGolfMachine machine)
 {
 	const UMachineSystem* machines = GetMachines();
-	if (!barn || !machines || machine == inUse || !machines->IsOwned(machine))
+	if (!barn || !machines || machine == inUse || machine == lent || !machines->IsOwned(machine))
 	{
 		return;
 	}
@@ -317,6 +324,63 @@ void URideSubsystem::ShowParked(EGolfMachine machine)
 		actor->Setup(machine, state.paint, state.pattern);
 		parked.Add(actor);
 	}
+}
+
+void URideSubsystem::SetLent(EGolfMachine machine)
+{
+	const EGolfMachine back = lent;
+	lent = machine;
+	RemoveParked(machine);
+	RemoveParked(back);
+	if (back != EGolfMachine::None)
+	{
+		ShowParked(back);
+	}
+}
+
+TArray<AGuestGolfer*> URideSubsystem::FindCustomers() const
+{
+	TArray<AGuestGolfer*> found;
+	const ACharacter* driver = GetDriver();
+	if (!driver)
+	{
+		return found;
+	}
+	FVector cart = driver->GetActorLocation();
+	if (inUse != EGolfMachine::SnackCart)
+	{
+		// On foot it works from right beside the parked cart.
+		const TObjectPtr<AParkedMachine>* standing = parked.FindByPredicate([](const TObjectPtr<AParkedMachine>& machine) { return machine && machine->GetMachine() == EGolfMachine::SnackCart; });
+		if (IsHolding() || !standing || FVector::DistSquared2D((*standing)->GetActorLocation(), cart) > FMath::Square(420.0))
+		{
+			return found;
+		}
+		cart = (*standing)->GetActorLocation();
+	}
+	for (TActorIterator<AGuestGolfer> it(GetWorld()); it; ++it)
+	{
+		if (it->WantsSnack() && FVector::DistSquared(it->GetActorLocation(), cart) < FMath::Square(1300.0))
+		{
+			found.Add(*it);
+		}
+	}
+	return found;
+}
+
+void URideSubsystem::ServeCustomers()
+{
+	int32 total = 0;
+	for (AGuestGolfer* golfer : FindCustomers())
+	{
+		total += golfer->BuySnack();
+	}
+	if (total > 0)
+	{
+		GetWorld()->GetGameInstance()->GetSubsystem<UExtrasSystem>()->SellSnacks(total);
+		UGolfAudioSubsystem::Play(this, TEXT("shop_bell"), 0.7f, 0.03f);
+		UGolfAudioSubsystem::Play(this, TEXT("cash_gain"), 0.6f, 0.03f);
+	}
+	customers = 0;
 }
 
 void URideSubsystem::HandleMachineChanged(EGolfMachine machine)
@@ -558,6 +622,16 @@ void URideSubsystem::Tick(float deltaTime)
 			ui->ShowPanel(UStaffBoardPanel::StaticClass(), nullptr);
 		}
 		return;
+	}
+	customerTimer -= deltaTime;
+	if (customerTimer <= 0.0f)
+	{
+		customerTimer = 0.25f;
+		customers = FindCustomers().Num();
+	}
+	if (customers > 0 && controller->WasInputKeyJustPressed(EKeys::F))
+	{
+		ServeCustomers();
 	}
 	if (!IsHolding())
 	{

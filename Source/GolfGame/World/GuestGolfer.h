@@ -39,6 +39,20 @@ public:
 	// ballSpot is where the ball lies, target is what they aim at.
 	void StartPractice(const FVector& ballSpot, const FVector& target, bool isPutting, float seconds);
 
+	// Rides in a rented cart. shots are distances along the path where the ball lies.
+	void StartRide(AActor* cart, const FVector& inSeat, bool isDriver, AGolferPath* inPath, const TArray<float>& shots, float sideOffsetCm);
+
+	// The cart has stopped beside this shot: walk over, play it, and come back.
+	void HopOut(int32 shot);
+	bool IsSeated() const { return ride == ERide::Seated; }
+
+	// Drives the snack cart.
+	void StartDriving(AActor* cart, const FVector& inSeat, const FString& staffName);
+
+	// Guests only, once a round. Returns what they paid, 0 if they already have something.
+	int32 BuySnack();
+	bool WantsSnack() const { return !isWorker && !hasSnack && swingTime < 0.0f; }
+
 	// The course has closed: stop playing and walk off quickly.
 	void HurryUp() { isHurrying = true; }
 
@@ -59,7 +73,8 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
-	enum class EMove : uint8 { Swing, Putt, Walk, Idle, Hips, Cheer, Sad, Rake, Carry, Push, Count };
+	enum class EMove : uint8 { Swing, Putt, Walk, Idle, Hips, Cheer, Sad, Rake, Carry, Push, Sit, Drive, Count };
+	enum class ERide : uint8 { None, Seated, ToBall, Playing, ToCart };
 
 	void Play(EMove move, float fadeSeconds = 0.3f);
 	void Stand();   // one of the two ways to stand around
@@ -77,6 +92,9 @@ private:
 	void SetDownBag();
 
 	void TickRound(float deltaTime);
+	void TickRide(float deltaTime);
+	bool WalkTo(const FVector& target, float deltaTime);   // true once there
+	void TakeSeat();
 	void TickWork(float deltaTime);
 	void TickPractice(float deltaTime);
 
@@ -87,6 +105,7 @@ private:
 
 	// Says something about the hole, when the player is close enough to read it.
 	void SayThought();
+	void Say(const FString& words);
 
 	// The ball leaves the club and lands near the next stop (a setting turns this off).
 	void ShowBall(bool isPutt);
@@ -131,6 +150,12 @@ private:
 	FName heldItem;
 	bool hasBag = false;
 	bool isPracticing = false;
+
+	ERide ride = ERide::None;
+	bool isDriving = false;
+	bool hasSnack = false;
+	FVector seat = FVector::ZeroVector;
+	TWeakObjectPtr<AActor> cartActor;
 	bool isPuttPractice = false;
 	float practiceLeft = 0.0f;
 	FVector aim = FVector::ZeroVector;

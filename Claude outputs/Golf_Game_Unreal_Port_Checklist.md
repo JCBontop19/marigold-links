@@ -393,3 +393,14 @@ Run these against each ported system. If a number doesn't match, the port is wro
 - [x] 60 fps with 25 people on the course
 
 **Check by hand:** mowing a whole fairway with each mower, the walk between holes, the office map and M map in meters, and continuing a save at an odd time like 9:22
+
+### Carts, snacks, mail and fishing (Dec 25, evening)
+
+- [x] `Systems/ExtrasSystem`: club carts, snack sales, letters and fish, saved with the game. Prices and limits are at the top of the header
+- [x] `World/ClubCart`: a cart somebody else drives. Routes are in the hole data (`cartRoute`, `cartStops`, `cartShots`) and the whole path loop is `cartPath` in `GolfDataAsset`. If a path or a hole moves, these need working out again
+- [x] `World/Leisure`: `Mailbox` and `FishingDock` actors. The dock opens the invisible pond walls while you stand on it and has its own rails
+- [x] `EquipSnackCart`, `UpClubCart` and `UpFishingRod` in `Content/Data/Equipment`, staff `Penny` and `Arlo`
+- [x] Reviews with a complaint can no longer give five stars. Mower widths in the store follow the distances setting
+- [x] The course is cleared of golfers and carts when a new day starts
+
+**Check by hand:** riding pairs on all nine holes, selling from the snack cart, and how often the fish bite

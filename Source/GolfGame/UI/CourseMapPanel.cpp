@@ -44,7 +44,7 @@ namespace
 
 	const TCHAR* machineIcons[] =
 	{
-		TEXT("Ico_Mower0"), TEXT("Ico_Mower1"), TEXT("Ico_Mower2"), TEXT("Ico_Mower3"), TEXT("Ico_GolfCart"), TEXT("Ico_WorkCart")
+		TEXT("Ico_Mower0"), TEXT("Ico_Mower1"), TEXT("Ico_Mower2"), TEXT("Ico_Mower3"), TEXT("Ico_GolfCart"), TEXT("Ico_WorkCart"), TEXT("Ico_SnackCart")
 	};
 }
 
