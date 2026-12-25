@@ -94,6 +94,8 @@ private:
 	TArray<TWeakObjectPtr<AJobStation>> tees;
 	TMap<TWeakObjectPtr<class ATextRenderActor>, FString> signs;   // and what they said at first
 	FDelegateHandle namesHandle;
+	FDelegateHandle unitsHandle;
+	TArray<TWeakObjectPtr<class UMaterialInstanceDynamic>> maps;   // hole and course maps that can show yards or meters
 
 	void PlaceFlags(const UCourseJobsSystem& system);
 

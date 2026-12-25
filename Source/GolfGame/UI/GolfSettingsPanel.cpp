@@ -79,7 +79,10 @@ TSharedRef<SWidget> UGolfSettingsPanel::RebuildWidget()
 		UButton* window = GolfUI::Button(WidgetTree, FText::GetEmpty(), TEXT("Cream"), 16);
 		window->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandleWindow);
 		windowLabel = Cast<UTextBlock>(window->GetChildAt(0));
-		for (UButton* each : { quality, window, ball })
+		UButton* units = GolfUI::Button(WidgetTree, FText::GetEmpty(), TEXT("Cream"), 16);
+		units->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandleUnits);
+		unitsLabel = Cast<UTextBlock>(units->GetChildAt(0));
+		for (UButton* each : { quality, window, ball, units })
 		{
 			UHorizontalBoxSlot* eachSlot = switches->AddChildToHorizontalBox(each);
 			eachSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -199,7 +202,11 @@ void UGolfSettingsPanel::Refresh()
 	{
 		ballLabel->SetText(prefs.showBallFlight ? NSLOCTEXT("Settings", "BallOn", "Flying balls: shown") : NSLOCTEXT("Settings", "BallOff", "Flying balls: hidden"));
 	}
-	if (const UGameUserSettings* video = UGameUserSettings::GetGameUserSettings())
+	if (unitsLabel)
+	{
+		unitsLabel->SetText(prefs.useMeters ? NSLOCTEXT("Settings", "Meters", "Distances: meters") : NSLOCTEXT("Settings", "Yards", "Distances: yards"));
+	}
+	if (const UGameUserSettings* video = qualityLabel && windowLabel ? UGameUserSettings::GetGameUserSettings() : nullptr)
 	{
 		static const TCHAR* levels[] = { TEXT("low"), TEXT("medium"), TEXT("high"), TEXT("very high") };
 		const int32 level = video->GetOverallScalabilityLevel();
@@ -239,6 +246,15 @@ void UGolfSettingsPanel::HandleBallFlight()
 	FGolfPrefs& prefs = FGolfPrefs::Get();
 	prefs.showBallFlight = !prefs.showBallFlight;
 	prefs.Changed();
+	Refresh();
+}
+
+void UGolfSettingsPanel::HandleUnits()
+{
+	FGolfPrefs& prefs = FGolfPrefs::Get();
+	prefs.useMeters = !prefs.useMeters;
+	prefs.Changed();
+	prefs.onUnitsChanged.Broadcast();
 	Refresh();
 }
 

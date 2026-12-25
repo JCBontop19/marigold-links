@@ -16,6 +16,8 @@ struct FGolfPrefs
 	float musicVolume = 0.6f;
 	bool showBallFlight = true;       // golf balls fly where the golfers hit them
 	float mouseSensitivity = 1.0f;    // 1 = the speed the game shipped with
+	bool useMeters = false;           // distances on signs and maps: yards, or meters when this is on
+	FSimpleMulticastDelegate onUnitsChanged;
 	int32 revision = 0;               // goes up on every change, so others can notice
 
 	static FGolfPrefs& Get()
@@ -33,6 +35,7 @@ struct FGolfPrefs
 			GConfig->GetFloat(section, TEXT("MusicVolume"), prefs.musicVolume, GGameUserSettingsIni);
 			GConfig->GetBool(section, TEXT("BallFlight"), prefs.showBallFlight, GGameUserSettingsIni);
 			GConfig->GetFloat(section, TEXT("MouseSensitivity"), prefs.mouseSensitivity, GGameUserSettingsIni);
+			GConfig->GetBool(section, TEXT("Meters"), prefs.useMeters, GGameUserSettingsIni);
 			prefs.Tidy();
 		}
 		return prefs;
@@ -56,6 +59,7 @@ struct FGolfPrefs
 			GConfig->SetFloat(section, TEXT("MusicVolume"), musicVolume, GGameUserSettingsIni);
 			GConfig->SetBool(section, TEXT("BallFlight"), showBallFlight, GGameUserSettingsIni);
 			GConfig->SetFloat(section, TEXT("MouseSensitivity"), mouseSensitivity, GGameUserSettingsIni);
+			GConfig->SetBool(section, TEXT("Meters"), useMeters, GGameUserSettingsIni);
 			GConfig->Flush(false, GGameUserSettingsIni);
 		}
 	}

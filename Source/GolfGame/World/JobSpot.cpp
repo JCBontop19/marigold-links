@@ -14,6 +14,9 @@
 #include "Components/TextRenderComponent.h"
 #include "Data/GolfData.h"
 #include "Engine/TextRenderActor.h"
+#include "Internationalization/Regex.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UI/GolfPrefs.h"
 #include "EngineUtils.h"
 #include "Systems/CourseManager.h"
 #include "Systems/GardenSystem.h"
@@ -259,16 +262,35 @@ void UJobSpotSubsystem::OnWorldBeginPlay(UWorld& inWorld)
 	{
 		signs.Add(*it, it->GetTextRender()->Text.ToString());
 	}
+	for (TActorIterator<AActor> it(&inWorld); it; ++it)
+	{
+		UStaticMeshComponent* board = it->FindComponentByClass<UStaticMeshComponent>();
+		const FString shape = board && board->GetStaticMesh() ? board->GetStaticMesh()->GetName() : FString();
+		if (shape == TEXT("SM_TeeMap") || shape == TEXT("SM_CourseMap"))
+		{
+			for (int32 slot = 0; slot < board->GetNumMaterials(); ++slot)
+			{
+				float unused = 0.0f;
+				if (board->GetMaterial(slot) && board->GetMaterial(slot)->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Meters")), unused))
+				{
+					maps.Add(board->CreateDynamicMaterialInstance(slot));
+				}
+			}
+		}
+	}
+	unitsHandle = FGolfPrefs::Get().onUnitsChanged.AddUObject(this, &UJobSpotSubsystem::RefreshSigns);
 	if (UCourseManager* course = gameInstance->GetSubsystem<UCourseManager>())
 	{
 		namesHandle = course->onNamesChanged.AddUObject(this, &UJobSpotSubsystem::RefreshSigns);
 	}
 	jobs->onJobsChanged.AddDynamic(this, &UJobSpotSubsystem::HandleJobsChanged);
 	jobs->HandleCourseReady();
+	RefreshSigns();
 }
 
 void UJobSpotSubsystem::Deinitialize()
 {
+	FGolfPrefs::Get().onUnitsChanged.Remove(unitsHandle);
 	const UWorld* world = GetWorld();
 	UGameInstance* gameInstance = world ? world->GetGameInstance() : nullptr;
 	if (UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr)
@@ -282,8 +304,32 @@ void UJobSpotSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
+// The signs are written in meters in the level. Players see yards unless they asked for meters.
+static FString InPlayersUnits(const FString& words)
+{
+	if (FGolfPrefs::Get().useMeters)
+	{
+		return words;
+	}
+	FRegexMatcher found(FRegexPattern(TEXT("(\\d+) m\\b")), words);
+	if (!found.FindNext())
+	{
+		return words;
+	}
+	const int32 yards = FMath::RoundToInt32(FCString::Atof(*found.GetCaptureGroup(1)) * 1.09361f);
+	return words.Left(found.GetMatchBeginning()) + FString::Printf(TEXT("%d yd"), yards) + words.Mid(found.GetMatchEnding());
+}
+
 void UJobSpotSubsystem::RefreshSigns()
 {
+	// The maps on the tee signs and on the office wall have both versions in their material.
+	for (const TWeakObjectPtr<UMaterialInstanceDynamic>& map : maps)
+	{
+		if (map.IsValid())
+		{
+			map->SetScalarParameterValue(TEXT("Meters"), FGolfPrefs::Get().useMeters ? 1.0f : 0.0f);
+		}
+	}
 	const UCourseManager* course = GetWorld()->GetGameInstance()->GetSubsystem<UCourseManager>();
 	for (const TPair<TWeakObjectPtr<ATextRenderActor>, FString>& sign : signs)
 	{
@@ -291,7 +337,7 @@ void UJobSpotSubsystem::RefreshSigns()
 		{
 			continue;
 		}
-		FString words = sign.Value;
+		FString words = InPlayersUnits(sign.Value);
 		for (const UHoleData* hole : course->GetAllHoleData())
 		{
 			if (hole && !hole->displayName.IsEmpty())

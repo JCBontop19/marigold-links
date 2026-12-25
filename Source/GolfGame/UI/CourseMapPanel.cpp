@@ -1,6 +1,7 @@
 // CourseMapPanel.cpp
 
 #include "UI/CourseMapPanel.h"
+#include "UI/GolfPrefs.h"
 #include "UI/GolfUIStyle.h"
 #include "UI/GolfUIParts.h"
 #include "Data/GolfData.h"
@@ -77,7 +78,7 @@ TSharedRef<SWidget> UCourseMapPanel::RebuildWidget()
 		mapSlot->SetPadding(FMargin(0.0f, 0.0f, 30.0f, 0.0f));
 		UOverlay* layers = WidgetTree->ConstructWidget<UOverlay>();
 		mapBox->AddChild(layers);
-		layers->AddChildToOverlay(GolfUI::Image(WidgetTree, TEXT("MapUI_Color"), mapSize));
+		layers->AddChildToOverlay(GolfUI::Image(WidgetTree, FGolfPrefs::Get().useMeters ? TEXT("MapUI_ColorM") : TEXT("MapUI_Color"), mapSize));
 		markers = WidgetTree->ConstructWidget<UCanvasPanel>();
 		UOverlaySlot* markerSlot = layers->AddChildToOverlay(markers);
 		markerSlot->SetHorizontalAlignment(HAlign_Fill);

@@ -39,6 +39,9 @@ private:
 	void HandleBallFlight();
 
 	UFUNCTION()
+	void HandleUnits();
+
+	UFUNCTION()
 	void HandleQuality();
 
 	UFUNCTION()
@@ -61,6 +64,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> ballLabel;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> unitsLabel;
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> qualityLabel;
