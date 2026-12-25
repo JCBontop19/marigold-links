@@ -178,7 +178,7 @@ void UDayCycleSubsystem::RunCloseProcessing()
 	}
 	staff->FinishDay(report.news);
 
-	const int32 net = revenue + clubhouseIncome + serviceIncome + report.memberDues + report.restoredBonus + report.tournamentPrize
+	const int32 net = revenue + clubhouseIncome + serviceIncome + report.memberDues + report.rangeIncome + report.restoredBonus + report.tournamentPrize
 		- wages - report.runningCosts + goalBonus;
 	course->AddCash(net);
 	report.revenue = revenue;

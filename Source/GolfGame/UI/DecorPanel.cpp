@@ -73,11 +73,11 @@ TSharedRef<SWidget> UDecorPanel::RebuildWidget()
 {
 	if (WidgetTree && !WidgetTree->RootWidget)
 	{
-		UVerticalBox* column = GolfUI::Card(WidgetTree, FVector2D(1000.0, 940.0), NSLOCTEXT("Decor", "Title", "Garden catalogue"), GolfUI::EFace::Place);
+		UVerticalBox* column = GolfUI::Card(WidgetTree, FVector2D(1290.0, 940.0), NSLOCTEXT("Decor", "Title", "Garden catalogue"), GolfUI::EFace::Place);
 		UHorizontalBox* row = nullptr;
 		for (int32 i = 0; i < UCourseDecorSystem::itemCount; ++i)
 		{
-			if (i % 3 == 0)
+			if (i % 4 == 0)
 			{
 				row = WidgetTree->ConstructWidget<UHorizontalBox>();
 				column->AddChildToVerticalBox(row)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 10.0f));

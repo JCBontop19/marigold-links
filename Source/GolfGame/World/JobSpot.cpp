@@ -137,6 +137,22 @@ AJobStation::AJobStation()
 	SetRootComponent(mesh);
 }
 
+void AJobStation::SetupPin(int32 inHoleNumber)
+{
+	kind = EJobStation::Pin;
+	holeNumber = inHoleNumber;
+	mesh->SetMobility(EComponentMobility::Movable);
+	mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	UBoxComponent* box = NewObject<UBoxComponent>(this);
+	box->SetupAttachment(mesh);
+	box->SetBoxExtent(FVector(24.0, 24.0, 115.0));
+	box->SetRelativeLocation(FVector(0.0, 0.0, 115.0));
+	box->SetCollisionResponseToAllChannels(ECR_Ignore);
+	box->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	box->RegisterComponent();
+}
+
 bool AJobStation::CanInteract_Implementation(APawn* interactor) const
 {
 	const UCourseJobsSystem* jobs = GetJobs(this);
@@ -151,6 +167,7 @@ bool AJobStation::CanInteract_Implementation(APawn* interactor) const
 	case EJobStation::CompostBin: return jobs->GetClippings() > 0 && HasCompostRoom(this);
 	case EJobStation::Tee:        return !jobs->IsTeeDressed(holeNumber);
 	case EJobStation::FuelCan:    return machines->GetFuelCost() > 0;
+	case EJobStation::Pin:        return true;
 	default:                      return jobs->GetSharpness() < 0.99f;
 	}
 }
@@ -175,6 +192,16 @@ FText AJobStation::GetInteractPrompt_Implementation(APawn* interactor) const
 			: NSLOCTEXT("Jobs", "NoClippings", "Compost bin. Mowed grass fills it overnight");
 	case EJobStation::Tee:
 		return canUse ? FText::Format(NSLOCTEXT("Jobs", "DressTee", "Press E to put flowers at this tee (${0}). Golfers like it"), UCourseJobsSystem::teePrice) : FText::GetEmpty();
+	case EJobStation::Pin:
+	{
+		if (jobs->FindCupJob(holeNumber))
+		{
+			return NSLOCTEXT("Jobs", "Cup", "Press E to move the cup to fresh grass");
+		}
+		const int32 pin = jobs->GetPin(holeNumber);
+		return FText::Format(NSLOCTEXT("Jobs", "Pin", "Press E to move the pin to {0} spot"),
+			pin == 0 ? NSLOCTEXT("Jobs", "ToMedium", "a medium") : pin == 1 ? NSLOCTEXT("Jobs", "ToHard", "a hard") : NSLOCTEXT("Jobs", "ToEasy", "an easy"));
+	}
 	case EJobStation::FuelCan:
 		return canUse ? FText::Format(NSLOCTEXT("Jobs", "Fuel", "Press E to fill every tank (${0})"), machines->GetFuelCost())
 			: NSLOCTEXT("Jobs", "FuelFull", "Every tank is full");
@@ -200,6 +227,18 @@ void AJobStation::Interact_Implementation(APawn* interactor)
 	case EJobStation::CompostBin: isDone = jobs->TakeClippings(); sound = TEXT("plant_flowers"); break;
 	case EJobStation::Tee:        isDone = jobs->DressTee(holeNumber); sound = TEXT("plant_flowers"); break;
 	case EJobStation::FuelCan:    isDone = machines->FillTanks(); sound = TEXT("clean_water"); break;
+	case EJobStation::Pin:
+		sound = TEXT("plant_flowers");
+		if (const FCourseJob* cup = jobs->FindCupJob(holeNumber))
+		{
+			isDone = jobs->DoJob(cup->id);
+		}
+		else
+		{
+			jobs->SetPin(holeNumber, (jobs->GetPin(holeNumber) + 1) % UCourseJobsSystem::pinCount);
+			isDone = true;
+		}
+		break;
 	default:                      isDone = jobs->SharpenBlades(); sound = TEXT("rake_sand"); break;
 	}
 	if (isDone)
@@ -231,7 +270,7 @@ void UJobSpotSubsystem::OnWorldBeginPlay(UWorld& inWorld)
 	TArray<AActor*> flagActors;
 	for (TActorIterator<AActor> it(&inWorld); it; ++it)
 	{
-		if (it->GetClass()->GetName().Contains(TEXT("Flagstick")))
+		if (it->ActorHasTag(TEXT("Flagstick")))
 		{
 			flagActors.Add(*it);
 		}
@@ -246,7 +285,12 @@ void UJobSpotSubsystem::OnWorldBeginPlay(UWorld& inWorld)
 		{
 			if (FVector::DistSquared2D(actor->GetActorLocation(), it->GetActorLocation()) < FMath::Square(900.0))
 			{
-				flags.Add({ it->holeNumber, actor, actor->GetActorLocation() });
+				FFlag& flag = flags.Add_GetRef({ it->holeNumber, actor, actor->GetActorLocation() });
+				if (AJobStation* station = inWorld.SpawnActor<AJobStation>(flag.start, FRotator::ZeroRotator))
+				{
+					station->SetupPin(flag.holeNumber);
+					flag.station = station;
+				}
 				break;
 			}
 		}
@@ -361,7 +405,10 @@ void UJobSpotSubsystem::RefreshSigns()
 
 void UJobSpotSubsystem::PlaceFlags(const UCourseJobsSystem& system)
 {
-	static const FVector2D places[UCourseJobsSystem::cupSpots] = { FVector2D(0.0, 0.0), FVector2D(330.0, 160.0), FVector2D(-260.0, 300.0), FVector2D(120.0, -380.0) };
+	// A fresh cup is cut a step or two from the old one, in the part of the green the pin stands in.
+	static const FVector2D places[UCourseJobsSystem::cupSpots] = { FVector2D(0.0, 0.0), FVector2D(85.0, 40.0), FVector2D(-65.0, 75.0), FVector2D(30.0, -95.0) };
+	static const TCHAR* colors[UCourseJobsSystem::pinCount] = { TEXT("Red"), TEXT("Cream"), TEXT("Gold") };
+	const UCourseManager* course = GetWorld()->GetGameInstance()->GetSubsystem<UCourseManager>();
 	for (const FFlag& flag : flags)
 	{
 		AActor* actor = flag.actor.Get();
@@ -370,13 +417,34 @@ void UJobSpotSubsystem::PlaceFlags(const UCourseJobsSystem& system)
 			continue;
 		}
 		const FVector2D offset = places[system.GetCupSpot(flag.holeNumber)];
-		FVector spot = flag.start + FVector(offset.X, offset.Y, 0.0);
+		const int32 pin = system.GetPin(flag.holeNumber);
+		const UHoleData* hole = course ? course->GetHoleData(flag.holeNumber) : nullptr;
+		FVector spot = flag.start;
+		if (hole && hole->pins.IsValidIndex(pin))
+		{
+			spot.X = hole->pins[pin].X;
+			spot.Y = hole->pins[pin].Y;
+		}
+		spot += FVector(offset.X, offset.Y, 0.0);
 		float z = 0.0f;
-		if (!offset.IsZero() && AGuestGolfer::FindGround(GetWorld(), spot, z))
+		if (AGuestGolfer::FindGround(GetWorld(), spot, z))
 		{
 			spot.Z = z;
 		}
 		actor->SetActorLocation(spot);
+		if (AJobStation* station = flag.station.Get())
+		{
+			station->SetActorLocation(spot);
+		}
+		if (UStaticMeshComponent* stick = actor->FindComponentByClass<UStaticMeshComponent>())
+		{
+			const int32 cloth = stick->GetMaterialIndex(TEXT("Flag"));
+			const FString path = FString::Printf(TEXT("/Game/Models/Props/MI_Flag_%s.MI_Flag_%s"), colors[pin], colors[pin]);
+			if (cloth != INDEX_NONE)
+			{
+				stick->SetMaterial(cloth, LoadObject<UMaterialInterface>(nullptr, *path));
+			}
+		}
 	}
 }
 
@@ -415,20 +483,11 @@ void UJobSpotSubsystem::HandleJobsChanged()
 	}
 	for (const FCourseJob& job : system->GetJobs())
 	{
-		if (shown.Contains(job.id))
+		if (shown.Contains(job.id) || job.kind == ECourseJob::Cup)
 		{
-			continue;
+			continue;   // the flagstick itself offers the cup job
 		}
-		FVector place = job.location;
-		if (job.kind == ECourseJob::Cup)
-		{
-			const FFlag* flag = flags.FindByPredicate([&job](const FFlag& other) { return other.holeNumber == job.holeNumber; });
-			if (!flag || !flag->actor.IsValid())
-			{
-				continue;
-			}
-			place = flag->actor->GetActorLocation();
-		}
+		const FVector place = job.location;
 		FActorSpawnParameters params;
 		params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (AJobSpot* spot = world->SpawnActor<AJobSpot>(place, FRotator(0.0f, job.yaw, 0.0f), params))

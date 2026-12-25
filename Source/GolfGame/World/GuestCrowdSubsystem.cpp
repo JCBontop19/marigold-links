@@ -10,8 +10,13 @@
 #include "Systems/StaffSystem.h"
 #include "Data/GolfData.h"
 #include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 #include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "Components/StaticMeshComponent.h"
 
 bool UGuestCrowdSubsystem::ShouldCreateSubsystem(UObject* outer) const
 {
@@ -80,12 +85,21 @@ void UGuestCrowdSubsystem::Tick(float deltaTime)
 			{
 				golfer->HurryUp();
 			}
+			for (const FPracticeSpot& spot : practiceSpots)
+			{
+				if (AGuestGolfer* golfer = spot.golfer.Get())
+				{
+					golfer->HurryUp();
+				}
+			}
 		}
 	}
 	if (!isOpen)
 	{
 		return;
 	}
+
+	TickPractice(deltaTime, guests->GetReputation());
 
 	const float openTicks = (UDayCycleSubsystem::closeStartMinutes - UDayCycleSubsystem::openStartMinutes) / UDayCycleSubsystem::minutesPerTick;
 	const float openSeconds = openTicks * dayCycle->tickIntervalSeconds;
@@ -100,6 +114,70 @@ void UGuestCrowdSubsystem::Tick(float deltaTime)
 		if (route.timer <= 0.0f)
 		{
 			SpawnGroup(route, openSeconds / FMath::Max(1, guests->GetExpectedGuests(path->holeNumber)));
+		}
+	}
+}
+
+void UGuestCrowdSubsystem::TickPractice(float deltaTime, float reputation)
+{
+	UWorld* world = GetWorld();
+	if (!hasFoundSpots)
+	{
+		hasFoundSpots = true;
+		for (TActorIterator<AStaticMeshActor> it(world); it; ++it)
+		{
+			const UStaticMesh* mesh = it->GetStaticMeshComponent()->GetStaticMesh();
+			const FString name = mesh ? mesh->GetName() : FString();
+			if (name == TEXT("SM_RangeStall") || name == TEXT("SM_PuttPin"))
+			{
+				FPracticeSpot& spot = practiceSpots.AddDefaulted_GetRef();
+				spot.place = *it;
+				spot.isPutting = name == TEXT("SM_PuttPin");
+				spot.timer = FMath::FRandRange(0.0f, 20.0f);
+			}
+		}
+	}
+	const UGolfSettings* settings = GetDefault<UGolfSettings>();
+	UClass* golferClass = settings ? settings->golferClass.LoadSynchronous() : nullptr;
+	for (FPracticeSpot& spot : practiceSpots)
+	{
+		const AActor* place = spot.place.Get();
+		if (!golferClass || !place || place->IsHidden() || spot.golfer.IsValid())
+		{
+			continue;
+		}
+		spot.timer -= deltaTime;
+		if (spot.timer > 0.0f)
+		{
+			continue;
+		}
+		// Empty for a while between golfers. Shorter when the course is well liked.
+		spot.timer = FMath::FRandRange(10.0f, 45.0f) * (1.6f - reputation);
+		FVector ball = place->GetActorLocation();
+		FVector target = ball;
+		if (spot.isPutting)
+		{
+			ball += FRotator(0.0, FMath::FRandRange(0.0, 360.0), 0.0).Vector() * FMath::FRandRange(180.0, 380.0);
+		}
+		else
+		{
+			// The divider is behind them, so the target is to the left of where the stall points.
+			const FVector facing = place->GetActorForwardVector();
+			ball += facing * 30.0;
+			target = ball - place->GetActorRightVector() * FMath::FRandRange(11000.0, 20500.0);
+		}
+		// Not out of thin air while the player is looking at the spot from close by.
+		const APawn* player = world->GetFirstPlayerController() ? world->GetFirstPlayerController()->GetPawn() : nullptr;
+		if (player && FVector::DistSquared(player->GetActorLocation(), ball) < FMath::Square(1200.0))
+		{
+			continue;
+		}
+		FActorSpawnParameters params;
+		params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AGuestGolfer* golfer = world->SpawnActor<AGuestGolfer>(golferClass, FTransform(ball), params))
+		{
+			golfer->StartPractice(ball, target, spot.isPutting, FMath::FRandRange(70.0f, 180.0f));
+			spot.golfer = golfer;
 		}
 	}
 }

@@ -2,6 +2,8 @@
 
 #include "World/HoleBlooms.h"
 #include "Systems/CourseManager.h"
+#include "Systems/CourseShapeRenderer.h"
+#include "Systems/HoleCoverageZone.h"
 #include "Systems/MachineSystem.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
@@ -9,6 +11,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "LandscapeProxy.h"
 
 AHoleBlooms::AHoleBlooms()
 {
@@ -105,6 +108,23 @@ void AHoleBlooms::ShowStages(int32 count)
 	}
 }
 
+bool AHoleBlooms::FindFlower(const FVector& around, float reachCm, FVector& outPlace) const
+{
+	// A few random tries are enough: when there is little in bloom, butterflies are rare too.
+	for (int32 attempt = 0; attempt < 12; ++attempt)
+	{
+		const UInstancedStaticMeshComponent* part = parts.Num() > 0 ? parts[FMath::RandHelper(parts.Num())].Get() : nullptr;
+		FTransform place;
+		if (part && part->IsVisible() && part->GetInstanceCount() > 0 && part->GetInstanceTransform(FMath::RandHelper(part->GetInstanceCount()), place, true)
+			&& FVector::DistSquared2D(place.GetLocation(), around) < FMath::Square(reachCm))
+		{
+			outPlace = place.GetLocation();
+			return true;
+		}
+	}
+	return false;
+}
+
 // ---------------------------------------------------------------- Parts that come with an upgrade
 
 bool UUpgradePartsSubsystem::ShouldCreateSubsystem(UObject* outer) const
@@ -132,19 +152,58 @@ void UUpgradePartsSubsystem::Tick(float deltaTime)
 	}
 	lastOwned = machines->GetUpgradeCount();
 
+	bool hasShapes = false;
 	for (TActorIterator<AActor> it(world); it; ++it)
 	{
-		for (const FName& tag : it->Tags)
+		const bool isPart = it->Tags.ContainsByPredicate([](const FName& tag) { return tag.ToString().StartsWith(TEXT("Upgrade.")) || tag.ToString().StartsWith(TEXT("Until.")); });
+		if (!isPart)
 		{
-			const FString text = tag.ToString();
-			const bool comes = text.StartsWith(TEXT("Upgrade."));
-			if (!comes && !text.StartsWith(TEXT("Until.")))
+			continue;
+		}
+		const bool isShown = IsPartShown(**it);
+		if (it->IsA<AHoleCoverageZone>())
+		{
+			// Mowed ground: its shape is drawn again, and the long grass stays off it.
+			hasShapes = true;
+			ALandscapeProxy::RemoveExclusionBox(*it);
+			if (isShown)
 			{
-				continue;
+				FVector2D center, half;
+				float yaw = 0.0f, radius = 0.0f;
+				FLinearColor channel;
+				CastChecked<AHoleCoverageZone>(*it)->GetShapeParams(center, half, yaw, radius, channel);
+				const FVector place(center.X, center.Y, it->GetActorLocation().Z);
+				const FVector reach = FRotator(0.0f, yaw, 0.0f).RotateVector(FVector(half.X, half.Y, 0.0)).GetAbs();
+				const double side = FMath::Min(half.X, half.Y) >= FMath::Max(half.X, half.Y) * 0.6 ? 0.86 : 1.0;   // round ones a little inside
+				ALandscapeProxy::AddExclusionBox(*it, FBox(place - FVector(reach.X * side, reach.Y * side, 1500.0), place + FVector(reach.X * side, reach.Y * side, 1500.0)));
 			}
-			const bool isShown = machines->HasUpgrade(*text.RightChop(comes ? 8 : 6)) == comes;
-			it->SetActorHiddenInGame(!isShown);
-			it->SetActorEnableCollision(isShown);
+			continue;
+		}
+		it->SetActorHiddenInGame(!isShown);
+		it->SetActorEnableCollision(isShown);
+	}
+	if (hasShapes)
+	{
+		FCourseShapeRenderer::RequestRebuild(world);
+	}
+}
+
+bool UUpgradePartsSubsystem::IsPartShown(const AActor& actor)
+{
+	const UGameInstance* gameInstance = actor.GetGameInstance();
+	const UMachineSystem* machines = gameInstance ? gameInstance->GetSubsystem<UMachineSystem>() : nullptr;
+	if (!machines)
+	{
+		return true;   // in the editor everything is there
+	}
+	for (const FName& tag : actor.Tags)
+	{
+		const FString text = tag.ToString();
+		const bool comes = text.StartsWith(TEXT("Upgrade."));
+		if ((comes || text.StartsWith(TEXT("Until."))) && machines->HasUpgrade(*text.RightChop(comes ? 8 : 6)) != comes)
+		{
+			return false;
 		}
 	}
+	return true;
 }

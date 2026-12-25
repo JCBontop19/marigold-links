@@ -3,6 +3,7 @@
 #include "Systems/CourseShapeRenderer.h"
 #include "Systems/HoleCoverageZone.h"
 #include "Data/GolfSettings.h"
+#include "World/HoleBlooms.h"
 
 #include "Containers/Ticker.h"
 #include "Engine/Canvas.h"
@@ -101,7 +102,7 @@ void FCourseShapeRenderer::RebuildNow(UWorld* world)
 	for (TActorIterator<AHoleCoverageZone> it(world); it; ++it)
 	{
 		const AHoleCoverageZone* zone = *it;
-		if (!IsValid(zone) || !zone->bDrawShape)
+		if (!IsValid(zone) || !zone->bDrawShape || (world->IsGameWorld() && !UUpgradePartsSubsystem::IsPartShown(*zone)))
 		{
 			continue;
 		}

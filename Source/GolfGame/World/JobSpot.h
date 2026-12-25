@@ -46,7 +46,8 @@ enum class EJobStation : uint8
 	CompostBin,
 	FuelCan,
 	Grindstone,
-	Tee          // a peg at a tee that flowers can be bought for
+	Tee,         // a peg at a tee that flowers can be bought for
+	Pin          // the flagstick of a hole: cuts a fresh cup, or moves the pin
 };
 
 UCLASS()
@@ -66,6 +67,9 @@ public:
 
 	// Tees: nothing, a sign, or the flowers.
 	void RefreshTee();
+
+	// Pins: an invisible box round the whole flagstick.
+	void SetupPin(int32 inHoleNumber);
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Station")
 	TObjectPtr<UStaticMeshComponent> mesh;
@@ -104,6 +108,7 @@ private:
 		int32 holeNumber = 0;
 		TWeakObjectPtr<AActor> actor;
 		FVector start = FVector::ZeroVector;
+		TWeakObjectPtr<AJobStation> station;
 	};
 	TArray<FFlag> flags;
 	TArray<TWeakObjectPtr<AJobSpot>> spots;

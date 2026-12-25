@@ -59,6 +59,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetic")
 	int32 flowerBedTheme = 0;
 
+	// Where the cup can be cut, in world cm: easy, medium and hard.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hole")
+	TArray<FVector2D> pins;
+
 	// False for non-golf areas (hub/clubhouse levels): no revenue, hidden from the unlock list.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hole")
 	bool countsForRevenue = true;

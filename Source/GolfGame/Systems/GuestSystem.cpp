@@ -7,6 +7,7 @@
 #include "Systems/GardenSystem.h"
 #include "Systems/DayCycleSubsystem.h"
 #include "Systems/MenuSystem.h"
+#include "Systems/MachineSystem.h"
 #include "World/WeatherSubsystem.h"
 #include "World/CourseDecor.h"
 #include "Systems/ClubhouseSystem.h"
@@ -83,6 +84,10 @@ float UGuestSystem::GetHoleSatisfaction(int32 holeNumber) const
 	if (course->IsRestored(holeNumber))
 	{
 		score += UCourseManager::restoredSatisfaction;
+	}
+	if (const UMachineSystem* bought = gameInstance ? gameInstance->GetSubsystem<UMachineSystem>() : nullptr)
+	{
+		score += (bought->HasUpgrade(TEXT("PuttingGreen")) ? puttingMood : 0.0f) + (bought->HasUpgrade(TEXT("DrivingRange")) ? rangeMood : 0.0f);
 	}
 	// A fee up to what they expect costs nothing.
 	score -= maxFeePenalty * FMath::Clamp(greenFee / GetFairFee() - 1.0f, 0.0f, 1.0f);
@@ -170,6 +175,7 @@ FGuestDayResult UGuestSystem::ProcessDay()
 	}
 
 	float satisfactionSum = 0.0f;
+	float pinExtra = 0.0f;
 	int32 holeCount = 0;
 	for (const int32 holeNumber : course->GetUnlockedHoleNumbers())
 	{
@@ -180,12 +186,16 @@ FGuestDayResult UGuestSystem::ProcessDay()
 		}
 
 		const float satisfaction = GetHoleSatisfaction(holeNumber);
-		result.guests += GuestsForSatisfaction(satisfaction);
+		const int32 golfers = GuestsForSatisfaction(satisfaction);
+		result.guests += golfers;
+		// Better players come for a hard pin, and pay for it.
+		const UCourseJobsSystem* jobs = GetGameInstance()->GetSubsystem<UCourseJobsSystem>();
+		pinExtra += jobs && jobs->GetPin(holeNumber) == 2 ? golfers * greenFee * UCourseJobsSystem::hardPinFee : 0.0f;
 		satisfactionSum += satisfaction;
 		++holeCount;
 	}
 
-	result.revenue = result.guests * greenFee;
+	result.revenue = result.guests * greenFee + FMath::RoundToInt(pinExtra);
 
 	// Reputation moves only if there was a course to judge, and only after today's arrivals
 	// were counted with yesterday's reputation.
@@ -296,6 +306,9 @@ void UGuestSystem::FinishReport(FDayReport& report)
 	}
 	report.runningCosts = course->GetRevenueHoleCount() * costPerHole + report.guests * costPerGuest;
 
+	const UMachineSystem* bought = GetGameInstance()->GetSubsystem<UMachineSystem>();
+	report.rangeIncome = bought && bought->HasUpgrade(TEXT("DrivingRange")) ? FMath::RoundToInt(report.guests * bucketShare) * bucketPrice : 0;
+
 	// Dues first, so nobody pays on the day they join.
 	if (report.day % duesEveryDays == 0)
 	{
@@ -315,6 +328,15 @@ void UGuestSystem::FinishReport(FDayReport& report)
 			greens += course->GetCondition(holeNumber, EConditionStat::Green) / 9.0f;
 		}
 		report.tournamentPrize = greens >= 0.8f ? 800 : greens >= 0.6f ? 400 : 100;
+		if (const UCourseJobsSystem* jobs = GetGameInstance()->GetSubsystem<UCourseJobsSystem>())
+		{
+			int32 hardPins = 0;
+			for (int32 holeNumber = 1; holeNumber <= 9; ++holeNumber)
+			{
+				hardPins += jobs->GetPin(holeNumber) == 2 ? 1 : 0;
+			}
+			report.tournamentPrize += hardPins * UCourseJobsSystem::hardPinPrize;
+		}
 		reputation = FMath::Clamp(reputation + (greens >= 0.8f ? 0.05f : greens >= 0.6f ? 0.02f : -0.02f), 0.0f, 1.0f);
 		report.news.Add(greens >= 0.8f ? FString(TEXT("The tournament was a triumph. Those greens!")) : greens >= 0.6f ? FString(TEXT("A good tournament. Better greens would pay more"))
 			: FString(TEXT("The tournament players grumbled about the greens")));

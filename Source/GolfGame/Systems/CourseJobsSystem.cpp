@@ -80,13 +80,35 @@ float UCourseJobsSystem::GetSatisfactionModifier(int32 holeNumber) const
 	{
 		mess += job.holeNumber == holeNumber && job.kind != ECourseJob::Cup && job.kind != ECourseJob::LostBall ? 1 : 0;
 	}
-	return (freshCups.Contains(holeNumber) ? freshCupBonus : 0.0f) + (dressedTees.Contains(holeNumber) ? teeBonus : 0.0f) + (striped.Contains(holeNumber) ? stripesBonus : 0.0f)
+	const float pinMood = GetPin(holeNumber) == 0 ? easyPinMood : GetPin(holeNumber) == 2 ? hardPinMood : 0.0f;
+	return pinMood + (freshCups.Contains(holeNumber) ? freshCupBonus : 0.0f) + (dressedTees.Contains(holeNumber) ? teeBonus : 0.0f) + (striped.Contains(holeNumber) ? stripesBonus : 0.0f)
 		- FMath::Min(maxPenalty, mess * penaltyEach);
 }
 
 int32 UCourseJobsSystem::GetCupSpot(int32 holeNumber) const
 {
 	return cupMoves.IsValidIndex(holeNumber) ? cupMoves[holeNumber] % cupSpots : 0;
+}
+
+void UCourseJobsSystem::SetPin(int32 holeNumber, int32 pin)
+{
+	if (holeNumber < 1)
+	{
+		return;
+	}
+	pinSpots.SetNumZeroed(FMath::Max(pinSpots.Num(), holeNumber + 1));
+	pinSpots[holeNumber] = FMath::Clamp(pin, 0, pinCount - 1);
+	onJobsChanged.Broadcast();
+}
+
+FText UCourseJobsSystem::GetPinName(int32 pin)
+{
+	return pin == 2 ? NSLOCTEXT("Jobs", "PinHard", "Hard pin") : pin == 1 ? NSLOCTEXT("Jobs", "PinMedium", "Medium pin") : NSLOCTEXT("Jobs", "PinEasy", "Easy pin");
+}
+
+const FCourseJob* UCourseJobsSystem::FindCupJob(int32 holeNumber) const
+{
+	return jobs.FindByPredicate([holeNumber](const FCourseJob& job) { return job.kind == ECourseJob::Cup && job.holeNumber == holeNumber; });
 }
 
 int32 UCourseJobsSystem::GetLitterRoom() const
@@ -289,6 +311,7 @@ void UCourseJobsSystem::ResetToNewGame()
 	freshCups.Reset();
 	striped.Reset();
 	cupMoves.Reset();
+	pinSpots.Reset();
 	dressedTees.Reset();
 	carriedLitter = 0;
 	clippings = 0;
@@ -303,6 +326,7 @@ void UCourseJobsSystem::WriteToSave(UGolfSaveGame& save) const
 	save.freshCups = freshCups;
 	save.stripedHoles = striped;
 	save.cupMoves = cupMoves;
+	save.pinSpots = pinSpots;
 	save.dressedTees = dressedTees;
 	save.carriedLitter = carriedLitter;
 	save.clippings = clippings;
@@ -316,6 +340,7 @@ void UCourseJobsSystem::ReadFromSave(const UGolfSaveGame& save)
 	freshCups = save.freshCups;
 	striped = save.stripedHoles;
 	cupMoves = save.cupMoves;
+	pinSpots = save.pinSpots;
 	dressedTees = save.dressedTees;
 	carriedLitter = save.carriedLitter;
 	clippings = save.clippings;

@@ -259,6 +259,10 @@ public:
 	UPROPERTY()
 	TArray<int32> cupMoves;
 
+	// Easy, medium or hard pin, by hole number. Empty = all easy.
+	UPROPERTY()
+	TArray<int32> pinSpots;
+
 	UPROPERTY()
 	int32 carriedLitter = 0;
 

@@ -1,8 +1,8 @@
 // GuestGolfer.h
-// One visible guest. Walks a GolferPath, stops to swing on the tee, the fairway and the green, then
-// leaves. Built from separate low-poly parts that are rotated in code, so it needs no skeleton.
-// Set the part meshes in a Blueprint child (BP_GuestGolfer). Each part's material needs a "Color"
-// vector parameter; clothes get a random color from the palettes below.
+// One visible person. A guest walks a GolferPath with a bag, stops to swing on the tee, the fairway
+// and the green, then leaves. Staff rake, mow or stand at their post. Others practice on the range.
+// The mesh is /Game/Models/People/SK_Person. Its material takes eight colors (skin, shirt, stripe,
+// pants, cap, hair, shoes, glove) as custom primitive data, so everybody shares one material.
 
 #pragma once
 
@@ -11,6 +11,9 @@
 #include "GuestGolfer.generated.h"
 
 class AGolferPath;
+class UAnimSequence;
+class UPersonAnim;
+class USkeletalMeshComponent;
 class UStaticMeshComponent;
 
 UCLASS(Blueprintable)
@@ -32,59 +35,64 @@ public:
 	// Clubhouse staff: stands at one place.
 	void StartPost(const FString& staffName);
 
+	// Hits balls from a stall on the range, or putts at a pin on the putting green, for a while.
+	// ballSpot is where the ball lies, target is what they aim at.
+	void StartPractice(const FVector& ballSpot, const FVector& target, bool isPutting, float seconds);
+
 	// The course has closed: stop playing and walk off quickly.
 	void HurryUp() { isHurrying = true; }
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golfer")
 	float walkSpeedCm = 150.0f;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golfer")
-	TArray<FLinearColor> shirtColors;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golfer")
-	TArray<FLinearColor> trouserColors;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golfer")
-	TArray<FLinearColor> skinColors;
-
 	// Landscape height under a point. False if there is no landscape there.
 	static bool FindGround(const UWorld* world, const FVector& location, float& outZ);
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Golfer")
-	TObjectPtr<UStaticMeshComponent> body;
+	TObjectPtr<USkeletalMeshComponent> person;
 
+	// The bag on the ground while they play, or the mower they push.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Golfer")
-	TObjectPtr<UStaticMeshComponent> head;
+	TObjectPtr<UStaticMeshComponent> gear;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Golfer")
-	TObjectPtr<UStaticMeshComponent> hat;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Golfer")
-	TObjectPtr<UStaticMeshComponent> legLeft;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Golfer")
-	TObjectPtr<UStaticMeshComponent> legRight;
-
-	// Both arms and the club swing together from the shoulders.
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Golfer")
-	TObjectPtr<UStaticMeshComponent> arms;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Golfer")
-	TObjectPtr<UStaticMeshComponent> club;
+	virtual void BeginPlay() override;
 
 private:
-	static void Tint(UStaticMeshComponent* part, const FLinearColor& color, int32 slot = 0);
+	enum class EMove : uint8 { Swing, Putt, Walk, Idle, Hips, Cheer, Sad, Rake, Carry, Push, Count };
+
+	void Play(EMove move, float fadeSeconds = 0.3f);
+	void Stand();   // one of the two ways to stand around
+	UPersonAnim* GetAnim() const;
+
 	void PlaceOnPath(float deltaTime);
-	void Dress(int32 seed);
+
+	// Clothes, skin and hair. The same look number always gives the same person.
+	void Dress(int32 look, bool isStaff);
+	void SetColor(int32 part, const FLinearColor& color);
+	void ShowPart(FName slot, bool isShown);
+
+	// What is in their hands and on their back.
+	void Hold(FName item, bool hasBagOnBack);
+	void SetDownBag();
+
+	void TickRound(float deltaTime);
 	void TickWork(float deltaTime);
+	void TickPractice(float deltaTime);
+
+	// One shot from address to finish. True once it is over.
+	bool TickSwing(float deltaTime, bool isPutt, bool isDrive);
+	void BeginSwing(bool isPutt);
+	void React();
 
 	// Says something about the hole, when the player is close enough to read it.
 	void SayThought();
 
 	// The ball leaves the club and lands near the next stop (a setting turns this off).
+	void ShowBall(bool isPutt);
 	void HitBall(bool isPutt);
 	void TickBall(float deltaTime);
+	bool IsNearPlayer(float distanceCm) const;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> ball;
@@ -105,6 +113,7 @@ private:
 	float sideOffset = 0.0f;
 	float waitTime = 0.0f;          // standing around before or after a shot
 	float swingTime = -1.0f;        // below 0 = not swinging
+	float standTime = 0.0f;         // of the wait, how long they still react to the shot
 	float groundTimer = 0.0f;
 	float groundZ = 0.0f;
 	float smoothZ = 0.0f;
@@ -114,7 +123,17 @@ private:
 	bool isPushing = false;   // with a mower instead of a rake
 	float walkDirection = 1.0f;
 	float workTime = 0.0f;
-	float age = 0.0f;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UAnimSequence>> moves;
+	float walkRate = 1.0f;
+	bool isDressed = false;
+	FName heldItem;
+	bool hasBag = false;
+	bool isPracticing = false;
+	bool isPuttPractice = false;
+	float practiceLeft = 0.0f;
+	FVector aim = FVector::ZeroVector;
 
 	UPROPERTY()
 	TObjectPtr<class UWidgetComponent> bubble;

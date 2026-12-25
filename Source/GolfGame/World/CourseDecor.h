@@ -35,6 +35,10 @@ struct GOLFGAME_API FCourseDecor
 
 	UPROPERTY(BlueprintReadOnly, Category = "Decor")
 	float yaw = 0.0f;
+
+	// Index into UCourseDecorSystem::paints, for pieces that can be painted.
+	UPROPERTY(BlueprintReadOnly, Category = "Decor")
+	int32 color = 0;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnDecorChanged);
@@ -56,9 +60,21 @@ public:
 		bool hasLight;
 		int32 compost;         // price in compost instead, 0 = cash only
 		int32 restored;        // restored holes needed
+		bool hasColors = false;
 	};
-	static constexpr int32 itemCount = 9;
+	static constexpr int32 itemCount = 12;
 	static const FItem items[itemCount];
+
+	struct FPaint
+	{
+		const TCHAR* name;
+		const TCHAR* hex;
+	};
+	static constexpr int32 paintCount = 8;
+	static const FPaint paints[paintCount];
+
+	// Paints every slot called Paint.
+	static void ApplyPaint(UStaticMeshComponent& mesh, int32 color);
 
 	static constexpr int32 maxPieces = 120;
 	static constexpr float moodPerPiece = 0.004f;   // satisfaction of the nearest hole
@@ -73,7 +89,7 @@ public:
 
 	// Pays unless isFree (putting something back down). payCompost takes the compost price.
 	UFUNCTION(BlueprintCallable, Category = "Decor")
-	bool Place(int32 item, const FVector& location, float yaw, bool isFree, bool payCompost = false);
+	bool Place(int32 item, const FVector& location, float yaw, bool isFree, bool payCompost = false, int32 color = 0);
 	bool CanAfford(int32 item, bool payCompost) const;
 
 	UFUNCTION(BlueprintCallable, Category = "Decor")
@@ -155,6 +171,7 @@ private:
 	bool isPayingCompost = false;
 	FCourseDecor movedFrom;
 	float heldYaw = 0.0f;
+	int32 heldColor = 0;
 	FVector spot = FVector::ZeroVector;
 	FText problem;
 	bool hasSpot = false;

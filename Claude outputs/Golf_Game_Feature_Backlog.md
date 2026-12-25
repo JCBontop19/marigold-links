@@ -64,7 +64,7 @@ More to do with your hands.
 - [ ] **Golfers in carts:** pairs ride the cart paths and park by the greens. Needs batch 1's cart
 - [ ] **Cart rentals:** buy club carts one at a time, golfers pay extra
 - [ ] **Busy tee times:** groups wait, and a slow hole backs everyone up
-- [ ] **More kinds of golfers:** outfits, hats, ages, bags, walking styles
+- [ ] **More kinds of golfers:** ages, body shapes, walking styles. Outfits, hats, hair and bags are in (Dec 25)
 - [x] **Ball flight you can follow:** (Dec 24, on or off in Settings) **Jacob:** an optional setting
 - [ ] **Regulars with names:** a few who come back, with small stories and favors  **Partly done Dec 24:** eight names with a fixed look. Stories and favors are open
 
@@ -95,7 +95,7 @@ More to do with your hands.
 - [ ] **Watering and sprinklers:** greens dry out on hot days
 - [ ] **Leaf blower:** greens and paths, mostly in fall
 - [ ] **Geese:** **Jacob:** only geese, no moles. Shoo them off the greens
-- [ ] **Animals:** ducks, deer, rabbits, butterflies
+- [ ] **Animals:** ducks, deer, rabbits. Butterflies are in (Dec 25)
 - [ ] **Club dog:** follows you, naps in the office, chases geese
 - [x] **Music:** (Dec 24, four songs) **Jacob:** a rotating playlist of a few songs so it doesn't get boring. Own volume slider and off switch
 
@@ -103,7 +103,7 @@ More to do with your hands.
 
 - [ ] **Longer goals:** **Jacob:** daily, weekly, seasonal and maybe yearly. Needs seasons  **Partly done Dec 24:** week and season are in. Yearly is open
 - [x] **Tournament day:** (Dec 24, every 14th day, judged on the greens. A leaderboard is still open) get the course ready, then a crowd, a leaderboard and a prize
-- [ ] **Driving range:** targets, a ball picker, paid by the bucket
+- [x] **Driving range:** targets, a ball picker, paid by the bucket **Done Dec 25:** see Bigger course. No ball picker yet
 - [ ] **Upstairs guest rooms:** stairs from the lobby, golfers stay overnight
 - [x] **An ending:** (Dec 24) something to finish for, then keep playing
 
@@ -131,7 +131,7 @@ More to do with your hands.
 
 - [x] **Hole 1:** new trees, bushes, flowers and grass, 60 fps (Dec 25)
 - [x] **Holes 2 to 9:** same look
-- [ ] **Golfers:** natural people. Full swing approved Dec 25. Next: put him in the game, then putting, reactions, hanging around, walking with a bag, and more people and outfits
+- [x] **Golfers:** natural people. Full swing approved Dec 25. Next: put him in the game, then putting, reactions, hanging around, walking with a bag, and more people and outfits **Done Dec 25:** in the game. Swing, putt, walk with a bag, stand around, cheer, hang their heads. Staff rake, push a mower or stand at their post
 - [x] **Cart path:** warm sand sidewalk, one slab wide, lines across only. **Jacob:** no brick edge and no line down the middle
 - [ ] **Logos:** A is the game title. C is the app icon and the course logo. D is a wooden sign in the game. F needs a place
 - [ ] **Photos, last:** first stripe, waterfall at golden hour, rush hour, rainy morning, barn at dusk, dinner at the clubhouse, before and after, night golf, close-up, from the balcony
@@ -148,17 +148,17 @@ More to do with your hands.
 - [x] Old saves load. Mowed grass and open chores are cleared, parked machines go back to the barn
 - [x] Planted, 60 fps at 12 spots
 - [x] **Jacob:** the map is approved, nothing needs to move
-- [ ] **Driving range (upgrade, 5 restored holes):** beside the putting green, 250 yards, hitting toward the lake. Plain rough until it is bought
-- [ ] **Putting green (upgrade):** **Jacob:** not there from the start, same spot. Opens at 2 restored holes
+- [x] **Driving range (upgrade, 5 restored holes):** beside the putting green, 250 yards, hitting toward the lake. Plain rough until it is bought **Done Dec 25:** $1,600 in the store, six stalls, boards at 50 to 250 yards, golfers practicing, bucket money in the day report
+- [x] **Putting green (upgrade):** **Jacob:** not there from the start, same spot. Opens at 2 restored holes **Done Dec 25:** $450 in the store, golfers practice putting there
 
 ## Color (tester said the game needs more, Dec 25)
 
 - [x] 18 plants made. **Jacob:** yes to every idea on the page (Dec 25)
 - [x] **Jacob:** props were too close to the old art style. All remade: rounded edges, wood grain, cloth, painted tile
-- [ ] **Jacob:** koi and lilies must sit in the real pond water, not on a flat blue sheet. Balloons need to be sharper up close
+- [x] **Jacob:** koi and lilies must sit in the real pond water, not on a flat blue sheet. Balloons need to be sharper up close **Done Dec 25:** they swim and float in the same water as the pond, once the pond is clean
 - [x] A color for each hole, and the color grows as the hole is fixed up (Dec 25)
-- [ ] Still to put in the game: umbrellas, chairs, butterflies, balloons, flag strings, tile steps, koi and lilies, birdhouses, rainbows, brighter golfer clothes
-- [ ] **Flags:** **Jacob:** every flag the same, solid with the course logo, no border. Red easy, cream medium, gold hard
+- [x] Still to put in the game: umbrellas, chairs, butterflies, balloons, flag strings, tile steps, koi and lilies, birdhouses, rainbows, brighter golfer clothes **Done Dec 25:** all of it, plus chairs, birdhouses and umbrella tables you can buy and recolor (C)
+- [x] **Flags:** **Jacob:** every flag the same, solid with the course logo, no border. Red easy, cream medium, gold hard **Done Dec 25:** pick the pin at the flag, in the office or on the M map
 - [ ] **Pin positions:** the player picks easy, medium or hard for each hole
 
 ## Built December 25
@@ -192,9 +192,9 @@ Each one opens after this many restored holes:
 - [ ] **2:** mailbox
 - [ ] **3:** golfers on rented carts, fishing at the pond
 - [ ] **4:** snack cart (you can drive it and sell if there is no staff), club dog and geese
-- [ ] **5:** driving range (spot chosen, see Bigger course), pro shop shelves, beehives by the marigolds (fed beds give more honey)
+- [ ] **5:** pro shop shelves, beehives by the marigolds (fed beds give more honey)
 - [ ] **6:** outdoor patio, scorecard wall
-- [ ] **7:** hot air balloon mornings
+- [ ] **7:** hot air balloon rides. Balloons already drift over on some sunny mornings
 - [ ] **8:** upstairs guest rooms, sunrise photo contest
 - [ ] **All 9:** grand reopening
 - [ ] **Any time:** golfers in the clubhouse, seasons, course almanac, controller support and changing keys

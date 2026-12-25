@@ -58,6 +58,9 @@ public:
 	// How many stages show right now: 0 to 3.
 	int32 GetStagesShown() const { return stagesShown; }
 
+	// A flower that is out right now, somewhere within reach. For butterflies.
+	bool FindFlower(const FVector& around, float reachCm, FVector& outPlace) const;
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -83,6 +86,9 @@ public:
 	virtual bool ShouldCreateSubsystem(UObject* outer) const override;
 	virtual void Tick(float deltaTime) override;
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UUpgradePartsSubsystem, STATGROUP_Tickables); }
+
+	// False for something that belongs to an upgrade nobody has bought yet (or has bought, for Until).
+	static bool IsPartShown(const AActor& actor);
 
 private:
 	float timer = 0.0f;

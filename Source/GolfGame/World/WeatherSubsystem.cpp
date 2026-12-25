@@ -53,6 +53,11 @@ EWeather UWeatherSubsystem::GetWeather(int32 day)
 	return roll < 0.20f ? EWeather::Rain : roll < 0.45f ? EWeather::Cloudy : EWeather::Sunny;
 }
 
+float UWeatherSubsystem::GetRainEndHour(int32 day)
+{
+	return FRandomStream(day * 1319 + 7).FRandRange(11.0f, 16.0f);
+}
+
 FText UWeatherSubsystem::GetName(EWeather weather)
 {
 	switch (weather)
@@ -135,8 +140,12 @@ void UWeatherSubsystem::Tick(float deltaTime)
 		return;
 	}
 	const EWeather weather = GetWeather(dayCycle->GetCurrentDay());
-	rain = FMath::FInterpConstantTo(rain, weather == EWeather::Rain ? 1.0f : 0.0f, deltaTime, 0.15f);
-	gray = FMath::FInterpConstantTo(gray, weather == EWeather::Rain ? 1.0f : weather == EWeather::Cloudy ? 0.45f : 0.0f, deltaTime, 0.15f);
+	const float hour = dayCycle->GetCurrentTimeMinutes() / 60.0f;
+	const float dryHour = GetRainEndHour(dayCycle->GetCurrentDay());
+	const bool isRaining = weather == EWeather::Rain && hour < dryHour;
+	rain = FMath::FInterpConstantTo(rain, isRaining ? 1.0f : 0.0f, deltaTime, 0.15f);
+	rainbow = FMath::FInterpConstantTo(rainbow, weather == EWeather::Rain && rain < 0.4f && hour >= dryHour && hour < FMath::Min(dryHour + 2.0f, 18.5f) ? 1.0f : 0.0f, deltaTime, 0.08f);
+	gray = FMath::FInterpConstantTo(gray, isRaining ? 1.0f : weather == EWeather::Rain ? 0.12f : weather == EWeather::Cloudy ? 0.45f : 0.0f, deltaTime, 0.15f);
 	if (gray <= 0.0f && !holder)
 	{
 		return;

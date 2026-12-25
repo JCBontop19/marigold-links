@@ -208,6 +208,10 @@ struct GOLFGAME_API FDayReport
 	UPROPERTY(BlueprintReadOnly, Category = "Report")
 	int32 memberChange = 0;
 
+	// Buckets of balls at the driving range (already in net).
+	UPROPERTY(BlueprintReadOnly, Category = "Report")
+	int32 rangeIncome = 0;
+
 	// What golfers wrote, and what happened with the staff and the holes.
 	UPROPERTY(BlueprintReadOnly, Category = "Report")
 	TArray<FString> reviews;

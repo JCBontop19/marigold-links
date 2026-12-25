@@ -113,6 +113,12 @@ public:
 	// What a golfer on this hole would say about it right now.
 	FString GetThought(int32 holeNumber) const;
 
+	// A practice putt settles the nerves, and the range is worth a trip on its own.
+	static constexpr float puttingMood = 0.02f;
+	static constexpr float rangeMood = 0.02f;
+	static constexpr float bucketShare = 0.5f;             // of the golfers buy a bucket of balls
+	static constexpr int32 bucketPrice = 8;
+
 	// Running costs, members and reviews. Called by the day cycle after ProcessDay.
 	void FinishReport(FDayReport& report);
 

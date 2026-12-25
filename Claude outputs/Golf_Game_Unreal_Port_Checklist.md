@@ -384,4 +384,12 @@ Run these against each ported system. If a number doesn't match, the port is wro
 - [x] `Slate.DefaultTextShapingMethod=2` in `DefaultEngine.ini` must stay. Without it the gold marigolds and letter spacing are lost
 - [x] Tee signs use `F_SignLetters` with `M_SignLetters`. Names too long for the board shrink to fit
 
+- [x] People: `Content/Models/People/SK_Person` with ten movements (`AN_...`). `World/PersonAnim` plays and fades them, no animation Blueprint. `BP_GuestGolfer` still sets the walking speed
+- [x] Clothes, skin and hair colors are lists in `AGuestGolfer::Dress`. The same name always gives the same person
+- [x] The old `SM_Golfer_...` parts in `Content/Models` are no longer used
+- [x] Flags: actors tagged `Flagstick`. Three pins per hole are in `Content/Data` hole data (`pins`: easy, medium, hard)
+- [x] `UpPuttingGreen` and `UpDrivingRange` in `Content/Data/Equipment`. Range and green pieces are tagged `Upgrade.DrivingRange` and `Upgrade.PuttingGreen`
+- [x] `World/CourseLife`: butterflies, balloons, rainbow after rain, `KoiPond` actors. Anything tagged `Party` shows on tournament days, and always once all nine are restored
+- [x] 60 fps with 25 people on the course
+
 **Check by hand:** mowing a whole fairway with each mower, the walk between holes, the office map and M map in meters, and continuing a save at an odd time like 9:22

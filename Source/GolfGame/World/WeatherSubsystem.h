@@ -38,6 +38,12 @@ public:
 	static float GetGuestFactor(int32 day) { return GetWeather(day) == EWeather::Rain ? 0.65f : 1.0f; }
 	static constexpr float rainRestore = 0.02f;   // fairways and greens, once a day
 
+	// A rainy day clears up at this hour.
+	static float GetRainEndHour(int32 day);
+
+	// 0 to 1: a rainbow for a while after the rain stops.
+	float GetRainbow() const { return rainbow; }
+
 	// 0 to 1, follows the weather softly. Used by the rain sound.
 	float GetRain() const { return rain; }
 
@@ -60,4 +66,5 @@ private:
 	TArray<FVector> places;
 	float rain = 0.0f;
 	float gray = 0.0f;
+	float rainbow = 0.0f;
 };

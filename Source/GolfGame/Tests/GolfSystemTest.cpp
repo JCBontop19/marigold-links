@@ -9,6 +9,8 @@
 #include "Systems/ClubhouseSystem.h"
 #include "Systems/GuestSystem.h"
 #include "Systems/HazardSystem.h"
+#include "Systems/CourseJobsSystem.h"
+#include "World/WeatherSubsystem.h"
 #include "Systems/GardenSystem.h"
 #include "Systems/GoalSystem.h"
 #include "Systems/MachineSystem.h"
@@ -42,6 +44,7 @@ void AGolfSystemTest::BeginPlay()
 	RunMaskTests();
 	RunMachineTests();
 
+	UWeatherSubsystem::forced = -1;
 	UE_LOG(LogTemp, Display, TEXT("[GolfTest] --- Done: %d passed, %d failed ---"), passCount, failCount);
 }
 
@@ -196,10 +199,23 @@ void AGolfSystemTest::RunDayCycleTests()
 	course->ApplyConditionChange(1, EConditionStat::Fairway, -0.5f);
 	ExpectFloat(TEXT("Hole 1 fairway before day"), 0.50f, course->GetCondition(1, EConditionStat::Fairway));
 
+	// Medium pins and no rain change nothing. Easy pins are checked right after.
+	UWeatherSubsystem::forced = 0;
+	UCourseJobsSystem* jobs = gi->GetSubsystem<UCourseJobsSystem>();
+	for (int32 holeNumber = 1; holeNumber <= 9; ++holeNumber)
+	{
+		jobs->SetPin(holeNumber, 1);
+	}
+
 	// 0.5*0.35 + 1.0*0.15 + 1.0*0.50 = 0.825 on hole 1. Fee 20 is below what golfers expect at 0.5.
 	guests->DebugSetReputation(0.5f);
 	ExpectFloat(TEXT("Hole 1 satisfaction"), 0.825f, guests->GetHoleSatisfaction(1));
 	ExpectFloat(TEXT("Hole 2 satisfaction"), 1.0f, guests->GetHoleSatisfaction(2));
+	jobs->SetPin(1, 0);
+	ExpectFloat(TEXT("An easy pin pleases golfers"), 0.845f, guests->GetHoleSatisfaction(1));
+	jobs->SetPin(1, 2);
+	ExpectFloat(TEXT("A hard pin does not"), 0.805f, guests->GetHoleSatisfaction(1));
+	jobs->SetPin(1, 1);
 	int32 expectedGuests = 0;
 	for (int32 holeNumber = 1; holeNumber <= 9; ++holeNumber)
 	{
@@ -422,6 +438,9 @@ void AGolfSystemTest::RunHazardTests()
 
 	if (sandHole > 0)
 	{
+		// Greens a little worn, so nothing is cut off at 100%.
+		const float greenBefore = course->GetCondition(sandHole, EConditionStat::Green);
+		course->ApplyConditionChange(sandHole, EConditionStat::Green, 0.6f - greenBefore);
 		hazards->DebugSetWater(sandHole, 1.0f); // isolate the sand penalty
 		hazards->DebugSetSandNeedsRaking(sandHole, false);
 		const float before = guests->GetHoleSatisfaction(sandHole);
@@ -435,6 +454,7 @@ void AGolfSystemTest::RunHazardTests()
 		ExpectTrue(TEXT("Bunker no longer needs raking"), !hazards->NeedsRaking(sandHole));
 		ExpectTrue(TEXT("Raking again does nothing"), !hazards->RakeSand(sandHole));
 		ExpectFloat(TEXT("Satisfaction restored after raking"), before, guests->GetHoleSatisfaction(sandHole));
+		course->ApplyConditionChange(sandHole, EConditionStat::Green, greenBefore - 0.6f);
 	}
 
 	if (waterHole > 0)

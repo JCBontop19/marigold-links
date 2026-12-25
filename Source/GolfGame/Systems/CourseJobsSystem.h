@@ -135,9 +135,29 @@ public:
 	// A new game rolls its first jobs as soon as there is a course to put them on.
 	void HandleCourseReady();
 
-	// How many times the cup has moved on this hole. The flag stands on one of cupSpots places.
+	// How many times the cup has moved on this hole. A fresh cup is a step or two from the last one.
 	int32 GetCupSpot(int32 holeNumber) const;
 	static constexpr int32 cupSpots = 4;
+
+	// --- Pin positions ---
+	// 0 easy (red flag), 1 medium (cream), 2 hard (gold). Easy pins make golfers happy. Hard ones
+	// draw better players, who pay more and make a better tournament.
+	static constexpr int32 pinCount = 3;
+	static constexpr float easyPinMood = 0.02f;
+	static constexpr float hardPinMood = -0.02f;
+	static constexpr float hardPinFee = 0.10f;             // more per golfer on that hole
+	static constexpr int32 hardPinPrize = 40;              // tournament money for each
+
+	UFUNCTION(BlueprintPure, Category = "Jobs")
+	int32 GetPin(int32 holeNumber) const { return pinSpots.IsValidIndex(holeNumber) ? pinSpots[holeNumber] : 0; }
+
+	UFUNCTION(BlueprintCallable, Category = "Jobs")
+	void SetPin(int32 holeNumber, int32 pin);
+
+	static FText GetPinName(int32 pin);
+
+	// The cup job waiting on this green, or null.
+	const FCourseJob* FindCupJob(int32 holeNumber) const;
 
 private:
 	void Scatter(ECourseJob kind, int32 holeNumber, int32 count);
@@ -154,6 +174,9 @@ private:
 
 	UPROPERTY()
 	TArray<int32> cupMoves;   // by hole number
+
+	UPROPERTY()
+	TArray<int32> pinSpots;   // by hole number
 
 	UPROPERTY()
 	TArray<int32> dressedTees;

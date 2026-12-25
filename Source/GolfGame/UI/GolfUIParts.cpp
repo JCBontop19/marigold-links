@@ -2,6 +2,7 @@
 
 #include "UI/GolfUIParts.h"
 #include "UI/GolfUIStyle.h"
+#include "UI/PinButton.h"
 #include "Data/GolfData.h"
 #include "Systems/CourseManager.h"
 #include "Systems/CourseJobsSystem.h"
@@ -90,6 +91,11 @@ void GolfUI::AddHoleRow(UWidgetTree* tree, UVerticalBox* list, const UGameInstan
 	{
 		return;
 	}
+	UPinButton* pin = tree->ConstructWidget<UPinButton>();
+	pin->Setup(tree, holeNumber);
+	UHorizontalBoxSlot* pinSlot = row->AddChildToHorizontalBox(pin);
+	pinSlot->SetVerticalAlignment(VAlign_Center);
+	pinSlot->SetPadding(FMargin(0.0f, 0.0f, 10.0f, 0.0f));
 	USizeBox* barBox = tree->ConstructWidget<USizeBox>();
 	barBox->SetWidthOverride(110.0f);
 	barBox->SetHeightOverride(14.0f);
@@ -235,6 +241,10 @@ void GolfUI::AddReportNotes(UWidgetTree* tree, const UGameInstance* gameInstance
 	if (report.memberDues > 0)
 	{
 		AddLine(tree, list, FString::Printf(TEXT("Member dues: %s"), *Dollars(report.memberDues).ToString()), 16, Ink(), 2.0f);
+	}
+	if (report.rangeIncome > 0)
+	{
+		AddLine(tree, list, FString::Printf(TEXT("Driving range: %s"), *Dollars(report.rangeIncome).ToString()), 16, Ink(), 2.0f);
 	}
 	if (report.restoredBonus > 0)
 	{

@@ -42,6 +42,19 @@ private:
 	// Everybody on the payroll who is working today is somewhere to be seen.
 	void RefreshStaff(bool isWorkday);
 
+	// Somebody at the range stalls and on the putting green, once those are bought.
+	void TickPractice(float deltaTime, float reputation);
+
+	struct FPracticeSpot
+	{
+		TWeakObjectPtr<AActor> place;    // the stall, or the pin
+		TWeakObjectPtr<AGuestGolfer> golfer;
+		bool isPutting = false;
+		float timer = 0.0f;
+	};
+	TArray<FPracticeSpot> practiceSpots;
+	bool hasFoundSpots = false;
+
 	struct FWorker
 	{
 		TWeakObjectPtr<const class UStaffData> staff;

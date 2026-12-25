@@ -24,6 +24,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/Paths.h"
 
@@ -37,8 +38,32 @@ const UCourseDecorSystem::FItem UCourseDecorSystem::items[itemCount] =
 	{ TEXT("Bird bath"), TEXT("Garden/SM_BirdBath"), 80, 1.0f, 60.0f, false, 0, 1 },
 	{ TEXT("Orange tree"), TEXT("Furniture/SM_Furn_OrangeTree"), 90, 1.25f, 80.0f, false, 0, 1 },
 	{ TEXT("Garden stone"), TEXT("Nature/SM_ShoreStone_C"), 20, 1.0f, 60.0f, false, 0, 0 },
-	{ TEXT("Big rock"), TEXT("Nature/SM_Boulder_Mid"), 55, 0.7f, 130.0f, false, 0, 1 }
+	{ TEXT("Big rock"), TEXT("Nature/SM_Boulder_Mid"), 55, 0.7f, 130.0f, false, 0, 1 },
+	{ TEXT("Garden chair"), TEXT("Props/SM_GardenChair"), 65, 1.0f, 60.0f, false, 0, 0, true },
+	{ TEXT("Birdhouse"), TEXT("Props/SM_Birdhouse"), 50, 1.0f, 40.0f, false, 0, 1, true },
+	{ TEXT("Umbrella table"), TEXT("Props/SM_UmbrellaSet"), 240, 1.0f, 185.0f, false, 0, 2, true }
 };
+
+const UCourseDecorSystem::FPaint UCourseDecorSystem::paints[paintCount] =
+{
+	{ TEXT("red"), TEXT("CF3F2C") }, { TEXT("orange"), TEXT("EDA42A") }, { TEXT("teal"), TEXT("2F8F80") }, { TEXT("blue"), TEXT("3A6FC0") },
+	{ TEXT("pink"), TEXT("DC6A94") }, { TEXT("purple"), TEXT("7A55B8") }, { TEXT("green"), TEXT("4F8F3A") }, { TEXT("cream"), TEXT("FDF1D8") }
+};
+
+void UCourseDecorSystem::ApplyPaint(UStaticMeshComponent& mesh, int32 color)
+{
+	const int32 slot = mesh.GetMaterialIndex(TEXT("Paint"));
+	const UStaticMesh* shape = mesh.GetStaticMesh();
+	if (slot == INDEX_NONE || !shape)
+	{
+		return;
+	}
+	mesh.SetMaterial(slot, shape->GetMaterial(slot));   // the ghost has another one on
+	if (UMaterialInstanceDynamic* material = mesh.CreateDynamicMaterialInstance(slot))
+	{
+		material->SetVectorParameterValue(TEXT("Tint"), FLinearColor::FromSRGBColor(FColor::FromHex(paints[FMath::Clamp(color, 0, paintCount - 1)].hex)));
+	}
+}
 
 static UStaticMesh* LoadItemMesh(int32 item)
 {
@@ -54,7 +79,7 @@ const FCourseDecor* UCourseDecorSystem::FindPiece(int32 id) const
 	return pieces.FindByPredicate([id](const FCourseDecor& piece) { return piece.id == id; });
 }
 
-bool UCourseDecorSystem::Place(int32 item, const FVector& location, float yaw, bool isFree, bool payCompost)
+bool UCourseDecorSystem::Place(int32 item, const FVector& location, float yaw, bool isFree, bool payCompost, int32 color)
 {
 	UCourseManager* course = GetGameInstance()->GetSubsystem<UCourseManager>();
 	UGardenSystem* garden = GetGameInstance()->GetSubsystem<UGardenSystem>();
@@ -68,6 +93,7 @@ bool UCourseDecorSystem::Place(int32 item, const FVector& location, float yaw, b
 	piece.item = item;
 	piece.location = location;
 	piece.yaw = yaw;
+	piece.color = color;
 	pieces.Add(piece);
 	onDecorChanged.Broadcast();
 	return true;
@@ -153,6 +179,10 @@ void ADecorPiece::Setup(const FCourseDecor& piece)
 	pieceId = piece.id;
 	const UCourseDecorSystem::FItem& item = UCourseDecorSystem::items[piece.item];
 	mesh->SetStaticMesh(LoadItemMesh(piece.item));
+	if (item.hasColors)
+	{
+		UCourseDecorSystem::ApplyPaint(*mesh, piece.color);
+	}
 	SetActorScale3D(FVector(item.scale));
 	if (item.hasLight)
 	{
@@ -302,6 +332,7 @@ void UCourseDecorSubsystem::PickUp(int32 id)
 	movedFrom = from;
 	isMoving = true;
 	heldYaw = from.yaw;
+	heldColor = from.color;
 	UGolfAudioSubsystem::Play(this, TEXT("place_furniture"), 0.5f);
 }
 
@@ -314,7 +345,7 @@ void UCourseDecorSubsystem::Stop(bool putBack)
 	}
 	if (putBack && isMoving && heldItem >= 0)
 	{
-		GetWorld()->GetGameInstance()->GetSubsystem<UCourseDecorSystem>()->Place(movedFrom.item, movedFrom.location, movedFrom.yaw, true);
+		GetWorld()->GetGameInstance()->GetSubsystem<UCourseDecorSystem>()->Place(movedFrom.item, movedFrom.location, movedFrom.yaw, true, false, movedFrom.color);
 	}
 	heldItem = -1;
 	isMoving = false;
@@ -404,6 +435,10 @@ void UCourseDecorSubsystem::Aim(const APlayerController& controller)
 			mesh->SetMaterial(i, material);
 		}
 	}
+	if (UCourseDecorSystem::items[heldItem].hasColors && problem.IsEmpty())
+	{
+		UCourseDecorSystem::ApplyPaint(*mesh, heldColor);
+	}
 }
 
 void UCourseDecorSubsystem::Tick(float deltaTime)
@@ -439,6 +474,11 @@ void UCourseDecorSubsystem::Tick(float deltaTime)
 	}
 	const float turn = (controller->IsInputKeyDown(EKeys::R) ? 110.0f : 0.0f) * deltaTime;
 	heldYaw = FRotator::NormalizeAxis(heldYaw + turn + (controller->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 15.0f : 0.0f) - (controller->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 15.0f : 0.0f));
+	if (UCourseDecorSystem::items[heldItem].hasColors && controller->WasInputKeyJustPressed(EKeys::C))
+	{
+		heldColor = (heldColor + 1) % UCourseDecorSystem::paintCount;
+		UGolfAudioSubsystem::Play(this, TEXT("ui_click"), 0.6f);
+	}
 	Aim(*controller);
 
 	UCourseDecorSystem* system = world->GetGameInstance()->GetSubsystem<UCourseDecorSystem>();
@@ -451,7 +491,7 @@ void UCourseDecorSubsystem::Tick(float deltaTime)
 	}
 	if (controller->WasInputKeyJustPressed(EKeys::LeftMouseButton))
 	{
-		if (hasSpot && problem.IsEmpty() && system && system->Place(heldItem, spot, heldYaw, isMoving, isPayingCompost))
+		if (hasSpot && problem.IsEmpty() && system && system->Place(heldItem, spot, heldYaw, isMoving, isPayingCompost, heldColor))
 		{
 			UGolfAudioSubsystem::Play(this, TEXT("place_furniture"), 0.7f);
 			if (isMoving || !system->CanAfford(heldItem, isPayingCompost))
@@ -478,6 +518,13 @@ FText UCourseDecorSubsystem::GetHudPrompt() const
 		return problem;
 	}
 	const UCourseDecorSystem::FItem& item = UCourseDecorSystem::items[heldItem];
+	if (item.hasColors)
+	{
+		const FText color = FText::FromString(UCourseDecorSystem::paints[heldColor].name);
+		return isMoving
+			? FText::Format(NSLOCTEXT("Decor", "HudMoveColor", "Click to put it down, C for another color ({0}), R to turn, X to sell for ${1}, Q to put it back"), color, item.cost / 2)
+			: FText::Format(NSLOCTEXT("Decor", "HudPlaceColor", "{0}, ${1}.  Click to put it down, C for another color ({2}), R to turn, Q to stop"), FText::FromString(item.name), item.cost, color);
+	}
 	return isMoving
 		? FText::Format(NSLOCTEXT("Decor", "HudMove", "Click to put it down, R to turn, X to sell for ${0}, Q to put it back"), item.cost / 2)
 		: FText::Format(NSLOCTEXT("Decor", "HudPlace", "{0}, {1}.  Click to put it down, R to turn, Q to stop"), FText::FromString(item.name),

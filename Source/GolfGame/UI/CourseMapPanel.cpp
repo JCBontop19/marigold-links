@@ -68,7 +68,7 @@ TSharedRef<SWidget> UCourseMapPanel::RebuildWidget()
 		UCanvasPanelSlot* frameSlot = canvas->AddChildToCanvas(frame);
 		frameSlot->SetAnchors(FAnchors(0.5f, 0.5f));
 		frameSlot->SetAlignment(FVector2D(0.5, 0.5));
-		frameSlot->SetSize(FVector2D(1400.0, 920.0));
+		frameSlot->SetSize(FVector2D(1540.0, 920.0));
 
 		UHorizontalBox* page = WidgetTree->ConstructWidget<UHorizontalBox>();
 		frame->AddChild(page);
