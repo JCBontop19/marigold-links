@@ -378,5 +378,8 @@ Run these against each ported system. If a number doesn't match, the port is wro
 - [x] Tag anything `Upgrade.<Name>` to show it once that upgrade is bought, or `Until.<Name>` to show it only before
 - [x] Mower widths and speeds are in `Content/Data/Equipment` (`tierZero` to `tierThree`)
 - [x] `Lvl_SystemTest`: 148 checks pass. All three saves load
+- [x] Landscape `Rough` layer is 0 under every floor, path and building, so no grass grows there. `Fairway` layer covers fairways and tees
+- [x] `SM_CartPath` and `SM_Forecourt` use full precision UVs. Without it the path lines turn into thick stripes far from the start
+- [ ] Import the picked custom fonts and swap them for Caprasimo and Nunito
 
 **Check by hand:** mowing a whole fairway with each mower, the walk between holes, the office map and M map in meters, and continuing a save at an odd time like 9:22

@@ -168,6 +168,15 @@ More to do with your hands.
 - [x] Hole map on every tee sign, yards or meters setting
 - [x] Clock ticks every minute and the sun moves smoothly
 
+- [x] Grass and flowers no longer come up through the cart path, clubhouse floors, barn, bridges, gazebo or windmill
+- [x] Cart path lines stay clean far from the clubhouse
+
+## Custom fonts (asked for Dec 25)
+
+- [x] Draw 14 fonts from scratch: 3 for headlines, 3 for reading text (each with a bold), 2 each for buttons, numbers, wooden signs and handwriting
+- [ ] **Jacob:** pick one per kind of text on the fonts page
+- [ ] Put the picks in the game, replacing Caprasimo and Nunito
+
 ## Batch 12. Next (approved Dec 24)
 
 Each one opens after this many restored holes:
