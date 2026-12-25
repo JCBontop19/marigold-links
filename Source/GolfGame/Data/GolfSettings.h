@@ -36,7 +36,7 @@ public:
 
 	// ---- Course shapes (fairway / green mask drawn from HoleCoverageZone boxes) ----
 
-	// Render target the shapes are drawn into (RGBA8, 4096 x 4096). R = fairway, G = green, B = rough.
+	// Render target the shapes are drawn into (RGBA8, 8192 x 8192). R = fairway, G = green, B = rough.
 	UPROPERTY(Config, EditAnywhere, Category = "Course Shapes")
 	TSoftObjectPtr<UTextureRenderTarget2D> shapeMaskTarget;
 
@@ -46,9 +46,9 @@ public:
 
 	// World XY (cm) of the mask's top-left corner. Same as MowOrigin in MPC_Course.
 	UPROPERTY(Config, EditAnywhere, Category = "Course Shapes")
-	FVector2D maskOrigin = FVector2D(-5000.0, -5000.0);
+	FVector2D maskOrigin = FVector2D(-13000.0, -64000.0);
 
 	// World size (cm) the mask covers. Same as MowSize in MPC_Course.
 	UPROPERTY(Config, EditAnywhere, Category = "Course Shapes")
-	float maskSize = 63000.0f;
+	float maskSize = 126000.0f;
 };

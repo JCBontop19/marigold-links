@@ -88,10 +88,27 @@ public:
 	// Which course layout the mowing belongs to. Bump currentCourseLayout when the holes move: older
 	// saves then load normally, but their mowing is dropped because it would not line up.
 	// The default must stay 1: saves made before this field existed read back as layout 1.
-	static constexpr int32 currentCourseLayout = 2;
+	static constexpr int32 currentCourseLayout = 3;
 
 	UPROPERTY()
 	int32 courseLayout = 1;
+
+	// The holes moved since this was saved: machines go back to the barn, open chores are dropped, and
+	// only things placed near the clubhouse stay. Money, staff, upgrades and conditions are untouched.
+	void LeaveOldCourse()
+	{
+		if (courseLayout == currentCourseLayout)
+		{
+			return;
+		}
+		for (FMachineState& machine : machines)
+		{
+			machine.isParkedOut = false;
+		}
+		jobs.Reset();
+		const FVector clubhouse(8000.0, 45500.0, 0.0);
+		courseDecor.RemoveAll([&clubhouse](const FCourseDecor& piece) { return FVector::DistSquared2D(piece.location, clubhouse) > FMath::Square(5000.0); });
+	}
 
 	UPROPERTY()
 	FDateTime savedAt;

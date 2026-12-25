@@ -32,14 +32,14 @@ public:
 	virtual void Deinitialize() override;
 
 	// Call once at BeginPlay (BP_DayNightLighting is a good spot, it already holds the cut mask).
-	// mowOrigin and mowSize must match MPC_Course: (-5000, -5000) and 63000.
+	// mowOrigin and mowSize are ignored: UGolfSettings (maskOrigin, maskSize) is the one place for them.
 	UFUNCTION(BlueprintCallable, Category = "Coverage")
 	void Configure(UTextureRenderTarget2D* inCutMask, FVector2D inMowOrigin, float inMowSize);
 
 	// Mowing progress in saves. The mask is downsampled to saveResolution x saveResolution, one byte
-	// per pixel (the R channel), about 1 MB. Configure() also applies any mask waiting from a load,
+	// per pixel (the R channel), about 4 MB. Configure() also applies any mask waiting from a load,
 	// or clears the mask, so do NOT clear the render target in Blueprint after Configure.
-	static constexpr int32 saveResolution = 1024;
+	static constexpr int32 saveResolution = 2048;
 
 	void WriteMaskToSave(UGolfSaveGame& save) const;
 	void ApplyMaskFromSave(const UGolfSaveGame& save);
@@ -87,8 +87,8 @@ private:
 
 	void ApplyMaskData(const TArray<uint8>& data, int32 resolution);
 
-	FVector2D mowOrigin = FVector2D(-5000.0, -5000.0);
-	float mowSize = 63000.0f;
+	FVector2D mowOrigin = FVector2D(-13000.0, -64000.0);
+	float mowSize = 126000.0f;
 
 	TArray<TWeakObjectPtr<AHoleCoverageZone>> zones;
 	TMap<int32, float> lastCoverage;

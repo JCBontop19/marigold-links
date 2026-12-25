@@ -58,8 +58,9 @@ void UCourseCoverageSubsystem::Deinitialize()
 void UCourseCoverageSubsystem::Configure(UTextureRenderTarget2D* inCutMask, FVector2D inMowOrigin, float inMowSize)
 {
 	cutMask = inCutMask;
-	mowOrigin = inMowOrigin;
-	mowSize = FMath::Max(inMowSize, 1.0f);
+	const UGolfSettings* settings = GetDefault<UGolfSettings>();
+	mowOrigin = settings ? settings->maskOrigin : inMowOrigin;
+	mowSize = FMath::Max(settings ? settings->maskSize : inMowSize, 1.0f);
 
 	// A fresh level starts with an empty mask, unless a load is waiting to put mowing back.
 	if (hasPendingMask)
@@ -320,7 +321,7 @@ int32 UCourseCoverageSubsystem::ApplyCoverageToCourse(bool force)
 		return 0;
 	}
 
-	// One read of the whole mask. About 64 MB for 4096 x 4096, once a day at close.
+	// One read of the whole mask. About 256 MB for 8192 x 8192, once a day at close.
 	TArray<FColor> pixels;
 	FReadSurfaceDataFlags readFlags(RCM_UNorm);
 	readFlags.SetLinearToGamma(false);

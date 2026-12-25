@@ -32,10 +32,14 @@ namespace
 {
 	constexpr float mapSize = 740.0f;
 
-	// How T_MapUI_Color was drawn: 4.02 pixels to a metre, 34 pixels of border.
+	// The square of the course that T_MapUI_Color shows: its corner and its size in cm.
+	constexpr double mapLeft = -6200.0;
+	constexpr double mapTop = -50200.0;
+	constexpr double mapSpan = 111000.0;
+
 	FVector2D WorldToMap(const FVector& location)
 	{
-		return FVector2D((location.X * 0.0402 + 34.0) / 2178.0, (location.Y * 0.0402 + 34.0) / 2182.0) * mapSize;
+		return FVector2D((location.X - mapLeft) / mapSpan, (location.Y - mapTop) / mapSpan) * mapSize;
 	}
 
 	const TCHAR* machineIcons[] =

@@ -259,9 +259,19 @@ bool UDayCycleSubsystem::CloseOutDay()
 	return true;
 }
 
+float UDayCycleSubsystem::GetCurrentTimeMinutes() const
+{
+	if (currentPhase == EDayPhase::Close || tickIntervalSeconds <= KINDA_SMALL_NUMBER)
+	{
+		return currentTimeMinutes;   // the clock is frozen while the day is being closed
+	}
+	const float part = FMath::Clamp(tickAccumulator / tickIntervalSeconds, 0.0f, 1.0f);
+	return FMath::Min(currentTimeMinutes + part * minutesPerTick, closeStartMinutes);
+}
+
 FString UDayCycleSubsystem::GetFormattedTime() const
 {
-	const int32 totalMinutes = FMath::FloorToInt(currentTimeMinutes) % 1440;
+	const int32 totalMinutes = FMath::FloorToInt(GetCurrentTimeMinutes()) % 1440;
 	const int32 hour24 = totalMinutes / 60;
 	const int32 minute = totalMinutes % 60;
 	const int32 hour12 = (hour24 % 12 == 0) ? 12 : (hour24 % 12);
@@ -273,7 +283,7 @@ FString UDayCycleSubsystem::GetFormattedTime() const
 void UDayCycleSubsystem::WriteToSave(UGolfSaveGame& save) const
 {
 	save.currentDay = currentDay;
-	save.currentTimeMinutes = currentTimeMinutes;
+	save.currentTimeMinutes = GetCurrentTimeMinutes();
 	save.closeElapsedMinutes = closeElapsedMinutes;
 	save.currentPhase = currentPhase;
 	save.lastReport = lastReport;
@@ -287,6 +297,13 @@ void UDayCycleSubsystem::ReadFromSave(const UGolfSaveGame& save)
 	currentPhase = save.currentPhase;
 	lastReport = save.lastReport;
 	tickAccumulator = 0.0f;
+	if (currentPhase != EDayPhase::Close)
+	{
+		// Split the saved time into whole steps and the part of a step already gone.
+		const float past = FMath::Fmod(FMath::Max(0.0f, currentTimeMinutes), static_cast<float>(minutesPerTick));
+		currentTimeMinutes -= past;
+		tickAccumulator = past / minutesPerTick * tickIntervalSeconds;
+	}
 }
 
 void UDayCycleSubsystem::ResetToNewGame()

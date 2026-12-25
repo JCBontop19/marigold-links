@@ -137,7 +137,7 @@ bool UGolfSaveSubsystem::LoadFromSlot(const FString& slotName)
 		return false;
 	}
 
-	const UGolfSaveGame* save = Cast<UGolfSaveGame>(UGameplayStatics::LoadGameFromSlot(slotName, 0));
+	UGolfSaveGame* save = Cast<UGolfSaveGame>(UGameplayStatics::LoadGameFromSlot(slotName, 0));
 	if (!save)
 	{
 		UE_LOG(LogGolfSave, Warning, TEXT("Load '%s': unreadable"), *slotName);
@@ -148,6 +148,8 @@ bool UGolfSaveSubsystem::LoadFromSlot(const FString& slotName)
 		UE_LOG(LogGolfSave, Warning, TEXT("Load '%s': saved by a newer version (%d)"), *slotName, save->version);
 		return false;
 	}
+
+	save->LeaveOldCourse();
 
 	UCourseManager* course = gameInstance->GetSubsystem<UCourseManager>();
 	UStaffSystem* staff = gameInstance->GetSubsystem<UStaffSystem>();

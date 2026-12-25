@@ -112,6 +112,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Machines")
 	bool HasUpgrade(FName upgrade) const { return upgrades.Contains(upgrade); }
 	bool AddUpgrade(FName upgrade);
+	int32 GetUpgradeCount() const { return upgrades.Num(); }
 
 	static bool NeedsFuel(EGolfMachine machine) { return machine != EGolfMachine::PushMower && machine < EGolfMachine::None; }
 

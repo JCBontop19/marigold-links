@@ -200,7 +200,7 @@ void UGolfSettingsPanel::Refresh()
 	}
 	if (ballLabel)
 	{
-		ballLabel->SetText(prefs.showBallFlight ? NSLOCTEXT("Settings", "BallOn", "Flying balls: shown") : NSLOCTEXT("Settings", "BallOff", "Flying balls: hidden"));
+		ballLabel->SetText(prefs.showBallFlight ? NSLOCTEXT("Settings", "BallOn", "Ball flight: on") : NSLOCTEXT("Settings", "BallOff", "Ball flight: off"));
 	}
 	if (unitsLabel)
 	{

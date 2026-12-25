@@ -84,8 +84,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Day Cycle")
 	EDayPhase GetCurrentPhase() const { return currentPhase; }
 
+	// The time right now, moving a little every frame. The rules still run in 15-minute steps, but
+	// the clock on screen, the sun and the lamps all read this, so they move smoothly.
 	UFUNCTION(BlueprintPure, Category = "Day Cycle")
-	float GetCurrentTimeMinutes() const { return currentTimeMinutes; }
+	float GetCurrentTimeMinutes() const;
 
 	UFUNCTION(BlueprintPure, Category = "Day Cycle")
 	float GetCloseElapsedMinutes() const { return closeElapsedMinutes; }
@@ -96,7 +98,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Day Cycle")
 	FDayReport GetLastReport() const { return lastReport; }
 
-	// "5:00 AM" style, 15-minute steps.
+	// "5:00 AM" style, to the minute.
 	UFUNCTION(BlueprintPure, Category = "Day Cycle")
 	FString GetFormattedTime() const;
 

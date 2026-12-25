@@ -127,6 +127,47 @@ More to do with your hands.
 - [x] **Redos from Dec 24:** round bush, bird bath, divot, ball mark, snack wrapper, and five more songs (seven in all). Hacienda was dropped
 - [x] **Furniture sells for half,** like the garden pieces
 
+## New look (approved Dec 24)
+
+- [x] **Hole 1:** new trees, bushes, flowers and grass, 60 fps (Dec 25)
+- [x] **Holes 2 to 9:** same look
+- [ ] **Golfers:** natural people. Full swing approved Dec 25. Next: put him in the game, then putting, reactions, hanging around, walking with a bag, and more people and outfits
+- [x] **Cart path:** warm sand sidewalk, one slab wide, lines across only. **Jacob:** no brick edge and no line down the middle
+- [ ] **Logos:** A is the game title. C is the app icon and the course logo. D is a wooden sign in the game. F needs a place
+- [ ] **Photos, last:** first stripe, waterfall at golden hour, rush hour, rainy morning, barn at dusk, dinner at the clubhouse, before and after, night golf, close-up, from the balcony
+
+## Bigger course (asked for Dec 25)
+
+**Jacob:** most par 4s 350+ yards, par 5s 450+, par 3s 120+. Total goes from about 1,660 to 3,190 yards
+
+- [x] Layout and map: 354, 404, 495, 368, 152, 395, 381, 146 and 500 yards
+- [x] Land, cart path, water, bridges and bunkers
+- [x] Mowing areas, flags, tees, golfer routes, chores, sounds and signs
+- [x] Hole maps, office map and M map redrawn
+- [x] Wider and faster mowers. By the numbers a par 4 fairway takes 6 to 7 minutes with the push mower. Needs a real try
+- [x] Old saves load. Mowed grass and open chores are cleared, parked machines go back to the barn
+- [x] Planted, 60 fps at 12 spots
+- [x] **Jacob:** the map is approved, nothing needs to move
+- [ ] **Driving range (upgrade, 5 restored holes):** beside the putting green, 250 yards, hitting toward the lake. Plain rough until it is bought
+- [ ] **Putting green (upgrade):** **Jacob:** not there from the start, same spot. Opens at 2 restored holes
+
+## Color (tester said the game needs more, Dec 25)
+
+- [x] 18 plants made. **Jacob:** yes to every idea on the page (Dec 25)
+- [x] **Jacob:** props were too close to the old art style. All remade: rounded edges, wood grain, cloth, painted tile
+- [ ] **Jacob:** koi and lilies must sit in the real pond water, not on a flat blue sheet. Balloons need to be sharper up close
+- [x] A color for each hole, and the color grows as the hole is fixed up (Dec 25)
+- [ ] Still to put in the game: umbrellas, chairs, butterflies, balloons, flag strings, tile steps, koi and lilies, birdhouses, rainbows, brighter golfer clothes
+- [ ] **Flags:** **Jacob:** every flag the same, solid with the course logo, no border. Red easy, cream medium, gold hard
+- [ ] **Pin positions:** the player picks easy, medium or hard for each hole
+
+## Built December 25
+
+- [x] Windmill and gazebo off the path, everything touches the ground
+- [x] Clubhouse front door, office desks in one corner, player model at 1.80 m
+- [x] Hole map on every tee sign, yards or meters setting
+- [x] Clock ticks every minute and the sun moves smoothly
+
 ## Batch 12. Next (approved Dec 24)
 
 Each one opens after this many restored holes:
@@ -134,7 +175,7 @@ Each one opens after this many restored holes:
 - [ ] **2:** mailbox
 - [ ] **3:** golfers on rented carts, fishing at the pond
 - [ ] **4:** snack cart (you can drive it and sell if there is no staff), club dog and geese
-- [ ] **5:** driving range, pro shop shelves, beehives by the marigolds (fed beds give more honey)
+- [ ] **5:** driving range (spot chosen, see Bigger course), pro shop shelves, beehives by the marigolds (fed beds give more honey)
 - [ ] **6:** outdoor patio, scorecard wall
 - [ ] **7:** hot air balloon mornings
 - [ ] **8:** upstairs guest rooms, sunrise photo contest

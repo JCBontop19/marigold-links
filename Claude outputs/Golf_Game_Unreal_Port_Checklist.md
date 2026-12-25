@@ -366,3 +366,17 @@ Run these against each ported system. If a number doesn't match, the port is wro
 - [x] `Lvl_SystemTest`: 148 checks pass. All three saves load, 60 fps at three spots on the course
 
 **Check by hand:** the five new songs, how fast the upgraded cart feels, and the prices over a few real days
+
+### December 25
+
+- [x] Clock: rules still run in 15-minute steps, but `DayCycle.GetCurrentTimeMinutes` now moves every frame. The HUD clock and `BP_DayNightLighting` read it, so no Blueprint changes were needed. The time is saved to the minute
+- [x] Distances setting (yards by default) changes tee signs, hole maps, the office map and the M map
+- [x] `SM_TeeSignMap`, `SM_TeeMap`, `SM_OfficeRoom`, `SM_Door_Club`, `SM_Player` added
+- [x] Bigger course: new `Landscape_Course` (1,260 m), `RT_CutMask` and `RT_ShapeMask` are 8192, `MPC_Course` and `GolfSettings` (maskOrigin, maskSize) match it
+- [x] The clubhouse interior moved 1,000 m further out so the land does not run through it. `IsIndoors` and the room data moved with it
+- [x] `World/HoleBlooms`: one actor per hole (`Blooms_H1` to `Blooms_H9`). Flowers come in at 30%, 50% and 70% condition
+- [x] Tag anything `Upgrade.<Name>` to show it once that upgrade is bought, or `Until.<Name>` to show it only before
+- [x] Mower widths and speeds are in `Content/Data/Equipment` (`tierZero` to `tierThree`)
+- [x] `Lvl_SystemTest`: 148 checks pass. All three saves load
+
+**Check by hand:** mowing a whole fairway with each mower, the walk between holes, the office map and M map in meters, and continuing a save at an odd time like 9:22

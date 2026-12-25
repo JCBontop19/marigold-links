@@ -36,7 +36,7 @@ public:
 	static void PlayAt(const UObject* worldContext, const TCHAR* soundName, const FVector& location, float volume = 1.0f);
 
 	// The clubhouse interior sits off to the side of the course, past this X.
-	static bool IsIndoors(const FVector& location) { return location.X > 95000.0; }
+	static bool IsIndoors(const FVector& location) { return location.X > 160000.0; }
 
 	// What the mower is doing, for the mower model. Engine is 0 (off) to 1 (cutting).
 	float GetEngineLevel() const { return engineLevel; }
