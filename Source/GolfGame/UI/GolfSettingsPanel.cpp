@@ -82,9 +82,14 @@ TSharedRef<SWidget> UGolfSettingsPanel::RebuildWidget()
 		UButton* units = GolfUI::Button(WidgetTree, FText::GetEmpty(), TEXT("Cream"), 16);
 		units->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandleUnits);
 		unitsLabel = Cast<UTextBlock>(units->GetChildAt(0));
-		for (UButton* each : { quality, window, ball, units })
+		UButton* motion = GolfUI::Button(WidgetTree, FText::GetEmpty(), TEXT("Cream"), 16);
+		motion->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandleCameraMotion);
+		motionLabel = Cast<UTextBlock>(motion->GetChildAt(0));
+		UHorizontalBox* moreSwitches = WidgetTree->ConstructWidget<UHorizontalBox>();
+		column->AddChildToVerticalBox(moreSwitches)->SetPadding(FMargin(0.0f, 6.0f, 0.0f, 0.0f));
+		for (UButton* each : { quality, window, ball, units, motion })
 		{
-			UHorizontalBoxSlot* eachSlot = switches->AddChildToHorizontalBox(each);
+			UHorizontalBoxSlot* eachSlot = (each == quality || each == window ? switches : moreSwitches)->AddChildToHorizontalBox(each);
 			eachSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 			eachSlot->SetPadding(FMargin(4.0f, 0.0f));
 		}
@@ -93,7 +98,7 @@ TSharedRef<SWidget> UGolfSettingsPanel::RebuildWidget()
 		done->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandleDone);
 		UVerticalBoxSlot* doneSlot = column->AddChildToVerticalBox(done);
 		doneSlot->SetHorizontalAlignment(HAlign_Center);
-		doneSlot->SetPadding(FMargin(0.0f, 14.0f, 0.0f, 0.0f));
+		doneSlot->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 0.0f));
 		Refresh();
 	}
 	return Super::RebuildWidget();
@@ -206,6 +211,10 @@ void UGolfSettingsPanel::Refresh()
 	{
 		unitsLabel->SetText(prefs.useMeters ? NSLOCTEXT("Settings", "Meters", "Distances: meters") : NSLOCTEXT("Settings", "Yards", "Distances: yards"));
 	}
+	if (motionLabel)
+	{
+		motionLabel->SetText(prefs.cameraMotion ? NSLOCTEXT("Settings", "MotionOn", "Camera sway: on") : NSLOCTEXT("Settings", "MotionOff", "Camera sway: off"));
+	}
 	if (const UGameUserSettings* video = qualityLabel && windowLabel ? UGameUserSettings::GetGameUserSettings() : nullptr)
 	{
 		static const TCHAR* levels[] = { TEXT("low"), TEXT("medium"), TEXT("high"), TEXT("very high") };
@@ -255,6 +264,14 @@ void UGolfSettingsPanel::HandleUnits()
 	prefs.useMeters = !prefs.useMeters;
 	prefs.Changed();
 	prefs.onUnitsChanged.Broadcast();
+	Refresh();
+}
+
+void UGolfSettingsPanel::HandleCameraMotion()
+{
+	FGolfPrefs& prefs = FGolfPrefs::Get();
+	prefs.cameraMotion = !prefs.cameraMotion;
+	prefs.Changed();
 	Refresh();
 }
 

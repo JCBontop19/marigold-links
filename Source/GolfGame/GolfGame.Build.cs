@@ -8,7 +8,7 @@ public class GolfGame : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 	
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "DeveloperSettings", "UMG", "Slate", "SlateCore", "Landscape" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "DeveloperSettings", "UMG", "Slate", "SlateCore", "Landscape", "ImageCore" });
 
 		PrivateDependencyModuleNames.AddRange(new string[] {  });
 

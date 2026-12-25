@@ -42,6 +42,9 @@ private:
 	void HandleUnits();
 
 	UFUNCTION()
+	void HandleCameraMotion();
+
+	UFUNCTION()
 	void HandleQuality();
 
 	UFUNCTION()
@@ -67,6 +70,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> unitsLabel;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> motionLabel;
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> qualityLabel;

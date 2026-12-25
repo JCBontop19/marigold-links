@@ -17,6 +17,7 @@ struct FGolfPrefs
 	bool showBallFlight = true;       // golf balls fly where the golfers hit them
 	float mouseSensitivity = 1.0f;    // 1 = the speed the game shipped with
 	bool useMeters = false;           // distances on signs and maps: yards, or meters when this is on
+	bool cameraMotion = true;         // the view moves a little with steps, turns and bumps
 	FSimpleMulticastDelegate onUnitsChanged;
 	int32 revision = 0;               // goes up on every change, so others can notice
 
@@ -36,6 +37,7 @@ struct FGolfPrefs
 			GConfig->GetBool(section, TEXT("BallFlight"), prefs.showBallFlight, GGameUserSettingsIni);
 			GConfig->GetFloat(section, TEXT("MouseSensitivity"), prefs.mouseSensitivity, GGameUserSettingsIni);
 			GConfig->GetBool(section, TEXT("Meters"), prefs.useMeters, GGameUserSettingsIni);
+			GConfig->GetBool(section, TEXT("CameraMotion"), prefs.cameraMotion, GGameUserSettingsIni);
 			prefs.Tidy();
 		}
 		return prefs;
@@ -60,6 +62,7 @@ struct FGolfPrefs
 			GConfig->SetBool(section, TEXT("BallFlight"), showBallFlight, GGameUserSettingsIni);
 			GConfig->SetFloat(section, TEXT("MouseSensitivity"), mouseSensitivity, GGameUserSettingsIni);
 			GConfig->SetBool(section, TEXT("Meters"), useMeters, GGameUserSettingsIni);
+			GConfig->SetBool(section, TEXT("CameraMotion"), cameraMotion, GGameUserSettingsIni);
 			GConfig->Flush(false, GGameUserSettingsIni);
 		}
 	}

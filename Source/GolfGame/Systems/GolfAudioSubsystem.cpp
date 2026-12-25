@@ -6,6 +6,7 @@
 #include "Systems/ClubhouseSystem.h"
 #include "Systems/CourseManager.h"
 #include "Systems/MachineSystem.h"
+#include "World/MotionFeel.h"
 #include "World/RideSubsystem.h"
 #include "Systems/DayCycleSubsystem.h"
 #include "Systems/GardenSystem.h"
@@ -469,7 +470,10 @@ void UGolfAudioSubsystem::TickMower(float deltaTime, const APawn* pawn)
 		const bool isRunning = engineHold > 0.0f && engineDelay <= 0.0f;
 		engineLevel = !isRunning ? 0.0f : isCutting ? 1.0f : isButtonDown ? 0.75f : 0.45f;
 	}
-	enginePitch = FMath::FInterpTo(enginePitch, tier <= 0 ? 1.0f : 0.80f + 0.16f * engineLevel + 0.08f * pace, deltaTime, 3.0f);
+	// Long grass makes the engine work.
+	const UMotionFeelSubsystem* feel = GetWorld()->GetSubsystem<UMotionFeelSubsystem>();
+	const float strain = feel ? feel->GetLoad() : 0.0f;
+	enginePitch = FMath::FInterpTo(enginePitch, tier <= 0 ? 1.0f : 0.80f + 0.16f * engineLevel + 0.08f * pace - 0.07f * strain, deltaTime, 3.0f);
 	const bool isBig = tier >= 2;
 	SetLoop(TEXT("mower_gas_loop"), tier == 1 ? 0.80f * engineLevel : 0.0f, enginePitch, deltaTime, 7.0f);
 	SetLoop(TEXT("mower_big_loop"), isBig ? 0.80f * engineLevel : 0.0f, enginePitch * (tier == 3 ? 0.93f : 1.0f), deltaTime, 7.0f);
@@ -519,6 +523,7 @@ void UGolfAudioSubsystem::TickFootsteps(float deltaTime, const APawn* pawn)
 
 	stepDistance = speed > 20.0f ? stepDistance + speed * deltaTime : FMath::Min(stepDistance, 120.0f);
 	const float stride = FMath::Clamp(speed * 0.36f, 130.0f, 260.0f);
+	stepPhase = FMath::Clamp(stepDistance / stride, 0.0f, 1.0f);
 	if ((stepDistance >= stride && stepPause <= 0.0f) || hasLanded)
 	{
 		stepDistance = 0.0f;

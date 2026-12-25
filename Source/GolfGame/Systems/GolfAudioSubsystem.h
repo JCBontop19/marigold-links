@@ -41,6 +41,9 @@ public:
 	// What the mower is doing, for the mower model. Engine is 0 (off) to 1 (cutting).
 	float GetEngineLevel() const { return engineLevel; }
 
+	// 0 just after a footstep, 1 right before the next. The camera moves with it.
+	float GetStepPhase() const { return stepPhase; }
+
 private:
 	UFUNCTION()
 	void HandlePhaseChanged(EDayPhase newPhase);
@@ -126,6 +129,7 @@ private:
 	int32 engineTier = -1;
 
 	float stepDistance = 0.0f;
+	float stepPhase = 0.0f;
 	float stepPause = 0.0f;
 	int32 lastStep = -1;
 	bool wasOnGround = true;

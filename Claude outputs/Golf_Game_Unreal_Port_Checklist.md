@@ -404,3 +404,14 @@ Run these against each ported system. If a number doesn't match, the port is wro
 - [x] The course is cleared of golfers and carts when a new day starts
 
 **Check by hand:** riding pairs on all nine holes, selling from the snack cart, and how often the fish bite
+
+### How moving and mowing feel (Dec 25, night)
+
+- [x] `World/MotionFeel`: footsteps in the camera, curbs and stairs smoothed out, leaning and a wider view on carts, slower starts and stops with a mower. All numbers are at the top of the .cpp
+- [x] The mowed strip is now drawn in code: flat at the front, right at the blades. The line in `BP_FirstPersonCharacter` still runs but has no width
+- [x] Grass clippings fly off the mower, and the engine works harder in long grass
+- [x] Settings has a "Camera sway" switch
+- [x] `World/FilmReel`: camera tracks for videos, editor only
+- [x] Measured at six spots with golfers and carts out: graphics 11 to 12 ms a frame, game logic 4 to 5 ms (about 80 fps without a limit). One slow frame in 1,384 on a fast drive across the course
+- [x] `Lvl_SystemTest`: 160 checks pass
+
