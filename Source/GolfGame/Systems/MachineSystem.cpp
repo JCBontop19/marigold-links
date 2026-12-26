@@ -315,6 +315,15 @@ void UMachineSystem::ReadFromSave(const UGolfSaveGame& save)
 			upgrades.AddUnique(TEXT("Barn3"));
 		}
 	}
+	for (const FHoleState& hole : save.holeStates)
+	{
+		// Restored before landmarks had to be rebuilt: it is already standing.
+		const FCourseLandmark* landmark = hole.isRestored ? UCourseManager::GetLandmark(hole.holeNumber) : nullptr;
+		if (landmark)
+		{
+			upgrades.AddUnique(landmark->upgrade);
+		}
+	}
 	ownsWorkCart = save.ownsWorkCart;
 	ownsSnackCart = save.ownsSnackCart;
 }

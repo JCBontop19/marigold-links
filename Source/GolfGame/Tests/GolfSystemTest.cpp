@@ -116,6 +116,21 @@ void AGolfSystemTest::RunCourseTests()
 	const TArray<int32> restored = course->CheckRestoredHoles();
 	ExpectTrue(TEXT("Hole 9 is restored at full condition"), restored.Num() == 1 && restored[0] == 9);
 	ExpectInt(TEXT("A hole is restored only once"), 0, course->CheckRestoredHoles().Num());
+
+	// Hole 3 has a ruin on it.
+	const FCourseLandmark* gazebo = UCourseManager::GetLandmark(3);
+	ExpectTrue(TEXT("The gazebo starts as a ruin"), gazebo && !course->IsLandmarkReady(3) && course->IsLandmarkReady(1));
+	ExpectTrue(TEXT("No rebuilding on a neglected hole"), !course->RebuildLandmark(3));
+	for (const EConditionStat stat : { EConditionStat::Fairway, EConditionStat::Rough, EConditionStat::Green })
+	{
+		course->ApplyConditionChange(3, stat, 1.0f);
+	}
+	ExpectInt(TEXT("Hole 3 is not restored without the gazebo"), 0, course->CheckRestoredHoles().Num());
+	const int32 cash = course->GetPlayerCash();
+	ExpectTrue(TEXT("Rebuilding the gazebo"), course->RebuildLandmark(3) && course->IsLandmarkReady(3));
+	ExpectInt(TEXT("The gazebo is paid for"), cash - gazebo->price, course->GetPlayerCash());
+	course->AddCash(gazebo->price);
+	ExpectTrue(TEXT("Rebuilt only once"), !course->RebuildLandmark(3));
 }
 
 // ---------------------------------------------------------------- staff

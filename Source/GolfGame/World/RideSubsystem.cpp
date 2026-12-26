@@ -776,7 +776,7 @@ void URideSubsystem::ShowTool(const UObject* worldContext, const TCHAR* tool)
 	{
 		ride->toolMesh = NewObject<UStaticMeshComponent>(driver);
 		ride->toolMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		ride->toolMesh->SetCastShadow(false);
+		ride->toolMesh->SetCastShadow(true);   // the shadow is what puts the rake on the sand
 		ride->toolMesh->SetupAttachment(camera);
 		ride->toolMesh->RegisterComponent();
 	}
@@ -813,6 +813,14 @@ void URideSubsystem::TickTool(float deltaTime, const ACharacter* driver)
 	else
 	{
 		const float pull = FMath::Cos(t * PI * 6.0f);   // three strokes
-		toolMesh->SetRelativeLocationAndRotation(FVector(54.0 + 14.0 * pull, 21.0, -104.0 + 60.0 * raise), FRotator(-15.0f - 3.0f * pull, toolName == TEXT("Net") ? -6.0f + 11.0f * pull : -6.0f + 2.0f * pull, 0.0f));
+		const bool isNet = toolName == TEXT("Net");
+		const FTransform eye = toolMesh->GetAttachParent()->GetComponentTransform();
+		const FTransform held = FTransform(FRotator(-15.0f - 3.0f * pull, isNet ? -6.0f + 11.0f * pull : -6.0f + 2.0f * pull, 0.0f),
+			FVector(54.0 + 14.0 * pull, 21.0, -104.0 + 60.0 * raise)) * eye;
+		// Looking down, it reaches the ground in front of the player instead of hanging at the edge of the view.
+		const FTransform onGround = FTransform(FRotator(isNet ? -42.0f : -37.0f - 3.0f * pull, isNet ? -9.0f + 14.0f * pull : -7.0f + 2.0f * pull, 0.0f),
+			FVector(48.0 + 14.0 * pull, 20.0, -132.0 + 62.0 * raise)) * FTransform(FRotator(0.0f, static_cast<float>(eye.Rotator().Yaw), 0.0f), eye.GetLocation());
+		const float down = FMath::SmoothStep(5.0f, 28.0f, static_cast<float>(-FRotator::NormalizeAxis(eye.Rotator().Pitch)));
+		toolMesh->SetWorldLocationAndRotation(FMath::Lerp(held.GetLocation(), onGround.GetLocation(), down), FQuat::Slerp(held.GetRotation(), onGround.GetRotation(), down));
 	}
 }

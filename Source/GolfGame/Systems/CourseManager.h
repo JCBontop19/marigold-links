@@ -18,6 +18,14 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnHoleUnlocked, int32, holeNumber);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEquipmentTierChanged, int32, newTier);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHoleConditionChanged, int32, holeNumber, EConditionStat, stat);
 
+struct FCourseLandmark
+{
+	const TCHAR* name = TEXT("");
+	FName upgrade;               // kept with the other upgrades, so it is saved with them
+	int32 price = 0;
+	float offeredAt = 0.5f;      // condition of the hole before anybody starts building
+};
+
 UCLASS()
 class GOLFGAME_API UCourseManager : public UGameInstanceSubsystem
 {
@@ -157,6 +165,11 @@ public:
 
 	// Called once a day at close. Marks holes that reached restoredAt, pays for each, and returns them.
 	TArray<int32> CheckRestoredHoles();
+
+	// --- Landmarks: a ruin on the hole that has to be rebuilt before the hole counts as restored ---
+	static const FCourseLandmark* GetLandmark(int32 holeNumber);
+	bool IsLandmarkReady(int32 holeNumber) const;    // also true for a hole without one
+	bool RebuildLandmark(int32 holeNumber);          // pays for it
 
 	// Adds delta to the stat, clamped to 0.0 - 1.0.
 	UFUNCTION(BlueprintCallable, Category = "Course")

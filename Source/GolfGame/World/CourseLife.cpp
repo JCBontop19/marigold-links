@@ -59,12 +59,20 @@ void AKoiPond::BeginPlay()
 		one.angle = random.FRandRange(0.0f, 2.0f * PI);
 		one.speed = random.FRandRange(0.05f, 0.11f) * (i % 3 == 0 ? -1.0f : 1.0f);
 		one.width = random.FRandRange(0.35f, 0.95f);
-		one.depth = random.FRandRange(5.0f, 12.0f);
+		one.depth = random.FRandRange(17.0f, 34.0f);
+		one.ripple = random.FRandRange(-3.0f, 0.5f);
 		fish.Add(one);
 		UStaticMeshComponent* mesh = add(kinds[i % 3], FVector::ZeroVector, 0.0f, random.FRandRange(1.1f, 1.7f));
 		mesh->SetCastShadow(false);
 		mesh->SetCustomPrimitiveDataFloat(0, random.FRandRange(0.0f, 10.0f));
 		fishMeshes.Add(mesh);
+
+		// Rings on the surface where it comes up for air.
+		UStaticMeshComponent* ring = add(TEXT("SM_Ripple"), FVector(0.0, 0.0, 1.0), 0.0f, 1.0f);
+		ring->SetCastShadow(false);
+		ring->SetCustomPrimitiveDataFloat(0, 1.0f);
+		ring->SetVisibility(false);
+		ripples.Add(ring);
 	}
 	static const TCHAR* pads[] = { TEXT("SM_LilyPads_A"), TEXT("SM_LilyPads_B"), TEXT("SM_LilyPads_C") };
 	for (int32 i = 0; i < lilies.Num(); ++i)
@@ -88,6 +96,10 @@ void AKoiPond::Tick(float deltaTime)
 			for (UStaticMeshComponent* mesh : fishMeshes)
 			{
 				mesh->SetVisibility(isClean);
+			}
+			for (UStaticMeshComponent* mesh : ripples)
+			{
+				mesh->SetVisibility(false);
 			}
 			for (UStaticMeshComponent* mesh : plants)
 			{
@@ -114,6 +126,21 @@ void AKoiPond::Tick(float deltaTime)
 		const FVector place = at(one.angle);
 		const FVector ahead = at(one.angle + (one.speed > 0.0f ? 0.03f : -0.03f)) - place;
 		fishMeshes[i]->SetRelativeLocationAndRotation(place, FRotator(0.0f, static_cast<float>(ahead.Rotation().Yaw), 0.0f));
+
+		UStaticMeshComponent* ring = ripples[i];
+		const float before = one.ripple;
+		one.ripple += deltaTime / rippleSeconds;
+		if (before < 0.0f && one.ripple >= 0.0f)
+		{
+			ring->SetRelativeLocation(FVector(place.X, place.Y, 1.0));
+			ring->SetVisibility(true);
+		}
+		if (one.ripple >= 1.0f)
+		{
+			ring->SetVisibility(false);
+			one.ripple = -FMath::FRandRange(0.1f, 1.3f);
+		}
+		ring->SetCustomPrimitiveDataFloat(0, FMath::Clamp(one.ripple, 0.0f, 1.0f));
 	}
 }
 

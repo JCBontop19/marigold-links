@@ -52,6 +52,11 @@ void GolfUI::AddHoleRow(UWidgetTree* tree, UVerticalBox* list, const UGameInstan
 	{
 		jobs.Add(TEXT("Pond"));
 	}
+	if (isOpen && !course->IsLandmarkReady(holeNumber))
+	{
+		const FString name(UCourseManager::GetLandmark(holeNumber)->name);
+		jobs.Add(name.Left(1).ToUpper() + name.RightChop(1));
+	}
 	int32 weeds = 0;
 	for (int32 slot = 0; slot < UGardenSystem::weedSlots; ++slot)
 	{

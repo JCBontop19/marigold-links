@@ -24,6 +24,7 @@ public:
 	virtual void Tick(float deltaTime) override;
 
 	static constexpr float cleanEnough = 0.7f;
+	static constexpr float rippleSeconds = 2.4f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pond")
 	int32 holeNumber = 3;
@@ -49,11 +50,15 @@ private:
 		float speed = 0.1f;
 		float width = 0.7f;
 		float depth = 14.0f;
+		float ripple = 0.0f;   // below zero: waiting, 0 to 1: a ring going outward
 	};
 	TArray<FFish> fish;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> fishMeshes;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> ripples;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> plants;

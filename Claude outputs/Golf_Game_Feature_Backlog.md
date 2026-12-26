@@ -242,6 +242,16 @@ Made in Unreal with cameras on tracks, about 90 seconds.
 - [x] Cleaning and raking spread out from where the player stands, about 3 seconds
 - [x] The rake and pond net now show on screen while you work. Before, they moved below the bottom edge
 
+## Landmarks, carts and the range (asked for Dec 26)
+
+- [ ] **Landmarks:** gazebo starts as a ruin, rebuild it for $350 once hole 3 is at 50%. Hole 3 is not restored without it. Old things start run-down, new things start missing. Windmill later
+- [ ] **Koi** deeper in the water, with ripples
+- [ ] **Rake and net** in the middle of the view when you look down
+- [ ] **Cart return:** a place where rental carts are parked, leave from and come back to
+- [ ] **Range cart:** picks up balls. Drive it yourself or hire someone
+- [ ] **Range:** ball machine, baskets and proper bays
+- [ ] Trailer, fourth cut, once all of this is in
+
 ## Before release
 
 - [x] No Fab packs left in the project (Dec 26). Pond flowers replaced by our own cattails and irises

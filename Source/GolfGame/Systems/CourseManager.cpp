@@ -410,13 +410,37 @@ int32 UCourseManager::GetRestoredCount() const
 	return count;
 }
 
+const FCourseLandmark* UCourseManager::GetLandmark(int32 holeNumber)
+{
+	static const FCourseLandmark gazebo{ TEXT("gazebo"), TEXT("Gazebo"), 350, 0.5f };
+	return holeNumber == 3 ? &gazebo : nullptr;
+}
+
+bool UCourseManager::IsLandmarkReady(int32 holeNumber) const
+{
+	const FCourseLandmark* landmark = GetLandmark(holeNumber);
+	const UMachineSystem* machines = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMachineSystem>() : nullptr;
+	return !landmark || !machines || machines->HasUpgrade(landmark->upgrade);
+}
+
+bool UCourseManager::RebuildLandmark(int32 holeNumber)
+{
+	const FCourseLandmark* landmark = GetLandmark(holeNumber);
+	UMachineSystem* machines = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMachineSystem>() : nullptr;
+	if (!landmark || !machines || machines->HasUpgrade(landmark->upgrade) || GetHoleCondition(holeNumber) < landmark->offeredAt || !TrySpendCash(landmark->price))
+	{
+		return false;
+	}
+	return machines->AddUpgrade(landmark->upgrade);
+}
+
 TArray<int32> UCourseManager::CheckRestoredHoles()
 {
 	TArray<int32> restored;
 	for (FHoleState& state : holeStates)
 	{
 		const UHoleData* hole = GetHoleData(state.holeNumber);
-		if (hole && hole->countsForRevenue && state.isUnlocked && !state.isRestored && GetHoleCondition(state.holeNumber) >= restoredAt)
+		if (hole && hole->countsForRevenue && state.isUnlocked && !state.isRestored && GetHoleCondition(state.holeNumber) >= restoredAt && IsLandmarkReady(state.holeNumber))
 		{
 			state.isRestored = true;
 			restored.Add(state.holeNumber);
