@@ -795,7 +795,7 @@ void URideSubsystem::TickTool(float deltaTime, const ACharacter* driver)
 	}
 	toolTime += deltaTime;
 	const bool isGrab = toolName == TEXT("Grab");
-	const float length = isGrab ? 0.62f : 1.35f;
+	const float length = isGrab ? 0.62f : 2.5f;
 	const float t = toolTime / length;
 	if (t >= 1.0f)
 	{
@@ -812,7 +812,7 @@ void URideSubsystem::TickTool(float deltaTime, const ACharacter* driver)
 	}
 	else
 	{
-		const float pull = FMath::Cos(t * PI * 4.0f);   // two strokes
-		toolMesh->SetRelativeLocationAndRotation(FVector(46.0 + 20.0 * pull, 12.0, -95.0 + 50.0 * raise), FRotator(-33.0f + 3.0f * pull, toolName == TEXT("Net") ? 10.0f * pull : 2.0f * pull, 0.0f));
+		const float pull = FMath::Cos(t * PI * 6.0f);   // three strokes
+		toolMesh->SetRelativeLocationAndRotation(FVector(54.0 + 14.0 * pull, 21.0, -104.0 + 60.0 * raise), FRotator(-15.0f - 3.0f * pull, toolName == TEXT("Net") ? -6.0f + 11.0f * pull : -6.0f + 2.0f * pull, 0.0f));
 	}
 }

@@ -218,7 +218,8 @@ Each one opens after this many restored holes:
 - [x] First cut: 60 seconds, with captions and without. Filmed in the game, own song and sounds. In `Saved/Trailer`, clips in `Saved/Shots/mp4`
 - [x] Second cut: sunrise, groundskeeper, courtyard, waterfall, rainbow and barn filmed again after the course check below
 - [x] Course check: gazebo moved to level ground, about 820 flowers, bushes and stones set to the slope, barn yard no longer overlaps the path, yard and clubhouse walk use the path's concrete, mailbox off the walk, a low second waterfall where the upper pool runs into the stream, foam where the falls land, real water in the courtyard fountain
-- [ ] Third cut: waiting for the notes from Jacob and his friend
+- [x] Third cut (Dec 26): forgotten fades into restored in the same camera move, mowing, raking and pond cleaning are one scene, "Maintain your course."
+- [ ] **Jacob:** watch it, and check the sound levels
 
 ## Tutorial video (asked for Dec 25)
 
@@ -235,9 +236,15 @@ Made in Unreal with cameras on tracks, about 90 seconds.
 - [x] 577 unused files out (834 MB): Megascans, the stone wall pack, most of the Stylized Nature Set, Unreal's template pieces, old materials and models, old fonts
 - [x] Packaging list now covers all of `Content/Models`. Before, flags, koi, rainbow and golfer animations could be missing from a built game
 
+## Ponds and bunkers you can see (Dec 26)
+
+- [x] Neglected ponds go murky with algae. Unraked bunkers fill with footprints
+- [x] Cleaning and raking spread out from where the player stands, about 3 seconds
+- [x] The rake and pond net now show on screen while you work. Before, they moved below the bottom edge
+
 ## Before release
 
-- [ ] Check the commercial license on the one Fab pack still in use: Stylized Nature Set (six small flowers and two grass tufts, 654 pieces on the course). Or swap them for our own and drop the pack
+- [x] No Fab packs left in the project (Dec 26). Pond flowers replaced by our own cattails and irises
 - [ ] Read the current Unreal EULA royalty terms
 - [ ] Packaged build test on a second machine
 
