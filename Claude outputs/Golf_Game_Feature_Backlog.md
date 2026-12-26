@@ -61,8 +61,8 @@ More to do with your hands.
 
 ## Batch 5. Golfers
 
-- [ ] **Golfers in carts:** pairs ride the cart paths and park by the greens. Needs batch 1's cart
-- [ ] **Cart rentals:** buy club carts one at a time, golfers pay extra
+- [x] **Golfers in carts:** pairs ride the cart paths and park by the greens. Needs batch 1's cart  **Done Dec 25**
+- [x] **Cart rentals:** buy club carts one at a time, golfers pay extra  **Done Dec 25**
 - [ ] **Busy tee times:** groups wait, and a slow hole backs everyone up
 - [ ] **More kinds of golfers:** ages, body shapes, walking styles. Outfits, hats, hair and bags are in (Dec 25)
 - [x] **Ball flight you can follow:** (Dec 24, on or off in Settings) **Jacob:** an optional setting
@@ -211,14 +211,14 @@ Each one opens after this many restored holes:
 - [ ] Run the new `GolfSystemTest` furniture checks after the next Visual Studio build
 - [ ] Hole-by-hole detail pass: ball washers and small props
 - [ ] Optional clubhouse outside details: flower boxes, chimney, porch roof
-- [ ] Delete `Lvl_Course_Old` once the new course has been played for a while
+- [x] `Lvl_Course_Old` deleted Dec 25 (still in git history)
 
 ## Trailer (Dec 25)
 
 - [x] First cut: 60 seconds, with captions and without. Filmed in the game, own song and sounds. In `Saved/Trailer`, clips in `Saved/Shots/mp4`
 - [x] Second cut: sunrise, groundskeeper, courtyard, waterfall, rainbow and barn filmed again after the course check below
 - [x] Course check: gazebo moved to level ground, about 820 flowers, bushes and stones set to the slope, barn yard no longer overlaps the path, yard and clubhouse walk use the path's concrete, mailbox off the walk, a low second waterfall where the upper pool runs into the stream, foam where the falls land, real water in the courtyard fountain
-- [ ] **Jacob:** watch it and say what to change
+- [ ] Third cut: waiting for the notes from Jacob and his friend
 
 ## Tutorial video (asked for Dec 25)
 
@@ -230,9 +230,14 @@ Made in Unreal with cameras on tracks, about 90 seconds.
 - [ ] Leave each step on screen long enough to talk over, and keep a copy without captions
 - [ ] **Jacob:** maybe a voice over later
 
+## Project cleanup (Dec 25)
+
+- [x] 577 unused files out (834 MB): Megascans, the stone wall pack, most of the Stylized Nature Set, Unreal's template pieces, old materials and models, old fonts
+- [x] Packaging list now covers all of `Content/Models`. Before, flags, koi, rainbow and golfer animations could be missing from a built game
+
 ## Before release
 
-- [ ] Check the commercial license on every Fab pack in use
+- [ ] Check the commercial license on the one Fab pack still in use: Stylized Nature Set (six small flowers and two grass tufts, 654 pieces on the course). Or swap them for our own and drop the pack
 - [ ] Read the current Unreal EULA royalty terms
 - [ ] Packaged build test on a second machine
 
