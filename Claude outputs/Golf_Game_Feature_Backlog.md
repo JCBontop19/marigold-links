@@ -244,12 +244,15 @@ Made in Unreal with cameras on tracks, about 90 seconds.
 
 ## Landmarks, carts and the range (asked for Dec 26)
 
-- [ ] **Landmarks:** gazebo starts as a ruin, rebuild it for $350 once hole 3 is at 50%. Hole 3 is not restored without it. Old things start run-down, new things start missing. Windmill later
-- [ ] **Koi** deeper in the water, with ripples
-- [ ] **Rake and net** in the middle of the view when you look down
+- [x] **Landmarks:** gazebo starts as a ruin, rebuild it for $350 once hole 3 is at 50%. Hole 3 is not restored without it. Old things start run-down, new things start missing. Windmill later
+- [x] **Koi** deeper in the water, with ripples
+- [x] **Rake and net** in the middle of the view when you look down
 - [ ] **Cart return:** a place where rental carts are parked, leave from and come back to
 - [ ] **Range cart:** picks up balls. Drive it yourself or hire someone
 - [ ] **Range:** ball machine, baskets and proper bays
+- [x] **Clubhouse interior redone** (Dec 26): new floors, walls, arches, windows, lights and furniture in every room, new office, all 11 catalogue pieces remodeled with new pictures
+- [x] **Pro shop** opens for $600 after 3 restored holes. **Locker room** (new room) opens for $800 after 6
+- [ ] **29 things real courses have** are modeled and waiting on Jacob's Use/Redo picks (cart return, range cart, ball machine, baskets, bays, bag drop, starter hut, restrooms and more). None are in the level yet
 - [ ] Trailer, fourth cut, once all of this is in
 
 ## Before release

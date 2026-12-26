@@ -36,7 +36,7 @@ const UCourseDecorSystem::FItem UCourseDecorSystem::items[itemCount] =
 	{ TEXT("Garden lantern"), TEXT("Garden/SM_GardenLantern"), 45, 1.0f, 40.0f, true, 0, 1 },
 	{ TEXT("Bench"), TEXT("Course/SM_Bench"), 60, 1.0f, 110.0f, false, 0, 1 },
 	{ TEXT("Bird bath"), TEXT("Garden/SM_BirdBath"), 80, 1.0f, 60.0f, false, 0, 1 },
-	{ TEXT("Orange tree"), TEXT("Furniture/SM_Furn_OrangeTree"), 90, 1.25f, 80.0f, false, 0, 1 },
+	{ TEXT("Orange tree"), TEXT("Interior/SM_In_F_OrangeTree"), 90, 1.25f, 80.0f, false, 0, 1 },
 	{ TEXT("Garden stone"), TEXT("Nature/SM_ShoreStone_C"), 20, 1.0f, 60.0f, false, 0, 0 },
 	{ TEXT("Big rock"), TEXT("Nature/SM_Boulder_Mid"), 55, 0.7f, 130.0f, false, 0, 1 },
 	{ TEXT("Garden chair"), TEXT("Props/SM_GardenChair"), 65, 1.0f, 60.0f, false, 0, 0, true },

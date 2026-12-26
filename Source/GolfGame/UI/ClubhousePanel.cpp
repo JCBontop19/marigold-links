@@ -63,7 +63,7 @@ UWidget* UClubhouseCard::BuildRoom()
 	column->AddChildToVerticalBox(GolfUI::Text(WidgetTree, room->displayName, 24, GolfUI::EFace::Place));
 	UTextBlock* about = GolfUI::Text(WidgetTree, needsWork
 		? NSLOCTEXT("Clubhouse", "NeedsWork", "Renovate the clubhouse first, then this room can open.") : room->description, 15, false, GolfUI::SoftInk());
-	about->SetWrapTextAt(400.0f);
+	about->SetWrapTextAt(300.0f);
 	UVerticalBoxSlot* aboutSlot = column->AddChildToVerticalBox(about);
 	aboutSlot->SetPadding(FMargin(0.0f, 2.0f, 0.0f, 8.0f));
 	aboutSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -242,7 +242,7 @@ void UClubhousePanel::Refresh()
 	const int32 percent = FMath::RoundToInt(100.0f * FMath::Min(clubhouse->GetComfort(), UClubhouseSystem::comfortForFullEffect) / UClubhouseSystem::comfortForFullEffect);
 	summary->SetText(openRooms > 0
 		? FText::Format(NSLOCTEXT("Clubhouse", "Summary", "Comfort {0}%.  Every 10 guests spend about {1} here a day."), percent, GolfUI::Dollars(clubhouse->GetDailyIncome(10)))
-		: NSLOCTEXT("Clubhouse", "Intro", "Give your golfers somewhere to eat and they'll spend money here too."));
+		: NSLOCTEXT("Clubhouse", "Intro", "Open a room and your golfers will spend money in here too."));
 
 	// Furniture, two to a row. It is placed by hand, so the player has to be in there.
 	shelves->ClearChildren();
@@ -250,7 +250,7 @@ void UClubhousePanel::Refresh()
 	const UWidget* page = GetWidgetFromName(TEXT("Card"));
 	if (UCanvasPanelSlot* pageSlot = page ? Cast<UCanvasPanelSlot>(page->Slot) : nullptr)
 	{
-		pageSlot->SetSize(FVector2D(1240.0, isInside ? 960.0 : 560.0));   // a short page when there is nothing to shop for
+		pageSlot->SetSize(FVector2D(1560.0, isInside ? 960.0 : 580.0));   // a short page when there is nothing to shop for
 	}
 	arrangeButton->SetVisibility(isInside && placedCount > 0 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (!isInside)
