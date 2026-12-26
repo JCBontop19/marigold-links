@@ -158,6 +158,7 @@ private:
 	TWeakObjectPtr<AActor> cartActor;
 	bool isPuttPractice = false;
 	float practiceLeft = 0.0f;
+	double floorZ = -1.0e9;   // the deck of a range bay, above the ground
 	FVector aim = FVector::ZeroVector;
 
 	UPROPERTY()

@@ -26,17 +26,30 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type endPlayReason) override;
 
 	// Seats two golfers (spawned here) and sets off. False if the hole has no route.
-	bool StartRentals(const UHoleData& hole, AGolferPath* golferPath, UClass* golferClass, int32 paint);
+	// With a cart return, out leads from its bay to the hole and home back again.
+	bool StartRentals(const UHoleData& hole, AGolferPath* golferPath, UClass* golferClass, int32 paint,
+		const TArray<FVector2D>& out = TArray<FVector2D>(), const TArray<FVector2D>& home = TArray<FVector2D>());
+
+	// Stands in a bay of the cart return with nobody in it.
+	void StartWaiting(const FVector2D& bay, const FVector2D& facing, int32 paint);
 
 	// Drives round and round until SendHome.
 	bool StartSnackRound(const TArray<FVector2D>& loop, const TArray<FVector2D>& stopsNear, UClass* personClass, const FString& staffName);
+
+	// The same for whoever picks up the balls on the range.
+	bool StartRangeRound(const TArray<FVector2D>& loop, UClass* personClass, const FString& staffName);
 
 	void HurryUp();
 
 	const TArray<TWeakObjectPtr<AGuestGolfer>>& GetRiders() const { return riders; }
 	int32 GetHole() const { return holeNumber; }
+	EGolfMachine GetMachine() const { return machine; }
+	int32 GetBay() const { return bay; }
+	void SetBay(int32 inBay) { bay = inBay; }
 
 private:
+	bool StartLoop(EGolfMachine inMachine, const TArray<FVector2D>& loop, UClass* personClass, const FString& staffName);
+	bool IsFarFromPlayer(double distanceCm) const;
 	void SetRoute(const TArray<FVector2D>& points);
 	FVector2D PointAt(float along) const;
 	bool IsBlocked() const;
@@ -66,6 +79,12 @@ private:
 	bool isLoop = false;
 	bool isHurrying = false;
 	int32 holeNumber = 0;
+	int32 bay = -1;
+
+	// Before the first and after the second of these it is only on its way. Out of sight that goes quickly.
+	float outUntil = 0.0f;
+	float homeFrom = 1.0e9f;
+	bool isWaiting = false;
 
 	float height = 0.0f;
 	float pitch = 0.0f;

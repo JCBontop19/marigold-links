@@ -247,12 +247,16 @@ Made in Unreal with cameras on tracks, about 90 seconds.
 - [x] **Landmarks:** gazebo starts as a ruin, rebuild it for $350 once hole 3 is at 50%. Hole 3 is not restored without it. Old things start run-down, new things start missing. Windmill later
 - [x] **Koi** deeper in the water, with ripples
 - [x] **Rake and net** in the middle of the view when you look down
-- [ ] **Cart return:** a place where rental carts are parked, leave from and come back to
-- [ ] **Range cart:** picks up balls. Drive it yourself or hire someone
-- [ ] **Range:** ball machine, baskets and proper bays
+- [x] **Cart return** (Dec 26): $900 after 3 holes, needs a club cart. Rental carts wait in six bays, drive out along the path and come back round the building
+- [x] **Range cart** (Dec 26): $700 after 5 holes. Balls really lie on the range and limit how many buckets sell. Drive it yourself, or hire Ginger or Felix
+- [x] **Range** (Dec 26): new ball machine and baskets with the range, six roofed bays for $1,200 after 6 holes
 - [x] **Clubhouse interior redone** (Dec 26): new floors, walls, arches, windows, lights and furniture in every room, new office, all 11 catalogue pieces remodeled with new pictures
 - [x] **Pro shop** opens for $600 after 3 restored holes. **Locker room** (new room) opens for $800 after 6
-- [ ] **29 things real courses have** are modeled and waiting on Jacob's Use/Redo picks (cart return, range cart, ball machine, baskets, bays, bag drop, starter hut, restrooms and more). None are in the level yet
+- [x] **Car park** behind the clubhouse (Dec 26): 70 spaces, planted islands, lamps, a road in from the edge of the map and a walk to the front. More cars when more people play
+- [x] **Upgrades placed** (Dec 26): course markers $250, bunker rakes $100, welcome set $500, tee comforts $200, starter hut $450, chipping green $600, sprinklers and pump house $900
+- [x] **Clubhouse** (Dec 26): restroom off the lobby, the bar is called The Buttercup, office plant out of the filing cabinet, shoe boxes and water bottles you can recognize
+- [ ] **Restrooms on the course**, beside the halfway house once holes 10 to 18 exist
+- Left out by choice: leaderboard, hitting nets, club wash, rain shelter, fairway bell
 - [ ] Trailer, fourth cut, once all of this is in
 
 ## Before release

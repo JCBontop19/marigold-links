@@ -38,6 +38,7 @@ namespace
 		{ TEXT("MarigoldB"), TEXT("FFC64A") },
 		{ TEXT("Shutter"), TEXT("2F7F7A") },
 		{ TEXT("SnackPaint"), TEXT("D8402C") },
+		{ TEXT("RangePaint"), TEXT("E0952E") },
 	};
 }
 
@@ -75,6 +76,10 @@ bool UMachineSystem::IsOwned(EGolfMachine machine) const
 	{
 		return ownsSnackCart;
 	}
+	if (machine == EGolfMachine::RangeCart)
+	{
+		return ownsRangeCart;
+	}
 	const UGameInstance* gameInstance = GetGameInstance();
 	const UCourseManager* course = gameInstance ? gameInstance->GetSubsystem<UCourseManager>() : nullptr;
 	return IsMower(machine) && course && static_cast<int32>(machine) <= course->GetOwnedEquipmentTier();
@@ -86,7 +91,7 @@ bool UMachineSystem::AddCart(EGolfMachine cart)
 	{
 		return false;
 	}
-	(cart == EGolfMachine::GolfCart ? ownsGolfCart : cart == EGolfMachine::WorkCart ? ownsWorkCart : ownsSnackCart) = true;
+	(cart == EGolfMachine::GolfCart ? ownsGolfCart : cart == EGolfMachine::WorkCart ? ownsWorkCart : cart == EGolfMachine::SnackCart ? ownsSnackCart : ownsRangeCart) = true;
 	onMachineChanged.Broadcast(cart);
 	return true;
 }
@@ -130,6 +135,7 @@ FText UMachineSystem::GetName(EGolfMachine machine)
 	case EGolfMachine::GolfCart:    return NSLOCTEXT("Machines", "Cart", "golf cart");
 	case EGolfMachine::WorkCart:    return NSLOCTEXT("Machines", "Work", "work cart");
 	case EGolfMachine::SnackCart:   return NSLOCTEXT("Machines", "Snack", "snack cart");
+	case EGolfMachine::RangeCart:   return NSLOCTEXT("Machines", "Range", "range cart");
 	default:                        return FText::GetEmpty();
 	}
 }
@@ -277,6 +283,7 @@ void UMachineSystem::ResetToNewGame()
 	ownsGolfCart = false;
 	ownsWorkCart = false;
 	ownsSnackCart = false;
+	ownsRangeCart = false;
 }
 
 void UMachineSystem::WriteToSave(UGolfSaveGame& save) const
@@ -290,6 +297,7 @@ void UMachineSystem::WriteToSave(UGolfSaveGame& save) const
 	save.progressVersion = 1;
 	save.ownsWorkCart = ownsWorkCart;
 	save.ownsSnackCart = ownsSnackCart;
+	save.ownsRangeCart = ownsRangeCart;
 }
 
 void UMachineSystem::ReadFromSave(const UGolfSaveGame& save)
@@ -326,6 +334,7 @@ void UMachineSystem::ReadFromSave(const UGolfSaveGame& save)
 	}
 	ownsWorkCart = save.ownsWorkCart;
 	ownsSnackCart = save.ownsSnackCart;
+	ownsRangeCart = save.ownsRangeCart;
 }
 
 static FAutoConsoleCommandWithWorld GolfCartsCmd(
@@ -340,5 +349,6 @@ static FAutoConsoleCommandWithWorld GolfCartsCmd(
 			machines->AddCart(EGolfMachine::GolfCart);
 			machines->AddCart(EGolfMachine::WorkCart);
 			machines->AddCart(EGolfMachine::SnackCart);
+			machines->AddCart(EGolfMachine::RangeCart);
 		}
 	}));

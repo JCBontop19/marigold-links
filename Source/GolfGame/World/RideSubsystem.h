@@ -62,8 +62,8 @@ public:
 	FText GetHudPrompt() const;
 
 	// Somebody hired drives this one today, so it is not in its spot.
-	void SetLent(EGolfMachine machine);
-	bool IsLent(EGolfMachine machine) const { return machine != EGolfMachine::None && lent == machine; }
+	void SetLent(EGolfMachine machine, bool isLent);
+	bool IsLent(EGolfMachine machine) const { return lent.Contains(machine); }
 
 	// Weeds pulled beside the work cart give twice the compost.
 	bool IsWorkCartNear(const FVector& location) const;
@@ -114,7 +114,7 @@ private:
 	void ServeCustomers();
 	int32 customers = 0;          // for the prompt, counted a few times a second
 	float customerTimer = 0.0f;
-	EGolfMachine lent = EGolfMachine::None;
+	TArray<EGolfMachine> lent;
 
 	UPROPERTY()
 	TObjectPtr<AEquipmentBarn> barn;

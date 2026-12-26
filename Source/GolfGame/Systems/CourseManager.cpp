@@ -132,6 +132,18 @@ FText UCourseManager::GetLockReason(const UEquipmentData* equipment) const
 	{
 		return NSLOCTEXT("Course", "NeedsCart", "Buy the golf cart first");
 	}
+	if ((equipment->upgrade == TEXT("RangeBays") || equipment->cart == EGolfMachine::RangeCart) && !machines->HasUpgrade(TEXT("DrivingRange")))
+	{
+		return NSLOCTEXT("Course", "NeedsRange", "Open the driving range first");
+	}
+	if (equipment->upgrade == TEXT("CartReturn"))
+	{
+		const UExtrasSystem* extras = GetGameInstance()->GetSubsystem<UExtrasSystem>();
+		if (!extras || extras->GetClubCarts() <= 0)
+		{
+			return NSLOCTEXT("Course", "NeedsClubCart", "Buy a club cart first");
+		}
+	}
 	if (equipment->upgrade == TEXT("Barn3") && machines->GetBarnLevel() < 2)
 	{
 		return NSLOCTEXT("Course", "NeedsBarn2", "Build barn level 2 first");

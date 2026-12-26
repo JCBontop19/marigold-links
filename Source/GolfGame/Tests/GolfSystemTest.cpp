@@ -10,6 +10,7 @@
 #include "Systems/GuestSystem.h"
 #include "Systems/HazardSystem.h"
 #include "Systems/ExtrasSystem.h"
+#include "World/CourseDetails.h"
 #include "Systems/CourseJobsSystem.h"
 #include "World/WeatherSubsystem.h"
 #include "Systems/GardenSystem.h"
@@ -520,6 +521,19 @@ void AGolfSystemTest::RunMachineTests()
 	}
 	ExpectTrue(TEXT("No more than six"), !extras->AddClubCart());
 	ExpectInt(TEXT("Nobody sells snacks without a cart"), 0, extras->GetSnackIncome(50));
+	// Balls on the range: what is hit has to be picked up before it can be sold again.
+	ExpectInt(TEXT("A clean range can fill every bucket"), UExtrasSystem::ballStock / UExtrasSystem::ballsPerBucket, extras->GetBucketsReady());
+	ExpectInt(TEXT("Thirty buckets sold"), 30, extras->SellBuckets(30));
+	ExpectInt(TEXT("Their balls lie on the grass"), 30 * UExtrasSystem::ballsPerBucket, extras->GetRangeBalls());
+	ExpectInt(TEXT("No more than there are balls for"), 20, extras->SellBuckets(45));
+	extras->PickRangeBalls(400);
+	ExpectInt(TEXT("Picked up balls can be sold"), 10, extras->GetBucketsReady());
+	ExpectTrue(TEXT("Buy the range cart"), machines->AddCart(EGolfMachine::RangeCart) && machines->IsOwned(EGolfMachine::RangeCart));
+	ExpectInt(TEXT("Rides without a cart return"), UExtrasSystem::ridesPerCart, extras->GetRidesPerCart());
+	machines->AddUpgrade(TEXT("CartReturn"));
+	ExpectInt(TEXT("More rides with one"), UExtrasSystem::ridesPerCart + 2, extras->GetRidesPerCart());
+	ExpectTrue(TEXT("Cars at noon, hardly any at night"), UCourseDetailsSubsystem::GetCarCount(720.0f, 3, 50) > 15 && UCourseDetailsSubsystem::GetCarCount(1200.0f, 3, 50) < 8);
+	machines->ResetToNewGame();
 	const UExtrasSystem::FCatch catchOne = extras->Catch();
 	ExpectTrue(TEXT("A fish is a sensible size"), catchOne.inches >= UExtrasSystem::fish[catchOne.kind].smallest && catchOne.inches <= UExtrasSystem::fish[catchOne.kind].biggest);
 	UGolfSaveGame* pastimes = NewObject<UGolfSaveGame>();
@@ -529,6 +543,7 @@ void AGolfSystemTest::RunMachineTests()
 	extras->ReadFromSave(*pastimes);
 	ExpectInt(TEXT("Club carts are saved"), UExtrasSystem::maxClubCarts, extras->GetClubCarts());
 	ExpectInt(TEXT("Fish are saved"), 1, extras->GetCaught(catchOne.kind));
+	ExpectInt(TEXT("Balls on the range are saved"), 1600, extras->GetRangeBalls());
 	extras->ResetToNewGame();
 
 	ExpectTrue(TEXT("No golf cart to start with"), !machines->IsOwned(EGolfMachine::GolfCart));

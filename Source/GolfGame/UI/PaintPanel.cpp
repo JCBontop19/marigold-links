@@ -24,7 +24,7 @@ namespace
 
 	const TCHAR* rowIcons[targetCount] =
 	{
-		TEXT("Ico_Mower0"), TEXT("Ico_Mower1"), TEXT("Ico_Mower2"), TEXT("Ico_Mower3"), TEXT("Ico_GolfCart"), TEXT("Ico_WorkCart"), TEXT("Ico_SnackCart"),
+		TEXT("Ico_Mower0"), TEXT("Ico_Mower1"), TEXT("Ico_Mower2"), TEXT("Ico_Mower3"), TEXT("Ico_GolfCart"), TEXT("Ico_WorkCart"), TEXT("Ico_SnackCart"), TEXT("Ico_RangeCart"),
 		TEXT("Ico_Barn"), TEXT("Ico_Clubhouse")
 	};
 }

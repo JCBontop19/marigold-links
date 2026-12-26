@@ -7,6 +7,7 @@
 #include "Systems/MachineSystem.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -181,6 +182,18 @@ void UUpgradePartsSubsystem::Tick(float deltaTime)
 		}
 		it->SetActorHiddenInGame(!isShown);
 		it->SetActorEnableCollision(isShown);
+		if (it->ActorHasTag(TEXT("ClearGrass")))
+		{
+			// No blades through the floor. A target point clears a square of its own scale, in meters each way.
+			ALandscapeProxy::RemoveExclusionBox(*it);
+			if (isShown)
+			{
+				const UStaticMeshComponent* mesh = it->FindComponentByClass<UStaticMeshComponent>();
+				const FVector reach = mesh ? mesh->Bounds.BoxExtent : it->GetActorScale3D() * 100.0;
+				const FVector middle = mesh ? mesh->Bounds.Origin : it->GetActorLocation();
+				ALandscapeProxy::AddExclusionBox(*it, FBox(middle - FVector(reach.X, reach.Y, 1500.0), middle + FVector(reach.X, reach.Y, 1500.0)));
+			}
+		}
 	}
 	if (hasShapes)
 	{

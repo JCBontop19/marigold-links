@@ -47,6 +47,20 @@ private:
 	void RefreshSnackCart(bool isOpen);
 	TWeakObjectPtr<class AClubCart> snackCart;
 
+	// The same for the range cart.
+	void RefreshRangeCart(bool isOpen);
+	TWeakObjectPtr<class AClubCart> rangeCart;
+
+	// Carts that are not out stand in the bays of the cart return, once it is built.
+	void RefreshBays();
+	bool FindCartReturn();
+	FVector2D GetBayPlace(int32 bay) const;
+	TArray<FVector2D> GetWayOut(int32 bay, const FVector2D& to) const;
+	TArray<FVector2D> GetWayHome(int32 bay, const FVector2D& from) const;
+	TWeakObjectPtr<AActor> cartReturn;
+	bool hasLookedForReturn = false;
+	TArray<TWeakObjectPtr<class AClubCart>> waitingCarts;
+
 	// Everybody on the payroll who is working today is somewhere to be seen.
 	void RefreshStaff(bool isWorkday);
 

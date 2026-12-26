@@ -144,7 +144,7 @@ public:
 	FName upgrade;
 
 	bool IsMower() const { return !IsCart() && boots == 0 && upgrade.IsNone(); }
-	bool IsCart() const { return cart == EGolfMachine::GolfCart || cart == EGolfMachine::WorkCart || cart == EGolfMachine::SnackCart; }
+	bool IsCart() const { return cart >= EGolfMachine::GolfCart && cart < EGolfMachine::None; }
 };
 
 UCLASS(BlueprintType)

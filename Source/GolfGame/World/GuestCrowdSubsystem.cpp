@@ -5,6 +5,8 @@
 #include "World/GuestGolfer.h"
 #include "World/ClubCart.h"
 #include "World/RideSubsystem.h"
+#include "World/HoleBlooms.h"
+#include "World/RangeSubsystem.h"
 #include "Systems/ExtrasSystem.h"
 #include "Systems/MachineSystem.h"
 #include "Data/GolfSettings.h"
@@ -13,14 +15,25 @@
 #include "Systems/GuestSystem.h"
 #include "Systems/StaffSystem.h"
 #include "Data/GolfData.h"
+#include "Algo/Reverse.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "Components/StaticMeshComponent.h"
+
+namespace
+{
+	int32 GetCartPaint(int32 cart)
+	{
+		static const int32 cartPaints[] = { 0, 7, 4, 1, 5, 3 };   // every club cart its own color
+		return cartPaints[FMath::Max(0, cart) % UE_ARRAY_COUNT(cartPaints)];
+	}
+}
 
 bool UGuestCrowdSubsystem::ShouldCreateSubsystem(UObject* outer) const
 {
@@ -93,6 +106,8 @@ void UGuestCrowdSubsystem::Tick(float deltaTime)
 		staffTimer = 1.5f;
 		RefreshStaff(dayCycle->GetCurrentPhase() != EDayPhase::Close);
 		RefreshSnackCart(dayCycle->GetCurrentPhase() == EDayPhase::OpenHours);
+		RefreshRangeCart(dayCycle->GetCurrentPhase() == EDayPhase::OpenHours);
+		RefreshBays();
 	}
 
 	const bool isOpen = dayCycle->GetCurrentPhase() == EDayPhase::OpenHours;
@@ -170,13 +185,23 @@ void UGuestCrowdSubsystem::TickPractice(float deltaTime, float reputation)
 				spot.timer = FMath::FRandRange(0.0f, 20.0f);
 			}
 		}
+		// The mats in the range bays.
+		for (TActorIterator<ATargetPoint> it(world); it; ++it)
+		{
+			if (it->ActorHasTag(TEXT("RangeSpot")))
+			{
+				FPracticeSpot& spot = practiceSpots.AddDefaulted_GetRef();
+				spot.place = *it;
+				spot.timer = FMath::FRandRange(0.0f, 20.0f);
+			}
+		}
 	}
 	const UGolfSettings* settings = GetDefault<UGolfSettings>();
 	UClass* golferClass = settings ? settings->golferClass.LoadSynchronous() : nullptr;
 	for (FPracticeSpot& spot : practiceSpots)
 	{
 		const AActor* place = spot.place.Get();
-		if (!golferClass || !place || place->IsHidden() || spot.golfer.IsValid())
+		if (!golferClass || !place || !UUpgradePartsSubsystem::IsPartShown(*place) || spot.golfer.IsValid())
 		{
 			continue;
 		}
@@ -255,9 +280,9 @@ void UGuestCrowdSubsystem::RefreshStaff(bool isWorkday)
 			continue;
 		}
 		AGuestGolfer* person = nullptr;
-		if (data->role == EStaffRole::SnackCart)
+		if (data->role == EStaffRole::SnackCart || data->role == EStaffRole::RangePicker)
 		{
-			continue;   // see RefreshSnackCart
+			continue;   // see RefreshSnackCart and RefreshRangeCart
 		}
 		if (data->role == EStaffRole::Groundskeeper)
 		{
@@ -310,7 +335,17 @@ bool UGuestCrowdSubsystem::SpawnRiders(AGolferPath* path, UClass* golferClass)
 	}
 	const APlayerController* controller = GetWorld()->GetFirstPlayerController();
 	const APawn* player = controller ? controller->GetPawn() : nullptr;
-	const FVector start(hole->cartRoute[0].X, hole->cartRoute[0].Y, 0.0);
+	// From its bay if there is one, otherwise from round the corner.
+	int32 bay = -1;
+	if (FindCartReturn())
+	{
+		for (int32 i = 0; i < UExtrasSystem::maxClubCarts && bay < 0; ++i)
+		{
+			bay = carts.ContainsByPredicate([i](const TWeakObjectPtr<AClubCart>& cart) { return cart->GetBay() == i; }) ? -1 : i;
+		}
+	}
+	const FVector2D from = bay >= 0 ? GetBayPlace(bay) : hole->cartRoute[0];
+	const FVector start(from.X, from.Y, 0.0);
 	if (player && FVector::DistSquared2D(player->GetActorLocation(), start) < FMath::Square(1800.0))
 	{
 		return false;   // not out of thin air in front of the player
@@ -318,8 +353,9 @@ bool UGuestCrowdSubsystem::SpawnRiders(AGolferPath* path, UClass* golferClass)
 	FActorSpawnParameters params;
 	params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	AClubCart* cart = GetWorld()->SpawnActor<AClubCart>(AClubCart::StaticClass(), FTransform(start), params);
-	static const int32 cartPaints[] = { 0, 7, 4, 1, 5, 3 };   // every club cart its own color
-	if (!cart || !cart->StartRentals(*hole, path, golferClass, cartPaints[carts.Num() % UE_ARRAY_COUNT(cartPaints)]))
+	const TArray<FVector2D> out = bay >= 0 ? GetWayOut(bay, hole->cartRoute[0]) : TArray<FVector2D>();
+	const TArray<FVector2D> home = bay >= 0 ? GetWayHome(bay, hole->cartRoute.Last()) : TArray<FVector2D>();
+	if (!cart || !cart->StartRentals(*hole, path, golferClass, GetCartPaint(bay >= 0 ? bay : carts.Num()), out, home))
 	{
 		if (cart)
 		{
@@ -327,7 +363,9 @@ bool UGuestCrowdSubsystem::SpawnRiders(AGolferPath* path, UClass* golferClass)
 		}
 		return false;
 	}
+	cart->SetBay(bay);
 	carts.Add(cart);
+	RefreshBays();
 	golfers.Append(cart->GetRiders());
 	return true;
 }
@@ -353,7 +391,7 @@ void UGuestCrowdSubsystem::RefreshSnackCart(bool isOpen)
 		if (!isWanted)
 		{
 			snackCart->Destroy();
-			ride->SetLent(EGolfMachine::None);
+			ride->SetLent(EGolfMachine::SnackCart, false);
 		}
 		return;
 	}
@@ -378,11 +416,165 @@ void UGuestCrowdSubsystem::RefreshSnackCart(bool isOpen)
 		if (cart->StartSnackRound(registry->cartPath, tees, personClass, seller->staffData->staffName.ToString()))
 		{
 			snackCart = cart;
-			ride->SetLent(EGolfMachine::SnackCart);
+			ride->SetLent(EGolfMachine::SnackCart, true);
 		}
 		else
 		{
 			cart->Destroy();
+		}
+	}
+}
+
+void UGuestCrowdSubsystem::RefreshRangeCart(bool isOpen)
+{
+	UWorld* world = GetWorld();
+	const UGameInstance* gameInstance = world->GetGameInstance();
+	const UStaffSystem* staff = gameInstance->GetSubsystem<UStaffSystem>();
+	const UMachineSystem* machines = gameInstance->GetSubsystem<UMachineSystem>();
+	URideSubsystem* ride = world->GetSubsystem<URideSubsystem>();
+	URangeSubsystem* range = world->GetSubsystem<URangeSubsystem>();
+	const UGolfSettings* settings = GetDefault<UGolfSettings>();
+	UClass* personClass = settings ? settings->golferClass.LoadSynchronous() : nullptr;
+	if (!staff || !machines || !ride || !range || !personClass || !ride->HasBarn())
+	{
+		return;
+	}
+	const FStaffState* picker = staff->roster.FindByPredicate([](const FStaffState& state) { return state.staffData && !state.isOffToday && state.staffData->role == EStaffRole::RangePicker; });
+	const bool isWanted = isOpen && picker && machines->IsOwned(EGolfMachine::RangeCart);
+	if (rangeCart.IsValid())
+	{
+		if (!isWanted)
+		{
+			rangeCart->Destroy();
+			ride->SetLent(EGolfMachine::RangeCart, false);
+		}
+		return;
+	}
+	if (!isWanted || ride->GetMachineInUse() == EGolfMachine::RangeCart || machines->GetState(EGolfMachine::RangeCart).isParkedOut || range->GetRoute().Num() < 3)
+	{
+		return;
+	}
+	FActorSpawnParameters params;
+	params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector2D from = range->GetRoute()[0];
+	if (AClubCart* cart = world->SpawnActor<AClubCart>(AClubCart::StaticClass(), FTransform(FVector(from, 0.0)), params))
+	{
+		cart->StartRangeRound(range->GetRoute(), personClass, picker->staffData->staffName.ToString());
+		rangeCart = cart;
+		ride->SetLent(EGolfMachine::RangeCart, true);
+	}
+}
+
+// ---------------------------------------------------------------- Cart return
+
+bool UGuestCrowdSubsystem::FindCartReturn()
+{
+	if (!hasLookedForReturn)
+	{
+		hasLookedForReturn = true;
+		for (TActorIterator<AStaticMeshActor> it(GetWorld()); it; ++it)
+		{
+			const UStaticMesh* mesh = it->GetStaticMeshComponent()->GetStaticMesh();
+			if (mesh && mesh->GetName() == TEXT("SM_Cs_CartReturn"))
+			{
+				cartReturn = *it;
+			}
+		}
+	}
+	return cartReturn.IsValid() && UUpgradePartsSubsystem::IsPartShown(*cartReturn);
+}
+
+FVector2D UGuestCrowdSubsystem::GetBayPlace(int32 bay) const
+{
+	return FVector2D(cartReturn->GetActorTransform().TransformPosition(FVector(-450.0 + 180.0 * bay, 0.0, 0.0)));
+}
+
+TArray<FVector2D> UGuestCrowdSubsystem::GetWayOut(int32 bay, const FVector2D& to) const
+{
+	// Out of the front, along the lane, then whichever way round the cart path is shorter.
+	const auto place = [this](double x, double y) { return FVector2D(cartReturn->GetActorTransform().TransformPosition(FVector(x, y, 0.0))); };
+	const double x = -450.0 + 180.0 * bay;
+	TArray<FVector2D> way = { place(x, 0.0), place(x, -260.0), place(x - 40.0, -420.0), place(x - 160.0, -540.0), place(x - 330.0, -580.0) };
+	if (x - 330.0 > -700.0)
+	{
+		way.Add(place(-800.0, -580.0));
+	}
+	way.Append({ place(-1200.0, -590.0), place(-1600.0, -600.0), place(-1950.0, -800.0), place(-2200.0, -1150.0), place(-2380.0, -1500.0) });
+	const UGolfSettings* settings = GetDefault<UGolfSettings>();
+	const UGolfDataRegistry* registry = settings ? settings->dataRegistry.LoadSynchronous() : nullptr;
+	if (registry && registry->cartPath.Num() > 2)
+	{
+		const TArray<FVector2D>& path = registry->cartPath;
+		int32 best = 0;
+		for (int32 i = 1; i < path.Num(); ++i)
+		{
+			best = FVector2D::DistSquared(path[i], to) < FVector2D::DistSquared(path[best], to) ? i : best;
+		}
+		if (best <= path.Num() / 2)
+		{
+			for (int32 i = 1; i < best; ++i)
+			{
+				way.Add(path[i]);
+			}
+		}
+		else
+		{
+			for (int32 i = path.Num() - 1; i > best; --i)
+			{
+				way.Add(path[i]);
+			}
+		}
+	}
+	return way;
+}
+
+TArray<FVector2D> UGuestCrowdSubsystem::GetWayHome(int32 bay, const FVector2D& from) const
+{
+	// The same way back, but round the end of the building and in from behind.
+	TArray<FVector2D> way = GetWayOut(bay, from);
+	Algo::Reverse(way);
+	while (way.Num() > 0 && cartReturn->GetActorTransform().InverseTransformPosition(FVector(way.Last(), 0.0)).X > -1300.0)
+	{
+		way.Pop();
+	}
+	const auto place = [this](double x, double y) { return FVector2D(cartReturn->GetActorTransform().TransformPosition(FVector(x, y, 0.0))); };
+	const double x = -450.0 + 180.0 * bay;
+	way.Append({ place(-1050.0, -540.0), place(-880.0, -420.0), place(-800.0, -230.0), place(-790.0, 60.0), place(-790.0, 330.0), place(-720.0, 500.0), place(-560.0, 590.0) });
+	if (x - 170.0 > -500.0)
+	{
+		way.Add(place(x - 170.0, 590.0));
+	}
+	way.Append({ place(x - 50.0, 500.0), place(x, 360.0), place(x, 180.0), place(x, 0.0) });
+	return way;
+}
+
+void UGuestCrowdSubsystem::RefreshBays()
+{
+	carts.RemoveAll([](const TWeakObjectPtr<AClubCart>& cart) { return !cart.IsValid(); });
+	const UExtrasSystem* extras = GetWorld()->GetGameInstance()->GetSubsystem<UExtrasSystem>();
+	const int32 owned = extras && FindCartReturn() ? extras->GetClubCarts() : 0;
+	waitingCarts.SetNum(UExtrasSystem::maxClubCarts);
+	for (int32 bay = 0; bay < waitingCarts.Num(); ++bay)
+	{
+		const bool isOut = carts.ContainsByPredicate([bay](const TWeakObjectPtr<AClubCart>& cart) { return cart->GetBay() == bay; });
+		const bool isWanted = bay < owned && !isOut;
+		if (isWanted == waitingCarts[bay].IsValid())
+		{
+			continue;
+		}
+		if (!isWanted)
+		{
+			waitingCarts[bay]->Destroy();
+			waitingCarts[bay].Reset();
+			continue;
+		}
+		FActorSpawnParameters params;
+		params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FVector2D place = GetBayPlace(bay);
+		if (AClubCart* cart = GetWorld()->SpawnActor<AClubCart>(AClubCart::StaticClass(), FTransform(FVector(place, 0.0)), params))
+		{
+			cart->StartWaiting(place, FVector2D(-cartReturn->GetActorRightVector()), GetCartPaint(bay));
+			waitingCarts[bay] = cart;
 		}
 	}
 }

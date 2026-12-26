@@ -117,8 +117,9 @@ public:
 	// A practice putt settles the nerves, and the range is worth a trip on its own.
 	static constexpr float puttingMood = 0.02f;
 	static constexpr float rangeMood = 0.02f;
+	static constexpr float comfortMood = 0.01f;            // signs, water at the tees and the like, each
 	static constexpr float bucketShare = 0.5f;             // of the golfers buy a bucket of balls
-	static constexpr int32 bucketPrice = 8;
+	static int32 GetBucketsWanted(int32 guests, bool hasBays) { return FMath::RoundToInt(guests * bucketShare * (hasBays ? 1.3f : 1.0f)); }
 
 	// Running costs, members and reviews. Called by the day cycle after ProcessDay.
 	void FinishReport(FDayReport& report);

@@ -126,12 +126,13 @@ UApplicationPairData* UStaffSystem::GetNextApplicationPair() const
 	// Cooks and bartenders only apply once there is a room for them.
 	const UClubhouseSystem* clubhouse = GetGameInstance() ? GetGameInstance()->GetSubsystem<UClubhouseSystem>() : nullptr;
 	const UMachineSystem* machines = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMachineSystem>() : nullptr;
+	const bool hasRangeCart = machines && machines->IsOwned(EGolfMachine::RangeCart);
 	const bool hasSnackCart = machines && machines->IsOwned(EGolfMachine::SnackCart);
 	const UCourseManager* course = GetCourse();
 	const int32 restored = course ? course->GetRestoredCount() : 0;
-	auto hasRoom = [clubhouse, restored, hasSnackCart](EStaffRole role)
+	auto hasRoom = [clubhouse, restored, hasSnackCart, hasRangeCart](EStaffRole role)
 	{
-		if ((role == EStaffRole::ProShop && restored < 1) || (role == EStaffRole::Instructor && restored < 5) || (role == EStaffRole::SnackCart && !hasSnackCart))
+		if ((role == EStaffRole::ProShop && restored < 1) || (role == EStaffRole::Instructor && restored < 5) || (role == EStaffRole::SnackCart && !hasSnackCart) || (role == EStaffRole::RangePicker && !hasRangeCart))
 		{
 			return false;
 		}
@@ -352,6 +353,7 @@ FText UStaffSystem::GetRoleName(EStaffRole role)
 	case EStaffRole::ProShop:    return NSLOCTEXT("Staff", "Clerk", "Shop clerk");
 	case EStaffRole::Instructor: return NSLOCTEXT("Staff", "Pro", "Course pro");
 	case EStaffRole::SnackCart:  return NSLOCTEXT("Staff", "Snacks", "Snack cart");
+	case EStaffRole::RangePicker: return NSLOCTEXT("Staff", "Range", "Range picker");
 	case EStaffRole::Cook:       return NSLOCTEXT("Staff", "Cook", "Cook");
 	case EStaffRole::Bartender:  return NSLOCTEXT("Staff", "Bartender", "Bartender");
 	default:                     return NSLOCTEXT("Staff", "Keeper", "Groundskeeper");

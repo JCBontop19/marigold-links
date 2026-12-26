@@ -210,6 +210,9 @@ public:
 	UPROPERTY()
 	bool ownsSnackCart = false;
 
+	UPROPERTY()
+	bool ownsRangeCart = false;
+
 	// Fuel used up per machine, so an old save starts with full tanks.
 	UPROPERTY()
 	TArray<float> fuelUsed;
@@ -252,6 +255,10 @@ public:
 
 	UPROPERTY()
 	int32 snacksSoldToday = 0;
+
+	// Balls lying on the driving range.
+	UPROPERTY()
+	int32 rangeBalls = 0;
 
 	UPROPERTY()
 	int32 lettersRead = 0;

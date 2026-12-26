@@ -88,6 +88,11 @@ float UGuestSystem::GetHoleSatisfaction(int32 holeNumber) const
 	if (const UMachineSystem* bought = gameInstance ? gameInstance->GetSubsystem<UMachineSystem>() : nullptr)
 	{
 		score += (bought->HasUpgrade(TEXT("PuttingGreen")) ? puttingMood : 0.0f) + (bought->HasUpgrade(TEXT("DrivingRange")) ? rangeMood : 0.0f);
+		// The small things add up.
+		for (const TCHAR* comfort : { TEXT("ChippingGreen"), TEXT("CourseMarkers"), TEXT("Welcome"), TEXT("TeeComforts"), TEXT("StarterHut"), TEXT("RangeBays") })
+		{
+			score += bought->HasUpgrade(comfort) ? comfortMood : 0.0f;
+		}
 	}
 	// A fee up to what they expect costs nothing.
 	score -= maxFeePenalty * FMath::Clamp(greenFee / GetFairFee() - 1.0f, 0.0f, 1.0f);
@@ -315,9 +320,6 @@ void UGuestSystem::FinishReport(FDayReport& report)
 		return;
 	}
 	report.runningCosts = course->GetRevenueHoleCount() * costPerHole + report.guests * costPerGuest;
-
-	const UMachineSystem* bought = GetGameInstance()->GetSubsystem<UMachineSystem>();
-	report.rangeIncome = bought && bought->HasUpgrade(TEXT("DrivingRange")) ? FMath::RoundToInt(report.guests * bucketShare) * bucketPrice : 0;
 
 	// Dues first, so nobody pays on the day they join.
 	if (report.day % duesEveryDays == 0)

@@ -114,17 +114,25 @@ AGuestGolfer* AClubCart::AddRider(UClass* personClass, bool isDriver)
 	return person;
 }
 
-bool AClubCart::StartRentals(const UHoleData& hole, AGolferPath* golferPath, UClass* golferClass, int32 paint)
+bool AClubCart::StartRentals(const UHoleData& hole, AGolferPath* golferPath, UClass* golferClass, int32 paint, const TArray<FVector2D>& out, const TArray<FVector2D>& home)
 {
 	if (hole.cartRoute.Num() < 3 || hole.cartStops.Num() == 0 || hole.cartStops.Num() != hole.cartShots.Num() || !golferPath || !golferClass)
 	{
 		return false;
 	}
 	holeNumber = hole.holeNumber;
-	SetRoute(hole.cartRoute);
+	TArray<FVector2D> all = out;
+	all.Append(hole.cartRoute);
+	all.Append(home);
+	SetRoute(all);
 	for (const int32 stop : hole.cartStops)
 	{
-		stopAt.Add(lengths[FMath::Clamp(stop, 0, lengths.Num() - 1)]);
+		stopAt.Add(lengths[FMath::Clamp(out.Num() + stop, 0, lengths.Num() - 1)]);
+	}
+	if (out.Num() > 0)
+	{
+		outUntil = lengths[out.Num()];
+		homeFrom = lengths[out.Num() + hole.cartRoute.Num() - 1];
 	}
 	Build(EGolfMachine::GolfCart, paint);
 	Settle(0.0f);
@@ -138,7 +146,17 @@ bool AClubCart::StartRentals(const UHoleData& hole, AGolferPath* golferPath, UCl
 	return true;
 }
 
-bool AClubCart::StartSnackRound(const TArray<FVector2D>& loop, const TArray<FVector2D>& stopsNear, UClass* personClass, const FString& staffName)
+void AClubCart::StartWaiting(const FVector2D& place, const FVector2D& facing, int32 paint)
+{
+	isWaiting = true;
+	SetRoute({ place - facing * 200.0, place, place + facing * 200.0 });
+	along = 200.0f;
+	Build(EGolfMachine::GolfCart, paint);
+	Settle(0.0f);
+	SetActorTickInterval(0.5f);
+}
+
+bool AClubCart::StartLoop(EGolfMachine inMachine, const TArray<FVector2D>& loop, UClass* personClass, const FString& staffName)
 {
 	if (loop.Num() < 3 || !personClass)
 	{
@@ -146,6 +164,33 @@ bool AClubCart::StartSnackRound(const TArray<FVector2D>& loop, const TArray<FVec
 	}
 	isLoop = true;
 	SetRoute(loop);
+	Build(inMachine, 0);
+	Settle(0.0f);
+	if (AGuestGolfer* driver = AddRider(personClass, true))
+	{
+		driver->StartDriving(this, modelOffset + FVector(seatX, 0.0, 0.0), staffName);
+	}
+	return true;
+}
+
+bool AClubCart::StartRangeRound(const TArray<FVector2D>& loop, UClass* personClass, const FString& staffName)
+{
+	return StartLoop(EGolfMachine::RangeCart, loop, personClass, staffName);
+}
+
+bool AClubCart::IsFarFromPlayer(double distanceCm) const
+{
+	const APlayerController* controller = GetWorld()->GetFirstPlayerController();
+	const APawn* player = controller ? controller->GetPawn() : nullptr;
+	return !player || FVector::DistSquared2D(player->GetActorLocation(), GetActorLocation()) > FMath::Square(distanceCm);
+}
+
+bool AClubCart::StartSnackRound(const TArray<FVector2D>& loop, const TArray<FVector2D>& stopsNear, UClass* personClass, const FString& staffName)
+{
+	if (!StartLoop(EGolfMachine::SnackCart, loop, personClass, staffName))
+	{
+		return false;
+	}
 	for (const FVector2D& place : stopsNear)
 	{
 		int32 best = 0;
@@ -156,12 +201,6 @@ bool AClubCart::StartSnackRound(const TArray<FVector2D>& loop, const TArray<FVec
 		stopAt.Add(lengths[best]);
 	}
 	stopAt.Sort();
-	Build(EGolfMachine::SnackCart, 0);
-	Settle(0.0f);
-	if (AGuestGolfer* driver = AddRider(personClass, true))
-	{
-		driver->StartDriving(this, modelOffset + FVector(seatX, 0.0, 0.0), staffName);
-	}
 	return true;
 }
 
@@ -268,7 +307,7 @@ void AClubCart::Settle(float deltaTime)
 void AClubCart::Tick(float deltaTime)
 {
 	Super::Tick(deltaTime);
-	if (route.Num() < 3 || deltaTime <= 0.0f)
+	if (route.Num() < 3 || deltaTime <= 0.0f || isWaiting)
 	{
 		return;
 	}
@@ -316,7 +355,10 @@ void AClubCart::Tick(float deltaTime)
 			}
 			else
 			{
-				Destroy();   // round the bend and off to the next tee
+				if (homeFrom > total || IsFarFromPlayer(1500.0) || GetGameTimeSinceCreation() > 1200.0f)
+				{
+					Destroy();   // round the bend and off to the next tee, or back in its bay
+				}
 				return;
 			}
 		}
@@ -329,6 +371,17 @@ void AClubCart::Tick(float deltaTime)
 			wanted = cartTopSpeed * (isHurrying ? 1.25f : 1.0f) * FMath::Lerp(0.36f, 1.0f, FMath::Square(bend));
 			wanted = FMath::Min(wanted, FMath::Sqrt(2.0f * cartBrakes * 0.7f * left) + 12.0f);
 			wanted = IsBlocked() ? 0.0f : wanted;
+		}
+	}
+	const bool isBetween = along < outUntil - 3000.0f || (along > homeFrom + 1500.0f && along < total - 3500.0f);
+	if (isBetween && wanted > 0.0f && IsFarFromPlayer(9000.0))
+	{
+		// Nobody can see it on the way there, so it does not have to take minutes. Never past the player.
+		const APawn* player = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
+		const float leap = FMath::Min(5200.0f * deltaTime, along < outUntil ? outUntil - along : total - along);
+		if (!player || FVector2D::DistSquared(PointAt(along + leap + 400.0f), FVector2D(player->GetActorLocation())) > FMath::Square(8500.0))
+		{
+			along += leap;
 		}
 	}
 	speed = FMath::FInterpConstantTo(speed, wanted, deltaTime, wanted < speed ? cartBrakes * 1.6f : cartPickUp);

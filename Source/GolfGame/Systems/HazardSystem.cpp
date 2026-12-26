@@ -154,7 +154,8 @@ void UHazardSystem::StartNewDay()
 
 	// A wide rake smooths deeper and a long net catches more, so both last longer.
 	const UMachineSystem* tools = GetGameInstance()->GetSubsystem<UMachineSystem>();
-	const float messChance = sandMessChance * (tools && tools->HasUpgrade(TEXT("WideRake")) ? 0.5f : 1.0f);
+	const float messChance = sandMessChance * (tools && tools->HasUpgrade(TEXT("WideRake")) ? 0.5f : 1.0f)
+		* (tools && tools->HasUpgrade(TEXT("BunkerRakes")) ? 0.75f : 1.0f);   // golfers smooth their own footprints
 	const float fouling = waterDecayPerDay * (tools && tools->HasUpgrade(TEXT("LongNet")) ? 0.5f : 1.0f);
 
 	// Only holes the player can actually play wear down.

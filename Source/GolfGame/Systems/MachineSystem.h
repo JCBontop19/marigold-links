@@ -24,7 +24,7 @@ class GOLFGAME_API UMachineSystem : public UGameInstanceSubsystem
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
-	static constexpr int32 machineCount = 7;
+	static constexpr int32 machineCount = 8;
 
 	// Bought, painted, moved or put away.
 	UPROPERTY(BlueprintAssignable, Category = "Machines")
@@ -151,4 +151,5 @@ private:
 	bool ownsGolfCart = false;
 	bool ownsWorkCart = false;
 	bool ownsSnackCart = false;
+	bool ownsRangeCart = false;
 };

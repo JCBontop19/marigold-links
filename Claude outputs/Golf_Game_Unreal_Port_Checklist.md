@@ -415,3 +415,15 @@ Run these against each ported system. If a number doesn't match, the port is wro
 - [x] Measured at six spots with golfers and carts out: graphics 11 to 12 ms a frame, game logic 4 to 5 ms (about 80 fps without a limit). One slow frame in 1,384 on a fast drive across the course
 - [x] `Lvl_SystemTest`: 160 checks pass
 
+### Grounds around the clubhouse and the range (Dec 26)
+
+- [x] `World/RangeSubsystem`: every ball the range is short of lies on the grass, and the range cart picks up what it rolls over. Stock, bucket size and price are in `ExtrasSystem.h`
+- [x] `World/CourseDetails`: clock hands, cars in the car park and sprinklers from 5:00 to 6:45 AM. Actors are found by tag (`HandMin`, `HandHour`, `CarParked` with `Car0` and up, `Spray`)
+- [x] `GuestCrowdSubsystem`: club carts leave from the cart return and drive home to it. Out of sight they travel faster. `RangeSpot` target points are the mats in the bays
+- [x] New machine `RangeCart` (parks at the target point tagged `Spot.RangeCart`) and new staff role `RangePicker` (pair `PairRange`)
+- [x] Tag `ClearGrass` next to an `Upgrade.` tag keeps long grass off a floor once it is bought
+- [x] Ten new entries in `Content/Data/Equipment`, models in `Content/Models/Grounds`
+- [x] The ground behind the clubhouse was leveled. Heights and grass came in from files, so sculpt from what is in the level now
+- [x] `Lvl_SystemTest`: 176 checks pass
+
+**Check by hand:** picking the whole range, how much money the range brings in, and whether the car park looks right from the road

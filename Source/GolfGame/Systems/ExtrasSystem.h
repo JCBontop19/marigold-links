@@ -31,6 +31,26 @@ public:
 
 	int32 GetRentalIncome(int32 guests) const;
 
+	// With the cart return they are charged and washed between rounds.
+	int32 GetRidesPerCart() const;
+
+	// --- Driving range ---
+	// A bucket is only sold if there are balls to put in it. What was hit lies on the grass until the
+	// range cart has been round. By hand only a few buckets get picked up overnight.
+	static constexpr int32 ballStock = 2000;
+	static constexpr int32 ballsPerBucket = 40;
+	static constexpr int32 bucketsByHand = 12;
+	static constexpr int32 bucketPrice = 8;
+
+	UFUNCTION(BlueprintPure, Category = "Extras")
+	int32 GetRangeBalls() const { return rangeBalls; }
+
+	// Picked up by a cart, one at a time.
+	void PickRangeBalls(int32 amount) { rangeBalls = FMath::Max(0, rangeBalls - amount); }
+
+	int32 GetBucketsReady() const { return (ballStock - rangeBalls) / ballsPerBucket; }
+	int32 SellBuckets(int32 wanted);   // how many there were balls for
+
 	// --- Snack cart ---
 	static constexpr float snackPerGuest = 2.0f;
 
@@ -102,6 +122,7 @@ public:
 private:
 	int32 clubCarts = 0;
 	int32 soldToday = 0;
+	int32 rangeBalls = 0;
 	int32 lettersRead = 0;
 	int32 lastLetterDay = 0;
 	int32 bitesToday = 0;

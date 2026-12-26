@@ -76,7 +76,7 @@ private:
 };
 
 // Anything in the level can belong to an upgrade: tag it Upgrade.<Name> to show it only once the
-// upgrade is bought, or Until.<Name> to show it only before that.
+// upgrade is bought, or Until.<Name> to show it only before that. ClearGrass keeps the long grass off it.
 UCLASS()
 class GOLFGAME_API UUpgradePartsSubsystem : public UTickableWorldSubsystem
 {

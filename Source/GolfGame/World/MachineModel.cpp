@@ -16,7 +16,7 @@ namespace
 {
 	const TCHAR* bodyNames[UMachineSystem::machineCount] =
 	{
-		TEXT("SM_Mower0"), TEXT("SM_Mower1"), TEXT("SM_Mower2"), TEXT("SM_Mower3"), TEXT("SM_GolfCart"), TEXT("SM_WorkCart"), TEXT("SM_SnackCart")
+		TEXT("SM_Mower0"), TEXT("SM_Mower1"), TEXT("SM_Mower2"), TEXT("SM_Mower3"), TEXT("SM_GolfCart"), TEXT("SM_WorkCart"), TEXT("SM_SnackCart"), TEXT("SM_RangeCart")
 	};
 
 	// Where each loose part sits (cm, x forward), from the model files.
@@ -85,6 +85,12 @@ namespace
 		{ EGolfMachine::SnackCart, TEXT("SM_Cart_Wheel"), EMachinePart::Wheel, FVector(-230.0, 90.0, 23.0), 23.0f, 0.0f },
 		{ EGolfMachine::SnackCart, TEXT("SM_Steer"), EMachinePart::Steer, FVector(-61.0, 0.0, 119.0), 0.0f, 0.0f },
 		{ EGolfMachine::SnackCart, TEXT("SM_Hands_Steer"), EMachinePart::SteerHands, FVector(-61.0, 0.0, 119.0), 0.0f, 0.0f },
+		{ EGolfMachine::RangeCart, TEXT("SM_Cart_Wheel"), EMachinePart::Wheel, FVector(8.0, -30.0, 23.0), 23.0f, 1.0f },
+		{ EGolfMachine::RangeCart, TEXT("SM_Cart_Wheel"), EMachinePart::Wheel, FVector(8.0, 82.0, 23.0), 23.0f, 1.0f },
+		{ EGolfMachine::RangeCart, TEXT("SM_Cart_Wheel"), EMachinePart::Wheel, FVector(-158.0, -30.0, 23.0), 23.0f, 0.0f },
+		{ EGolfMachine::RangeCart, TEXT("SM_Cart_Wheel"), EMachinePart::Wheel, FVector(-158.0, 82.0, 23.0), 23.0f, 0.0f },
+		{ EGolfMachine::RangeCart, TEXT("SM_Steer"), EMachinePart::Steer, FVector(-61.0, 0.0, 119.0), 0.0f, 0.0f },
+		{ EGolfMachine::RangeCart, TEXT("SM_Hands_Steer"), EMachinePart::SteerHands, FVector(-61.0, 0.0, 119.0), 0.0f, 0.0f },
 		{ EGolfMachine::GolfCart, TEXT("SM_CartTrailer"), EMachinePart::Trailer, FVector::ZeroVector, 0.0f, 0.0f },
 		{ EGolfMachine::WorkCart, TEXT("SM_WorkCart_Load"), EMachinePart::Load, FVector::ZeroVector, 0.0f, 0.0f },
 	};
@@ -244,6 +250,7 @@ void MachineModel::GetBounds(EGolfMachine machine, FVector& outCenter, FVector& 
 	case EGolfMachine::GolfCart:    outCenter = FVector(-90.0, 33.0, 100.0); outExtent = FVector(140.0, 66.0, 100.0); break;
 	case EGolfMachine::WorkCart:    outCenter = FVector(-128.0, 33.0, 75.0); outExtent = FVector(178.0, 70.0, 75.0); break;
 	case EGolfMachine::SnackCart:   outCenter = FVector(-122.0, 33.0, 105.0); outExtent = FVector(172.0, 72.0, 105.0); break;
+	case EGolfMachine::RangeCart:   outCenter = FVector(-20.0, 26.0, 105.0); outExtent = FVector(165.0, 100.0, 105.0); break;   // the discs in front reach further
 	default:                        outCenter = FVector(-38.0, 0.0, 52.0); outExtent = FVector(60.0, 34.0, 52.0); break;
 	}
 }

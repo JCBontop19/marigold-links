@@ -19,6 +19,17 @@ FTransform AEquipmentBarn::GetSpot(EGolfMachine machine) const
 {
 	// Bays of about 5 m, with the open doors parked against the posts between them, so everything drives
 	// straight out. Cart bodies sit 33 cm to the right of their driver, hence the shift.
+	if (machine == EGolfMachine::RangeCart)
+	{
+		// It lives beside the driving range.
+		for (TActorIterator<AActor> it(GetWorld()); it; ++it)
+		{
+			if (it->ActorHasTag(TEXT("Spot.RangeCart")))
+			{
+				return it->GetActorTransform();
+			}
+		}
+	}
 	const bool isFull = level >= 3;
 	FVector spot(0.0, 140.0, 0.0);
 	switch (machine)

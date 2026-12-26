@@ -178,7 +178,7 @@ void AGuestGolfer::SetDownBag()
 	float z = 0.0f;
 	if (FindGround(GetWorld(), place, z))
 	{
-		place.Z = z;
+		place.Z = FMath::Max(static_cast<double>(z), floorZ);
 	}
 	gear->SetStaticMesh(bag);
 	gear->SetAbsolute(true, true, true);
@@ -337,6 +337,10 @@ void AGuestGolfer::StartPractice(const FVector& ballSpot, const FVector& target,
 	FVector place = ballSpot - facing * (isPutting ? puttBallCm : swingBallCm) * GetActorScale3D().X;
 	float z = 0.0f;
 	place.Z = FindGround(GetWorld(), place, z) ? z : place.Z;
+	if (ballSpot.Z > place.Z + 5.0)
+	{
+		floorZ = place.Z = ballSpot.Z;
+	}
 	SetActorLocationAndRotation(place, facing.Rotation());
 	waitTime = FMath::FRandRange(0.5f, 4.0f);
 	SetDownBag();
@@ -658,7 +662,7 @@ void AGuestGolfer::ShowBall(bool isPutt)
 	}
 	ballFrom = GetActorLocation() + facing * (isPutt ? puttBallCm : swingBallCm) * GetActorScale3D().X;
 	float z = 0.0f;
-	ballFrom.Z = (FindGround(GetWorld(), ballFrom, z) ? z : ballFrom.Z) + 2.2;
+	ballFrom.Z = FMath::Max(FindGround(GetWorld(), ballFrom, z) ? static_cast<double>(z) : ballFrom.Z, floorZ) + 2.2;
 	ball->SetWorldLocation(ballFrom);
 	ball->SetWorldScale3D(FVector::OneVector);
 	ball->SetVisibility(true);

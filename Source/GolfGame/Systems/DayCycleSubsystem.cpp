@@ -140,11 +140,14 @@ void UDayCycleSubsystem::RunCloseProcessing()
 		course->ApplyConditionChange(effect.Key, EConditionStat::Green, effect.Value);
 	}
 
+	// Sprinklers keep the grass from drying out.
+	const UMachineSystem* bought = gameInstance->GetSubsystem<UMachineSystem>();
+	const float dryness = bought && bought->HasUpgrade(TEXT("Sprinklers")) ? 0.75f : 1.0f;
 	for (const int32 holeNumber : course->GetUnlockedHoleNumbers())
 	{
 		// A restored hole has strong roots and wears more slowly.
 		// Rain gives a little back.
-		const float decay = (course->IsRestored(holeNumber) ? restoredDecayAmount : naturalDecayAmount)
+		const float decay = (course->IsRestored(holeNumber) ? restoredDecayAmount : naturalDecayAmount) * dryness
 			+ (UWeatherSubsystem::GetWeather(currentDay) == EWeather::Rain ? UWeatherSubsystem::rainRestore : 0.0f);
 		course->ApplyConditionChange(holeNumber, EConditionStat::Fairway, decay);
 		course->ApplyConditionChange(holeNumber, EConditionStat::Rough, decay);

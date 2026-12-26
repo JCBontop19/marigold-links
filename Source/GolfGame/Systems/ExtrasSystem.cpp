@@ -57,7 +57,20 @@ namespace
 
 int32 UExtrasSystem::GetRentalIncome(int32 guests) const
 {
-	return FMath::Min(clubCarts * ridesPerCart, FMath::RoundToInt(guests * rideShare * 0.5f)) * rentalPrice;
+	return FMath::Min(clubCarts * GetRidesPerCart(), FMath::RoundToInt(guests * rideShare * 0.5f)) * rentalPrice;
+}
+
+int32 UExtrasSystem::GetRidesPerCart() const
+{
+	const UMachineSystem* machines = GetGameInstance()->GetSubsystem<UMachineSystem>();
+	return ridesPerCart + (machines && machines->HasUpgrade(TEXT("CartReturn")) ? 2 : 0);
+}
+
+int32 UExtrasSystem::SellBuckets(int32 wanted)
+{
+	const int32 sold = FMath::Clamp(wanted, 0, GetBucketsReady());
+	rangeBalls += sold * ballsPerBucket;
+	return sold;
 }
 
 bool UExtrasSystem::AddClubCart()
@@ -165,6 +178,23 @@ void UExtrasSystem::FinishReport(FDayReport& report)
 	report.cartIncome = GetRentalIncome(report.guests);
 	report.snackIncome = GetSnackIncome(report.guests);
 	report.snacksSold = soldToday;
+
+	const UMachineSystem* machines = GetGameInstance()->GetSubsystem<UMachineSystem>();
+	if (machines && machines->HasUpgrade(TEXT("DrivingRange")))
+	{
+		const int32 wanted = UGuestSystem::GetBucketsWanted(report.guests, machines->HasUpgrade(TEXT("RangeBays")));
+		const int32 sold = SellBuckets(wanted);
+		report.rangeIncome = sold * bucketPrice;
+		if (sold < wanted)
+		{
+			report.news.Add(FString::Printf(TEXT("The range ran out of balls. %d more buckets could have been sold"), wanted - sold));
+		}
+		// Somebody hired for the cart leaves the grass clean. By hand it is only a few buckets.
+		const UStaffSystem* staff = GetGameInstance()->GetSubsystem<UStaffSystem>();
+		const bool isPicked = staff && machines->IsOwned(EGolfMachine::RangeCart) && staff->GetRoleStrength(EStaffRole::RangePicker) > 0.0f;
+		PickRangeBalls(isPicked ? ballStock : bucketsByHand * ballsPerBucket);
+		report.rangeBalls = rangeBalls;
+	}
 }
 
 void UExtrasSystem::StartDay()
@@ -177,6 +207,7 @@ void UExtrasSystem::ResetToNewGame()
 {
 	clubCarts = 0;
 	soldToday = 0;
+	rangeBalls = 0;
 	lettersRead = 0;
 	lastLetterDay = 0;
 	bitesToday = 0;
@@ -188,6 +219,7 @@ void UExtrasSystem::WriteToSave(UGolfSaveGame& save) const
 {
 	save.clubCarts = clubCarts;
 	save.snacksSoldToday = soldToday;
+	save.rangeBalls = rangeBalls;
 	save.lettersRead = lettersRead;
 	save.lastLetterDay = lastLetterDay;
 	save.bitesToday = bitesToday;
@@ -199,6 +231,7 @@ void UExtrasSystem::ReadFromSave(const UGolfSaveGame& save)
 {
 	clubCarts = save.clubCarts;
 	soldToday = save.snacksSoldToday;
+	rangeBalls = save.rangeBalls;
 	lettersRead = save.lettersRead;
 	lastLetterDay = save.lastLetterDay;
 	bitesToday = save.bitesToday;

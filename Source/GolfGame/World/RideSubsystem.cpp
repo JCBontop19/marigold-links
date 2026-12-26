@@ -1,6 +1,7 @@
 // RideSubsystem.cpp
 
 #include "World/RideSubsystem.h"
+#include "World/RangeSubsystem.h"
 #include "World/ClubhouseDecorSubsystem.h"
 #include "UI/StaffBoardPanel.h"
 #include "World/CourseDecor.h"
@@ -51,6 +52,7 @@ namespace
 		case EGolfMachine::ProMower:    return { 1.0f, 600.0f, 78.0f, 0.40f };
 		case EGolfMachine::WorkCart:    return { 1.8f, 480.0f, 70.0f, 0.0f };
 		case EGolfMachine::SnackCart:   return { 1.9f, 480.0f, 72.0f, 0.0f };
+		case EGolfMachine::RangeCart:   return { 1.9f, 480.0f, 74.0f, 0.0f };
 		default:                        return { 2.4f, 620.0f, 76.0f, 0.0f };
 		}
 	}
@@ -198,6 +200,15 @@ FText URideSubsystem::GetHudPrompt() const
 	{
 		return NSLOCTEXT("Machines", "NoFuel", "Out of fuel. Fill up at the can by the barn");
 	}
+	if (inUse == EGolfMachine::RangeCart)
+	{
+		const URangeSubsystem* range = GetWorld()->GetSubsystem<URangeSubsystem>();
+		const FText balls = range ? range->GetHudLine() : FText::GetEmpty();
+		if (!balls.IsEmpty())
+		{
+			return balls;
+		}
+	}
 	if (customers > 0)
 	{
 		return FText::Format(NSLOCTEXT("Machines", "Serve", "F   Sell snacks to {0} {0}|plural(one=golfer,other=golfers)"), customers);
@@ -302,20 +313,23 @@ void URideSubsystem::RemoveParked(EGolfMachine machine)
 void URideSubsystem::ShowParked(EGolfMachine machine)
 {
 	const UMachineSystem* machines = GetMachines();
-	if (!barn || !machines || machine == inUse || machine == lent || !machines->IsOwned(machine))
+	if (!barn || !machines || machine == inUse || lent.Contains(machine) || !machines->IsOwned(machine))
 	{
 		return;
 	}
 	const FMachineState state = machines->GetState(machine);
 	FTransform place = barn->GetSpot(machine);
-	if (state.isParkedOut)
+	const bool isAtRange = machine == EGolfMachine::RangeCart && !state.isParkedOut;
+	if (state.isParkedOut || isAtRange)
 	{
+		const FVector spot = isAtRange ? place.GetLocation() : state.location;
+		const float yaw = isAtRange ? static_cast<float>(place.Rotator().Yaw) : state.yaw;
 		float pitch = 0.0f;
 		float roll = 0.0f;
 		TArray<const AActor*> ignored;
 		ignored.Add(GetDriver());
-		const float height = MachineModel::StandOnGround(*GetWorld(), machine, state.location, state.yaw, ignored, pitch, roll);
-		place = FTransform(FRotator(pitch, state.yaw, roll), FVector(state.location.X, state.location.Y, height));
+		const float height = MachineModel::StandOnGround(*GetWorld(), machine, spot, yaw, ignored, pitch, roll);
+		place = FTransform(FRotator(pitch, yaw, roll), FVector(spot.X, spot.Y, height));
 	}
 	FActorSpawnParameters params;
 	params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -326,15 +340,17 @@ void URideSubsystem::ShowParked(EGolfMachine machine)
 	}
 }
 
-void URideSubsystem::SetLent(EGolfMachine machine)
+void URideSubsystem::SetLent(EGolfMachine machine, bool isLent)
 {
-	const EGolfMachine back = lent;
-	lent = machine;
-	RemoveParked(machine);
-	RemoveParked(back);
-	if (back != EGolfMachine::None)
+	if (isLent)
 	{
-		ShowParked(back);
+		lent.AddUnique(machine);
+		RemoveParked(machine);
+	}
+	else if (lent.Remove(machine) > 0)
+	{
+		RemoveParked(machine);
+		ShowParked(machine);
 	}
 }
 

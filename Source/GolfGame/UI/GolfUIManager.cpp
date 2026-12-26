@@ -111,7 +111,7 @@ static void FillCartRow(const UUserWidget* row, const UEquipmentData* equipment,
 	EnableBuy(row, canBuy);
 	if (UImage* icon = Cast<UImage>(row->GetWidgetFromName(TEXT("RowIcon"))))
 	{
-		icon->SetBrush(GolfUI::Picture(!equipment->upgrade.IsNone() ? *(TEXT("Ico_") + equipment->upgrade.ToString()) : equipment->boots > 0 ? TEXT("Ico_Boots") : equipment->cart == EGolfMachine::GolfCart ? TEXT("Ico_GolfCart") : equipment->cart == EGolfMachine::SnackCart ? TEXT("Ico_SnackCart") : TEXT("Ico_WorkCart"), 64.0f));
+		icon->SetBrush(GolfUI::Picture(!equipment->upgrade.IsNone() ? *(TEXT("Ico_") + equipment->upgrade.ToString()) : equipment->boots > 0 ? TEXT("Ico_Boots") : equipment->cart == EGolfMachine::GolfCart ? TEXT("Ico_GolfCart") : equipment->cart == EGolfMachine::SnackCart ? TEXT("Ico_SnackCart") : equipment->cart == EGolfMachine::RangeCart ? TEXT("Ico_RangeCart") : TEXT("Ico_WorkCart"), 64.0f));
 	}
 }
 
