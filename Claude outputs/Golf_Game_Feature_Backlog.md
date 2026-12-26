@@ -216,6 +216,8 @@ Each one opens after this many restored holes:
 ## Trailer (Dec 25)
 
 - [x] First cut: 60 seconds, with captions and without. Filmed in the game, own song and sounds. In `Saved/Trailer`, clips in `Saved/Shots/mp4`
+- [x] Second cut: sunrise, groundskeeper, courtyard, waterfall, rainbow and barn filmed again after the course check below
+- [x] Course check: gazebo moved to level ground, about 820 flowers, bushes and stones set to the slope, barn yard no longer overlaps the path, yard and clubhouse walk use the path's concrete, mailbox off the walk, a low second waterfall where the upper pool runs into the stream, foam where the falls land, real water in the courtyard fountain
 - [ ] **Jacob:** watch it and say what to change
 
 ## Tutorial video (asked for Dec 25)
