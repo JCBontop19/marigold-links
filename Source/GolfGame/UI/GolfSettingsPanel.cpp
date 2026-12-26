@@ -82,12 +82,12 @@ TSharedRef<SWidget> UGolfSettingsPanel::RebuildWidget()
 		UButton* units = GolfUI::Button(WidgetTree, FText::GetEmpty(), TEXT("Cream"), 16);
 		units->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandleUnits);
 		unitsLabel = Cast<UTextBlock>(units->GetChildAt(0));
-		UButton* motion = GolfUI::Button(WidgetTree, FText::GetEmpty(), TEXT("Cream"), 16);
-		motion->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandleCameraMotion);
-		motionLabel = Cast<UTextBlock>(motion->GetChildAt(0));
+		UButton* motionSwitch = GolfUI::Button(WidgetTree, FText::GetEmpty(), TEXT("Cream"), 16);
+		motionSwitch->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandleCameraMotion);
+		motionLabel = Cast<UTextBlock>(motionSwitch->GetChildAt(0));
 		UHorizontalBox* moreSwitches = WidgetTree->ConstructWidget<UHorizontalBox>();
 		column->AddChildToVerticalBox(moreSwitches)->SetPadding(FMargin(0.0f, 6.0f, 0.0f, 0.0f));
-		for (UButton* each : { quality, window, ball, units, motion })
+		for (UButton* each : { quality, window, ball, units, motionSwitch })
 		{
 			UHorizontalBoxSlot* eachSlot = (each == quality || each == window ? switches : moreSwitches)->AddChildToHorizontalBox(each);
 			eachSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));

@@ -213,11 +213,16 @@ Each one opens after this many restored holes:
 - [ ] Optional clubhouse outside details: flower boxes, chimney, porch roof
 - [ ] Delete `Lvl_Course_Old` once the new course has been played for a while
 
+## Trailer (Dec 25)
+
+- [x] First cut: 60 seconds, with captions and without. Filmed in the game, own song and sounds. In `Saved/Trailer`, clips in `Saved/Shots/mp4`
+- [ ] **Jacob:** watch it and say what to change
+
 ## Tutorial video (asked for Dec 25)
 
-After the new golfers, flags and upgrades are in. Made in Unreal with cameras on tracks, about 90 seconds.
+Made in Unreal with cameras on tracks, about 90 seconds.
 
-- [ ] Short test shot of hole 1 to try the camera moves
+- [x] Camera tool tried out on the trailer
 - [ ] Full video: sunrise and logo, mowing, cleaning up, golfers arriving, fee, staff and upgrades, day report, before and after
 - [ ] Captions in the game fonts and the game's own sounds. No voice for now
 - [ ] Leave each step on screen long enough to talk over, and keep a copy without captions

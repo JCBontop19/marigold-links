@@ -18,7 +18,7 @@
 
 namespace
 {
-	constexpr int32 dropCount = 700;
+	constexpr int32 dropCount = 2200;
 	constexpr double rainReach = 1100.0;     // half the box of rain that travels with the camera
 	constexpr double fallSpeed = 1500.0;
 }
@@ -106,7 +106,7 @@ void UWeatherSubsystem::Build()
 	for (int32 i = 0; i < dropCount; ++i)
 	{
 		places.Add(FVector(FMath::FRandRange(-rainReach, rainReach), FMath::FRandRange(-rainReach, rainReach), FMath::FRandRange(-rainReach, rainReach)));
-		start.Add(FTransform(FRotator::ZeroRotator, FVector(0.0, 0.0, -100000.0), FVector(0.014, 0.014, 0.55)));
+		start.Add(FTransform(FRotator::ZeroRotator, FVector(0.0, 0.0, -100000.0), FVector(0.0038, 0.0038, 0.75)));
 	}
 	drops->AddInstances(start, false, true);
 }
@@ -124,7 +124,7 @@ void UWeatherSubsystem::MoveDrops(float deltaTime, const FVector& eye)
 		place.X += 90.0 * deltaTime;
 		// Drops keep their place in the world and wrap round the camera as it moves.
 		const FVector near(wrap(place.X - eye.X), wrap(place.Y - eye.Y), wrap(place.Z - eye.Z));
-		now.Add(FTransform(FRotator(3.0, 0.0, 0.0), i < shown ? eye + near : FVector(0.0, 0.0, -100000.0), FVector(0.014, 0.014, 0.55)));
+		now.Add(FTransform(FRotator(3.0, 0.0, 0.0), i < shown && near.SizeSquared2D() > FMath::Square(160.0) ? eye + near : FVector(0.0, 0.0, -100000.0), FVector(0.0038, 0.0038, 0.75)));
 	}
 	drops->BatchUpdateInstancesTransforms(0, now, true, true, true);
 }
