@@ -98,6 +98,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Day Cycle")
 	FDayReport GetLastReport() const { return lastReport; }
 
+	// The main menu shows the course at a time of its own. The real clock and saves never see it.
+	void SetPreviewTime(float minutes) { previewMinutes = minutes; }
+
 	// "5:00 AM" style, to the minute.
 	UFUNCTION(BlueprintPure, Category = "Day Cycle")
 	FString GetFormattedTime() const;
@@ -124,6 +127,10 @@ public:
 	void ReadFromSave(const UGolfSaveGame& save);
 
 private:
+	float GetClockMinutes() const;
+
+	float previewMinutes = -1.0f;    // below zero = the real clock
+
 	void SetPhase(EDayPhase newPhase);
 	void RunCloseProcessing();
 	void TriggerMidnightPenalty();

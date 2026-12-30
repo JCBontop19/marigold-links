@@ -1,6 +1,7 @@
 // CourseDecor.cpp
 
 #include "World/CourseDecor.h"
+#include "World/GuestGolfer.h"
 #include "World/ClubhouseDecorSubsystem.h"
 #include "World/PhotoMode.h"
 #include "World/RideSubsystem.h"
@@ -242,7 +243,7 @@ void UCourseDecorSubsystem::OnWorldBeginPlay(UWorld& inWorld)
 	TMap<int32, FVector> greens;
 	for (TActorIterator<AHoleCoverageZone> it(&inWorld); it; ++it)
 	{
-		if (it->stat == EConditionStat::Green && it->holeNumber > 0)
+		if (it->stat == EConditionStat::Green && it->holeNumber > 0 && !it->ActorHasTag(TEXT("GreenPart")))
 		{
 			greens.Add(it->holeNumber, it->GetActorLocation());
 		}
@@ -286,7 +287,14 @@ void UCourseDecorSubsystem::HandleDecorChanged()
 		{
 			FActorSpawnParameters params;
 			params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			if (ADecorPiece* actor = GetWorld()->SpawnActor<ADecorPiece>(piece.location, FRotator(0.0f, piece.yaw, 0.0f), params))
+			// The ground may have changed since it was placed.
+			FVector place = piece.location;
+			float ground = 0.0f;
+			if (AGuestGolfer::FindGround(GetWorld(), place, ground) && FMath::Abs(ground - place.Z) > 6.0 && FMath::Abs(ground - place.Z) < 600.0)
+			{
+				place.Z = ground;
+			}
+			if (ADecorPiece* actor = GetWorld()->SpawnActor<ADecorPiece>(place, FRotator(0.0f, piece.yaw, 0.0f), params))
 			{
 				actor->Setup(piece);
 				actors.Add(actor);

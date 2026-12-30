@@ -176,7 +176,8 @@ void UCourseLifeSubsystem::Tick(float deltaTime)
 	const UDayCycleSubsystem* dayCycle = world->GetGameInstance() ? world->GetGameInstance()->GetSubsystem<UDayCycleSubsystem>() : nullptr;
 	const APlayerController* controller = UGameplayStatics::GetPlayerController(world, 0);
 	const APawn* pawn = controller ? controller->GetPawn() : nullptr;
-	if (!dayCycle || !pawn || world->IsPaused() || !world->GetMapName().Contains(TEXT("Lvl_Course")))
+	const bool isMenu = world->GetMapName().Contains(TEXT("MainMenu"));
+	if (!dayCycle || !controller || (!pawn && !isMenu) || world->IsPaused() || (!isMenu && !world->GetMapName().Contains(TEXT("Lvl_Course"))))
 	{
 		return;
 	}
@@ -184,12 +185,16 @@ void UCourseLifeSubsystem::Tick(float deltaTime)
 	const float hour = dayCycle->GetCurrentTimeMinutes() / 60.0f;
 	const UWeatherSubsystem* weather = world->GetSubsystem<UWeatherSubsystem>();
 	const bool isDry = !weather || weather->GetRain() < 0.2f;
-	const FVector player = pawn->GetActorLocation();
-	TickButterflies(deltaTime, player, isDry && hour > 6.5f && hour < 19.0f && !UGolfAudioSubsystem::IsIndoors(player));
 	FVector eye;
 	FRotator look;
 	controller->GetPlayerViewPoint(eye, look);
-	TickSky(deltaTime, eye, hour, dayCycle->GetCurrentDay());
+	const FVector player = isMenu ? eye + look.Vector() * 900.0 : pawn->GetActorLocation();
+	TickButterflies(deltaTime, player, isDry && hour > 6.5f && hour < 19.0f && !UGolfAudioSubsystem::IsIndoors(player));
+	TickSky(deltaTime, eye, hour, isMenu ? 1 : dayCycle->GetCurrentDay());
+	if (isMenu)
+	{
+		return;
+	}
 	partyTimer -= deltaTime;
 	if (partyTimer <= 0.0f)
 	{

@@ -1,4 +1,5 @@
 #include "UI/GolfHudWidget.h"
+#include "UI/GolfControls.h"
 #include "UI/GolfUIManager.h"
 #include "Systems/CourseManager.h"
 #include "Systems/DayCycleSubsystem.h"
@@ -272,7 +273,16 @@ static bool TickHud(TWeakObjectPtr<UUserWidget> weakHud, float deltaTime)
 	{
 		prompt = ride->GetHudPrompt().ToString();
 	}
+	const UGolfControls* controls = UGolfControls::Get(hud);
 	const bool canPress = prompt.RemoveFromStart(TEXT("Press E to "));
+	if (canPress && controls)
+	{
+		SetWidgetText(hud, TEXT("KeyText"), FText::FromString(controls->GetKeyName(EKeys::E)));
+	}
+	else if (controls)
+	{
+		prompt = controls->Describe(prompt);
+	}
 	if (canPress && !prompt.IsEmpty())
 	{
 		prompt[0] = FChar::ToUpper(prompt[0]);
@@ -423,10 +433,14 @@ void UGolfHudWidget::RefreshGoals()
 	if (isFirstDay && !motion.steps.AreAllDone())
 	{
 		// The first day shows the ropes instead of a list of goals.
+		const auto keys = [controls = UGolfControls::Get(this)](const FText& step)
+		{
+			return controls ? FText::FromString(controls->Describe(step.ToString())) : step;
+		};
 		addTitle(NSLOCTEXT("Hud", "FirstDay", "Your first morning"));
 		addRow(NSLOCTEXT("Hud", "Step1", "Fetch the push mower from the barn"), motion.steps.hasMower);
-		addRow(NSLOCTEXT("Hud", "Step2", "Hold left click to mow a fairway"), motion.steps.mowed > 6.0f);
-		addRow(NSLOCTEXT("Hud", "Step3", "Press M to see what every hole needs"), motion.steps.hasSeenMap);
+		addRow(keys(NSLOCTEXT("Hud", "Step2", "Hold left click to mow a fairway")), motion.steps.mowed > 6.0f);
+		addRow(keys(NSLOCTEXT("Hud", "Step3", "Press M to see what every hole needs")), motion.steps.hasSeenMap);
 		addRow(NSLOCTEXT("Hud", "Step4", "Pull a weed or rake a bunker"), motion.steps.hasTidied);
 		addRow(NSLOCTEXT("Hud", "Step5", "Set your green fee in the course office"), motion.steps.hasSeenOffice);
 	}

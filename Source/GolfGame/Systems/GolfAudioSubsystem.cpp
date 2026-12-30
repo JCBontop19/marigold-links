@@ -369,9 +369,10 @@ void UGolfAudioSubsystem::TickNature(float deltaTime, const APawn* pawn)
 {
 	const UGameInstance* gameInstance = GetWorld()->GetGameInstance();
 	const UDayCycleSubsystem* dayCycle = gameInstance ? gameInstance->GetSubsystem<UDayCycleSubsystem>() : nullptr;
-	const FVector ear = pawn ? pawn->GetActorLocation() : FVector::ZeroVector;
+	const APlayerController* viewer = GetWorld()->GetFirstPlayerController();
+	const FVector ear = isMenuWorld && viewer && viewer->PlayerCameraManager ? viewer->PlayerCameraManager->GetCameraLocation() : pawn ? pawn->GetActorLocation() : FVector::ZeroVector;
 	const bool isIndoors = pawn && !isMenuWorld && IsIndoors(ear);
-	const float day = isMenuWorld || !dayCycle ? 1.0f : DayFade(dayCycle->GetCurrentTimeMinutes());
+	const float day = !dayCycle ? 1.0f : DayFade(dayCycle->GetCurrentTimeMinutes());
 	const float outside = isIndoors ? 0.10f : 1.0f;
 
 	if (pawn && !isMenuWorld)
@@ -396,12 +397,12 @@ void UGolfAudioSubsystem::TickNature(float deltaTime, const APawn* pawn)
 	{
 		const float distance = StopAt(ear, streamSpots, spot);
 		streamHeard = streamHeard.IsZero() ? spot : FMath::VInterpTo(streamHeard, spot, deltaTime, 3.0f);
-		SetLoop(TEXT("stream_loop"), distance < 4500.0f && !isMenuWorld ? 0.75f : 0.0f, 1.0f, deltaTime, 1.5f, &streamHeard);
+		SetLoop(TEXT("stream_loop"), distance < 4500.0f ? (isMenuWorld ? 0.35f : 0.75f) : 0.0f, 1.0f, deltaTime, 1.5f, &streamHeard);
 	}
 	if (fallsSpots.Num() > 0)
 	{
 		const float distance = StopAt(ear, fallsSpots, spot);
-		SetLoop(TEXT("waterfall_loop"), distance < 13000.0f && !isMenuWorld ? 0.95f : 0.0f, 1.0f, deltaTime, 1.5f, &spot);
+		SetLoop(TEXT("waterfall_loop"), distance < 13000.0f ? (isMenuWorld ? 0.45f : 0.95f) : 0.0f, 1.0f, deltaTime, 1.5f, &spot);
 	}
 	if (fireSpots.Num() > 0)
 	{

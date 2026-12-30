@@ -51,6 +51,9 @@ private:
 	void HandleWindow();
 
 	UFUNCTION()
+	void HandleControls();
+
+	UFUNCTION()
 	void HandleDone();
 
 	void PickHudStyle(int32 style);

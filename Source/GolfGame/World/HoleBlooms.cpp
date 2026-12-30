@@ -84,7 +84,9 @@ void AHoleBlooms::Tick(float deltaTime)
 	{
 		return;
 	}
-	const float condition = course->IsRestored(holeNumber) ? 1.0f : course->GetHoleCondition(holeNumber);
+	// Behind the main menu the course is at its best.
+	const bool isMenu = GetWorld()->GetMapName().Contains(TEXT("MainMenu"));
+	const float condition = isMenu || course->IsRestored(holeNumber) ? 1.0f : course->GetHoleCondition(holeNumber);
 	int32 wanted = 0;
 	for (int32 stage = 0; stage < 3; ++stage)
 	{

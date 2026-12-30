@@ -2,6 +2,7 @@
 
 #include "UI/GolfSettingsPanel.h"
 #include "UI/GolfPrefs.h"
+#include "UI/ControlsPanel.h"
 #include "GameFramework/GameUserSettings.h"
 #include "UI/GolfUIStyle.h"
 #include "Blueprint/WidgetTree.h"
@@ -87,9 +88,11 @@ TSharedRef<SWidget> UGolfSettingsPanel::RebuildWidget()
 		motionLabel = Cast<UTextBlock>(motionSwitch->GetChildAt(0));
 		UHorizontalBox* moreSwitches = WidgetTree->ConstructWidget<UHorizontalBox>();
 		column->AddChildToVerticalBox(moreSwitches)->SetPadding(FMargin(0.0f, 6.0f, 0.0f, 0.0f));
-		for (UButton* each : { quality, window, ball, units, motionSwitch })
+		UButton* controls = GolfUI::Button(WidgetTree, NSLOCTEXT("Settings", "Controls", "Controls"), TEXT("Cream"), 16);
+		controls->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandleControls);
+		for (UButton* each : { quality, window, controls, ball, units, motionSwitch })
 		{
-			UHorizontalBoxSlot* eachSlot = (each == quality || each == window ? switches : moreSwitches)->AddChildToHorizontalBox(each);
+			UHorizontalBoxSlot* eachSlot = (each == quality || each == window || each == controls ? switches : moreSwitches)->AddChildToHorizontalBox(each);
 			eachSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 			eachSlot->SetPadding(FMargin(4.0f, 0.0f));
 		}
@@ -301,6 +304,11 @@ void UGolfSettingsPanel::HandleSlider(float newValue)
 	prefs.musicVolume = sliders[4]->GetValue();
 	prefs.Changed();
 	Refresh();
+}
+
+void UGolfSettingsPanel::HandleControls()
+{
+	UControlsPanel::Open(GetWorld());
 }
 
 void UGolfSettingsPanel::HandleDone()

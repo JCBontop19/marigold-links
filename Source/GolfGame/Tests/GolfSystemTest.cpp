@@ -17,6 +17,8 @@
 #include "Systems/GoalSystem.h"
 #include "Systems/MachineSystem.h"
 #include "Data/GolfSaveGame.h"
+#include "Systems/GolfSaveSubsystem.h"
+#include "UI/GolfControls.h"
 #include "Systems/CourseCoverageSubsystem.h"
 #include "Data/GolfData.h"
 #include "Engine/World.h"
@@ -45,6 +47,7 @@ void AGolfSystemTest::BeginPlay()
 	RunHazardTests();
 	RunMaskTests();
 	RunMachineTests();
+	RunSaveAndControlTests();
 
 	UWeatherSubsystem::forced = -1;
 	UE_LOG(LogTemp, Display, TEXT("[GolfTest] --- Done: %d passed, %d failed ---"), passCount, failCount);
@@ -680,4 +683,45 @@ void AGolfSystemTest::RunMaskTests()
 	for (int32 i = 0; i < 4; ++i) { pixels.Add(FColor(i < 2 ? 200 : 0, 0, 0, 255)); }
 	UCourseCoverageSubsystem::DownsampleMask(pixels, 2, 2, 1, out);
 	ExpectInt(TEXT("Half-cut block averages"), 100, out.Num() == 1 ? out[0] : -1);
+}
+
+// ---------------------------------------------------------------- saves and controls
+
+void AGolfSystemTest::RunSaveAndControlTests()
+{
+	UGolfSaveSubsystem* saves = GetGI(GetWorld())->GetSubsystem<UGolfSaveSubsystem>();
+	ExpectInt(TEXT("Three save slots"), 3, saves->GetSlotNames().Num());
+	ExpectTrue(TEXT("The autosave is not one of them"), !saves->GetSlotNames().Contains(TEXT("Auto")));
+	ExpectTrue(TEXT("Playing from the editor is in no slot"), saves->GetCurrentSlot().IsEmpty());
+	ExpectTrue(TEXT("So there is no morning to go back to"), !saves->CanRestartDay());
+
+	// A slot of its own, so the player's games are never touched.
+	const FString slot = TEXT("SystemTest");
+	ExpectTrue(TEXT("A slot saves"), saves->SaveToSlot(slot));
+	ExpectTrue(TEXT("The menu can read it"), saves->GetSlotInfo(slot).isUsed && saves->GetSlotInfo(slot).day >= 1);
+	ExpectTrue(TEXT("Saving elsewhere keeps the slot in play"), saves->GetCurrentSlot().IsEmpty());
+	saves->DeleteSave(slot);
+	ExpectTrue(TEXT("Deleting empties it"), !saves->GetSlotInfo(slot).isUsed);
+
+	UGolfControls* controls = GetGI(GetWorld())->GetSubsystem<UGolfControls>();
+	const bool wasUsingPad = controls->IsUsingPad();
+	TSet<FKey> pads;
+	TSet<FKey> games;
+	int32 padCount = 0;
+	for (const FGolfControl& control : UGolfControls::GetAll())
+	{
+		games.Add(control.game);
+		if (control.pad.IsValid())
+		{
+			pads.Add(control.pad);
+			++padCount;
+		}
+		ExpectTrue(FString::Printf(TEXT("%s can be reached"), control.name), controls->GetGameKey(controls->GetKey(control.game)) == control.game);
+	}
+	ExpectInt(TEXT("No controller button does two things"), padCount, pads.Num());
+	ExpectInt(TEXT("No key is listed twice"), UGolfControls::GetAll().Num(), games.Num());
+	controls->SetUsingPad(true);
+	ExpectTrue(TEXT("Prompts name controller buttons"), controls->Describe(TEXT("Click to put it down, R to turn")) == TEXT("RT to put it down, LB to turn"));
+	ExpectTrue(TEXT("Words are left alone"), controls->Describe(TEXT("A quiet morning. Q when you're done")) == TEXT("A quiet morning. B when you're done"));
+	controls->SetUsingPad(wasUsingPad);
 }

@@ -1,6 +1,10 @@
 // GolfSaveSubsystem.h
-// Save and load for all the game-instance systems. Autosaves to the "Auto" slot at the start of
-// every day (the cut mask is empty then, so nothing is lost). Manual saves go to any slot name.
+// Save and load for all the game-instance systems. There are three slots, and the player is always in
+// one of them. That slot is written every morning, on Save, and on the way back to the main menu.
+// Each slot also has a copy from this morning, "<slot>_Morning", for starting the day over.
+//
+// Without a slot (the course opened straight from the editor) it writes "Auto", which no menu shows,
+// so testing never touches a real game.
 //
 // After a load it fires onGameLoaded. Anything that only updates on events (HUD, sun, furniture
 // actors, doors) should bind to it and refresh from the systems.
@@ -11,7 +15,48 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "GameFramework/SaveGame.h"
 #include "GolfSaveSubsystem.generated.h"
+
+// What a slot has in it, for the menus.
+USTRUCT(BlueprintType)
+struct GOLFGAME_API FGolfSlotInfo
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Save")
+	bool isUsed = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Save")
+	FString clubName;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Save")
+	int32 day = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Save")
+	int32 cash = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Save")
+	FDateTime savedAt;
+
+	// "November 28 at 1:56 PM"
+	FString GetWhen() const;
+};
+
+// Which slot was played last. Kept apart from the slots, in "Profile".
+UCLASS()
+class GOLFGAME_API UGolfSaveProfile : public USaveGame
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY()
+	FString lastSlot;
+
+	// The autosave of older versions has been moved into a slot of its own.
+	UPROPERTY()
+	bool hasMovedAutosave = false;
+};
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnGameLoaded);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnGameSaved, FString, slotName);
@@ -47,7 +92,29 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Save")
 	bool GetSaveInfo(const FString& slotName, int32& day, int32& cash, FString& savedAtLocal) const;
 
-	// Slot names the menus use, in display order: Auto, Slot1, Slot2, Slot3.
+	UFUNCTION(BlueprintCallable, Category = "Save")
+	FGolfSlotInfo GetSlotInfo(const FString& slotName) const;
+
+	// The slot being played, or empty when the course was opened without the menu.
+	UFUNCTION(BlueprintPure, Category = "Save")
+	FString GetCurrentSlot() const { return currentSlot; }
+
+	// Writes the slot being played.
+	UFUNCTION(BlueprintCallable, Category = "Save")
+	bool SaveCurrent();
+
+	UFUNCTION(BlueprintPure, Category = "Save")
+	bool CanRestartDay() const;
+
+	// Remembers this morning's copy. Open the course level afterwards, like for Continue.
+	UFUNCTION(BlueprintCallable, Category = "Save")
+	void SetPendingRestartDay();
+
+	// New Game in a slot the player picked. Replaces whatever was in it.
+	UFUNCTION(BlueprintCallable, Category = "Save")
+	void StartNewGameInSlot(const FString& slotName);
+
+	// Slot names the menus use, in display order: Slot1, Slot2, Slot3.
 	UFUNCTION(BlueprintPure, Category = "Save")
 	TArray<FString> GetSlotNames() const;
 
@@ -55,8 +122,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Save")
 	FText GetSlotLabel(const FString& slotName) const;
 
-	// The most recently written slot among GetSlotNames(), or an empty string if none exist
-	// (for a Continue button on a future main menu).
+	// What Continue opens: the slot played last, or the newest one if that is gone. Empty if there are none.
 	UFUNCTION(BlueprintCallable, Category = "Save")
 	FString GetMostRecentSlot() const;
 
@@ -70,13 +136,22 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Save")
 	bool LoadPendingSlot();
 
-	// New Game button: resets every system to its starting state and fires onGameLoaded so the
+	// New Game without picking a slot: takes the first empty one. Resets every system to its starting state and fires onGameLoaded so the
 	// HUD and actors refresh. Call it before Open Level on New Game (and after Quit to Menu is fine).
 	UFUNCTION(BlueprintCallable, Category = "Save")
 	void StartNewGame();
 
 private:
 	FString pendingLoadSlot;
+	FString currentSlot;
+
+	bool WriteSlot(const FString& slotName);
+	void SetCurrentSlot(const FString& slotName);
+	void MoveOldAutosave();
+	void ResetSystems();
+
+	UPROPERTY()
+	TObjectPtr<UGolfSaveProfile> profile;
 
 	UFUNCTION()
 	void HandleDayStarted(int32 newDay);

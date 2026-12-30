@@ -277,7 +277,7 @@ void UJobSpotSubsystem::OnWorldBeginPlay(UWorld& inWorld)
 	}
 	for (TActorIterator<AHoleCoverageZone> it(&inWorld); it; ++it)
 	{
-		if (it->stat != EConditionStat::Green || it->holeNumber < 1)
+		if (it->stat != EConditionStat::Green || it->holeNumber < 1 || it->ActorHasTag(TEXT("GreenPart")))
 		{
 			continue;
 		}

@@ -2,6 +2,7 @@
 
 #include "UI/CourseMapPanel.h"
 #include "UI/GolfPrefs.h"
+#include "UI/GolfControls.h"
 #include "UI/GolfUIStyle.h"
 #include "UI/GolfUIParts.h"
 #include "Data/GolfData.h"
@@ -96,7 +97,9 @@ TSharedRef<SWidget> UCourseMapPanel::RebuildWidget()
 		UVerticalBoxSlot* listSlot = column->AddChildToVerticalBox(holeList);
 		listSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		listSlot->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 8.0f));
-		UButton* close = GolfUI::Button(WidgetTree, NSLOCTEXT("Map", "Close", "Close  (M)"), TEXT("Orange"), 19);
+		const UGolfControls* controls = UGolfControls::Get(this);
+		const FString key = !controls ? FString(TEXT("M")) : controls->IsUsingPad() ? FString(TEXT("B")) : controls->GetKeyName(EKeys::M);
+		UButton* close = GolfUI::Button(WidgetTree, FText::Format(NSLOCTEXT("Map", "Close", "Close  ({0})"), FText::FromString(key)), TEXT("Orange"), 19);
 		close->OnClicked.AddDynamic(this, &UCourseMapPanel::HandleClose);
 		column->AddChildToVerticalBox(close)->SetHorizontalAlignment(HAlign_Center);
 	}
@@ -126,7 +129,8 @@ void UCourseMapPanel::NativeConstruct()
 
 FReply UCourseMapPanel::NativeOnKeyDown(const FGeometry& geometry, const FKeyEvent& keyEvent)
 {
-	if (keyEvent.GetKey() == EKeys::M || keyEvent.GetKey() == EKeys::Escape)
+	const UGolfControls* controls = UGolfControls::Get(this);
+	if (keyEvent.GetKey() == (controls ? controls->GetKey(EKeys::M) : FKey(EKeys::M)) || keyEvent.GetKey() == EKeys::Escape)
 	{
 		ClosePanel();
 		return FReply::Handled();

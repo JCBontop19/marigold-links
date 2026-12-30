@@ -85,6 +85,13 @@ void UPhotoModeSubsystem::Fly(float deltaTime, APlayerController& controller)
 	float turnY = 0.0f;
 	controller.GetInputMouseDelta(turnX, turnY);
 	const float zoomed = fieldOfView / 75.0f;
+	const auto stick = [&controller](const FKey& key)
+	{
+		const float tilt = controller.GetInputAnalogKeyState(key);
+		return FMath::Abs(tilt) > 0.2f ? tilt : 0.0f;
+	};
+	turnX += stick(EKeys::Gamepad_RightX) * 40.0f * deltaTime;
+	turnY += stick(EKeys::Gamepad_RightY) * 30.0f * deltaTime;
 	view.Yaw += turnX * 2.2f * zoomed;
 	view.Pitch = FMath::Clamp(view.Pitch + turnY * 2.2f * zoomed, -88.0, 88.0);
 	if (controller.WasInputKeyJustPressed(EKeys::MouseScrollUp))
@@ -96,7 +103,7 @@ void UPhotoModeSubsystem::Fly(float deltaTime, APlayerController& controller)
 		fieldOfView = FMath::Min(105.0f, fieldOfView + 6.0f);
 	}
 
-	const FVector move = view.RotateVector(FVector(held(EKeys::W) - held(EKeys::S), held(EKeys::D) - held(EKeys::A), 0.0))
+	const FVector move = view.RotateVector(FVector(held(EKeys::W) - held(EKeys::S) + stick(EKeys::Gamepad_LeftY), held(EKeys::D) - held(EKeys::A) + stick(EKeys::Gamepad_LeftX), 0.0))
 		+ FVector(0.0, 0.0, held(EKeys::E) - held(EKeys::Q));
 	const float speed = controller.IsInputKeyDown(EKeys::LeftShift) ? 1500.0f : 450.0f;
 	FVector place = camera->GetActorLocation() + move * speed * deltaTime;

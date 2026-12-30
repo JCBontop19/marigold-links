@@ -38,6 +38,7 @@ private:
 	void RunHazardTests();
 	void RunMaskTests();
 	void RunMachineTests();
+	void RunSaveAndControlTests();
 
 	void ExpectTrue(const FString& label, bool condition);
 	void ExpectInt(const FString& label, int32 expected, int32 actual);

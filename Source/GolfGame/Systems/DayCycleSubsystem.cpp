@@ -273,6 +273,11 @@ bool UDayCycleSubsystem::CloseOutDay()
 
 float UDayCycleSubsystem::GetCurrentTimeMinutes() const
 {
+	return previewMinutes >= 0.0f ? previewMinutes : GetClockMinutes();
+}
+
+float UDayCycleSubsystem::GetClockMinutes() const
+{
 	if (currentPhase == EDayPhase::Close || tickIntervalSeconds <= KINDA_SMALL_NUMBER)
 	{
 		return currentTimeMinutes;   // the clock is frozen while the day is being closed
@@ -295,7 +300,7 @@ FString UDayCycleSubsystem::GetFormattedTime() const
 void UDayCycleSubsystem::WriteToSave(UGolfSaveGame& save) const
 {
 	save.currentDay = currentDay;
-	save.currentTimeMinutes = GetCurrentTimeMinutes();
+	save.currentTimeMinutes = GetClockMinutes();
 	save.closeElapsedMinutes = closeElapsedMinutes;
 	save.currentPhase = currentPhase;
 	save.lastReport = lastReport;

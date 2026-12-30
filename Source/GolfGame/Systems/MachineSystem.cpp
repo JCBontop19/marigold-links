@@ -352,3 +352,18 @@ static FAutoConsoleCommandWithWorld GolfCartsCmd(
 			machines->AddCart(EGolfMachine::RangeCart);
 		}
 	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GolfUpgradeCmd(
+	TEXT("golf.Upgrade"),
+	TEXT("golf.Upgrade <names>: own these upgrades for testing (free), for example ChippingGreen."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& args, UWorld* world)
+	{
+		UMachineSystem* machines = world && world->GetGameInstance() ? world->GetGameInstance()->GetSubsystem<UMachineSystem>() : nullptr;
+		for (const FString& name : args)
+		{
+			if (machines)
+			{
+				machines->AddUpgrade(FName(*name));
+			}
+		}
+	}));

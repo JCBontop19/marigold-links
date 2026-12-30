@@ -22,6 +22,8 @@
 DEFINE_LOG_CATEGORY_STATIC(LogGolfSave, Log, All);
 
 static const TCHAR* autoSlotName = TEXT("Auto");
+static const TCHAR* profileName = TEXT("Profile");
+static const TCHAR* morningSuffix = TEXT("_Morning");
 
 void UGolfSaveSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -36,6 +38,13 @@ void UGolfSaveSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Collection.InitializeDependency<UMachineSystem>();
 	Super::Initialize(Collection);
 
+	profile = Cast<UGolfSaveProfile>(UGameplayStatics::LoadGameFromSlot(profileName, 0));
+	if (!profile)
+	{
+		profile = Cast<UGolfSaveProfile>(UGameplayStatics::CreateSaveGameObject(UGolfSaveProfile::StaticClass()));
+	}
+	MoveOldAutosave();
+
 	if (UGameInstance* gameInstance = GetGameInstance())
 	{
 		if (UDayCycleSubsystem* dayCycle = gameInstance->GetSubsystem<UDayCycleSubsystem>())
@@ -47,13 +56,83 @@ void UGolfSaveSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void UGolfSaveSubsystem::HandleDayStarted(int32 newDay)
 {
-	if (SaveToSlot(autoSlotName))
+	if (SaveCurrent())
 	{
 		UE_LOG(LogGolfSave, Display, TEXT("Autosaved at the start of day %d"), newDay);
+		if (!currentSlot.IsEmpty())
+		{
+			WriteSlot(currentSlot + morningSuffix);
+		}
 	}
 }
 
+bool UGolfSaveSubsystem::SaveCurrent()
+{
+	return SaveToSlot(currentSlot.IsEmpty() ? FString(autoSlotName) : currentSlot);
+}
+
 bool UGolfSaveSubsystem::SaveToSlot(const FString& slotName)
+{
+	const bool ok = WriteSlot(slotName);
+	if (ok)
+	{
+		onGameSaved.Broadcast(slotName);
+	}
+	return ok;
+}
+
+void UGolfSaveSubsystem::SetCurrentSlot(const FString& slotName)
+{
+	currentSlot = slotName;
+	if (profile && !slotName.IsEmpty() && profile->lastSlot != slotName)
+	{
+		profile->lastSlot = slotName;
+		UGameplayStatics::SaveGameToSlot(profile, profileName, 0);
+	}
+}
+
+void UGolfSaveSubsystem::MoveOldAutosave()
+{
+	// Versions before the slots kept one autosave for everybody. It gets the first empty slot, once.
+	if (!profile || profile->hasMovedAutosave)
+	{
+		return;
+	}
+	if (USaveGame* old = UGameplayStatics::DoesSaveGameExist(autoSlotName, 0) ? UGameplayStatics::LoadGameFromSlot(autoSlotName, 0) : nullptr)
+	{
+		const FString newest = GetMostRecentSlot();
+		const FString* empty = nullptr;
+		const TArray<FString> names = GetSlotNames();
+		for (const FString& slotName : names)
+		{
+			empty = !empty && !UGameplayStatics::DoesSaveGameExist(slotName, 0) ? &slotName : empty;
+		}
+		if (!empty || !UGameplayStatics::SaveGameToSlot(old, *empty, 0))
+		{
+			return;   // every slot is taken: try again once the player has made room
+		}
+		const UGolfSaveGame* oldGame = Cast<UGolfSaveGame>(old);
+		if (oldGame && (newest.IsEmpty() || oldGame->savedAt > GetSlotInfo(newest).savedAt))
+		{
+			profile->lastSlot = *empty;
+		}
+		UE_LOG(LogGolfSave, Display, TEXT("The old autosave is now %s"), **empty);
+	}
+	profile->hasMovedAutosave = true;
+	UGameplayStatics::SaveGameToSlot(profile, profileName, 0);
+}
+
+bool UGolfSaveSubsystem::CanRestartDay() const
+{
+	return !currentSlot.IsEmpty() && UGameplayStatics::DoesSaveGameExist(currentSlot + morningSuffix, 0);
+}
+
+void UGolfSaveSubsystem::SetPendingRestartDay()
+{
+	pendingLoadSlot = CanRestartDay() ? currentSlot + morningSuffix : FString();
+}
+
+bool UGolfSaveSubsystem::WriteSlot(const FString& slotName)
 {
 	UGameInstance* gameInstance = GetGameInstance();
 	if (!gameInstance)
@@ -126,10 +205,6 @@ bool UGolfSaveSubsystem::SaveToSlot(const FString& slotName)
 	const bool ok = UGameplayStatics::SaveGameToSlot(save, slotName, 0);
 	UE_LOG(LogGolfSave, Display, TEXT("Save '%s': %s (day %d, cash %d)"),
 		*slotName, ok ? TEXT("ok") : TEXT("FAILED"), save->currentDay, save->playerCash);
-	if (ok)
-	{
-		onGameSaved.Broadcast(slotName);
-	}
 	return ok;
 }
 
@@ -210,7 +285,14 @@ bool UGolfSaveSubsystem::LoadFromSlot(const FString& slotName)
 	}
 
 	UE_LOG(LogGolfSave, Display, TEXT("Loaded '%s' (day %d, cash %d)"), *slotName, save->currentDay, save->playerCash);
+	FString base = slotName;
+	const bool isMorning = base.RemoveFromEnd(morningSuffix);
+	SetCurrentSlot(GetSlotNames().Contains(base) ? base : FString());
 	onGameLoaded.Broadcast();
+	if (isMorning && !currentSlot.IsEmpty())
+	{
+		UGameplayStatics::SaveGameToSlot(save, currentSlot, 0);   // the rest of that day never happened
+	}
 	return true;
 }
 
@@ -221,29 +303,49 @@ bool UGolfSaveSubsystem::DoesSaveExist(const FString& slotName) const
 
 bool UGolfSaveSubsystem::DeleteSave(const FString& slotName)
 {
+	UGameplayStatics::DeleteGameInSlot(slotName + morningSuffix, 0);
+	if (profile && profile->lastSlot == slotName)
+	{
+		profile->lastSlot.Reset();
+		UGameplayStatics::SaveGameToSlot(profile, profileName, 0);
+	}
 	return UGameplayStatics::DeleteGameInSlot(slotName, 0);
 }
 
 bool UGolfSaveSubsystem::GetSaveInfo(const FString& slotName, int32& day, int32& cash, FString& savedAtLocal) const
 {
-	if (!UGameplayStatics::DoesSaveGameExist(slotName, 0))
+	const FGolfSlotInfo info = GetSlotInfo(slotName);
+	day = info.day;
+	cash = info.cash;
+	savedAtLocal = info.GetWhen();
+	return info.isUsed;
+}
+
+FString FGolfSlotInfo::GetWhen() const
+{
+	static const TCHAR* const months[] = { TEXT("January"), TEXT("February"), TEXT("March"), TEXT("April"), TEXT("May"), TEXT("June"),
+		TEXT("July"), TEXT("August"), TEXT("September"), TEXT("October"), TEXT("November"), TEXT("December") };
+	return FString::Printf(TEXT("%s %d at %d:%02d %s"), months[savedAt.GetMonth() - 1], savedAt.GetDay(), savedAt.GetHour12(), savedAt.GetMinute(), savedAt.IsMorning() ? TEXT("AM") : TEXT("PM"));
+}
+
+FGolfSlotInfo UGolfSaveSubsystem::GetSlotInfo(const FString& slotName) const
+{
+	FGolfSlotInfo info;
+	const UGolfSaveGame* save = UGameplayStatics::DoesSaveGameExist(slotName, 0) ? Cast<UGolfSaveGame>(UGameplayStatics::LoadGameFromSlot(slotName, 0)) : nullptr;
+	if (save)
 	{
-		return false;
+		info.isUsed = true;
+		info.clubName = save->clubName;
+		info.day = save->currentDay;
+		info.cash = save->playerCash;
+		info.savedAt = save->savedAt;
 	}
-	const UGolfSaveGame* save = Cast<UGolfSaveGame>(UGameplayStatics::LoadGameFromSlot(slotName, 0));
-	if (!save)
-	{
-		return false;
-	}
-	day = save->currentDay;
-	cash = save->playerCash;
-	savedAtLocal = save->savedAt.ToString(TEXT("%Y-%m-%d %H:%M"));
-	return true;
+	return info;
 }
 
 TArray<FString> UGolfSaveSubsystem::GetSlotNames() const
 {
-	return { TEXT("Auto"), TEXT("Slot1"), TEXT("Slot2"), TEXT("Slot3") };
+	return { TEXT("Slot1"), TEXT("Slot2"), TEXT("Slot3") };
 }
 
 FText UGolfSaveSubsystem::GetSlotLabel(const FString& slotName) const
@@ -260,6 +362,26 @@ FText UGolfSaveSubsystem::GetSlotLabel(const FString& slotName) const
 }
 
 void UGolfSaveSubsystem::StartNewGame()
+{
+	FString empty;
+	for (const FString& slotName : GetSlotNames())
+	{
+		empty = empty.IsEmpty() && !UGameplayStatics::DoesSaveGameExist(slotName, 0) ? slotName : empty;
+	}
+	SetCurrentSlot(empty);
+	ResetSystems();
+}
+
+void UGolfSaveSubsystem::StartNewGameInSlot(const FString& slotName)
+{
+	DeleteSave(slotName);
+	SetCurrentSlot(slotName);
+	ResetSystems();
+	SaveCurrent();
+	WriteSlot(slotName + morningSuffix);
+}
+
+void UGolfSaveSubsystem::ResetSystems()
 {
 	pendingLoadSlot.Empty();
 
@@ -335,6 +457,10 @@ bool UGolfSaveSubsystem::LoadPendingSlot()
 
 FString UGolfSaveSubsystem::GetMostRecentSlot() const
 {
+	if (profile && !profile->lastSlot.IsEmpty() && UGameplayStatics::DoesSaveGameExist(profile->lastSlot, 0))
+	{
+		return profile->lastSlot;
+	}
 	FString best;
 	FDateTime bestTime = FDateTime::MinValue();
 	for (const FString& slotName : GetSlotNames())
