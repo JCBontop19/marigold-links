@@ -259,6 +259,15 @@ Made in Unreal with cameras on tracks, about 90 seconds.
 - Left out by choice: leaderboard, hitting nets, club wash, rain shelter, fairway bell
 - [ ] Trailer, fourth cut, once all of this is in
 
+## New people, mowers and trailer fixes (asked for Dec 30)
+
+- [x] New mowers, hands, rake, net, grabber and cart trailer in the game
+- [x] Cart no longer sinks into the path while driving
+- [x] Workers push a real mower: it stays on the grass and the wheels turn
+- [x] Realistic people designed: six golfers, course manager, groundskeeper (pictures only)
+- [ ] Put the realistic people in the game (waiting for Jacob's go-ahead)
+- [ ] Reshoot the trailer scenes with people, mowers and the cart, then a new tester build
+
 ## Before release
 
 - [x] No Fab packs left in the project (Dec 26). Pond flowers replaced by our own cattails and irises
