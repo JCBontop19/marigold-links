@@ -1,6 +1,9 @@
 // WeatherSubsystem.cpp
 
 #include "World/WeatherSubsystem.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/SkyLight.h"
 #include "Systems/DayCycleSubsystem.h"
 #include "Systems/GolfAudioSubsystem.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -129,6 +132,38 @@ void UWeatherSubsystem::MoveDrops(float deltaTime, const FVector& eye)
 	drops->BatchUpdateInstancesTransforms(0, now, true, true, true);
 }
 
+void UWeatherSubsystem::BrightenDawn(float hour)
+{
+	const float wanted = hour < 12.0f ? 1.0f - FMath::SmoothStep(5.5f, 6.5f, hour) : 0.0f;
+	if (FMath::Abs(wanted - dawn) < 0.004f)
+	{
+		return;
+	}
+	if (!sky.IsValid() || !lens.IsValid())
+	{
+		for (TActorIterator<ASkyLight> it(GetWorld()); it && !sky.IsValid(); ++it)
+		{
+			sky = it->GetLightComponent();
+			skyByDay = sky.IsValid() ? sky->Intensity : 0.0f;
+		}
+		for (TActorIterator<APostProcessVolume> it(GetWorld()); it && !lens.IsValid(); ++it)
+		{
+			if (it->bUnbound && it->Settings.bOverride_AutoExposureBias)
+			{
+				lens = *it;
+				lensByDay = it->Settings.AutoExposureBias;
+			}
+		}
+		if (!sky.IsValid() || !lens.IsValid())
+		{
+			return;
+		}
+	}
+	dawn = wanted;
+	sky->SetIntensity(skyByDay * (1.0f + 3.5f * dawn));
+	lens->Settings.AutoExposureBias = lensByDay + 0.7f * dawn;
+}
+
 void UWeatherSubsystem::Tick(float deltaTime)
 {
 	Super::Tick(deltaTime);
@@ -142,6 +177,7 @@ void UWeatherSubsystem::Tick(float deltaTime)
 	const EWeather weather = GetWeather(dayCycle->GetCurrentDay());
 	const float hour = dayCycle->GetCurrentTimeMinutes() / 60.0f;
 	const float dryHour = GetRainEndHour(dayCycle->GetCurrentDay());
+	BrightenDawn(hour);
 	const bool isRaining = weather == EWeather::Rain && hour < dryHour;
 	rain = FMath::FInterpConstantTo(rain, isRaining ? 1.0f : 0.0f, deltaTime, 0.15f);
 	rainbow = FMath::FInterpConstantTo(rainbow, weather == EWeather::Rain && rain < 0.4f && hour >= dryHour && hour < FMath::Min(dryHour + 2.0f, 18.5f) ? 1.0f : 0.0f, deltaTime, 0.08f);

@@ -149,6 +149,9 @@ public:
 	// Takes a placed piece in hand. Free to put down, and Q puts it back where it was.
 	void PickUp(int32 id);
 
+	// Before a save: what is being moved goes back to where it stood.
+	void PutBackHeld();
+
 	bool IsPlacing() const { return heldItem >= 0; }
 	FText GetHudPrompt() const;
 

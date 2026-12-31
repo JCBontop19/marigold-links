@@ -280,6 +280,22 @@ void UClubhouseDecorSubsystem::PickUp(const FPlacedItem& piece)
 		movedFrom = taken;
 		heldTurns = taken.quarterTurns;
 		SetHeld(taken.itemData, true);
+		skipPress = true;   // the press that picked it up must not put it straight down
+	}
+}
+
+void UClubhouseDecorSubsystem::PutBackHeld()
+{
+	if (!isMoving || !heldItem)
+	{
+		return;
+	}
+	const FPlacedItem from = movedFrom;
+	StopHolding();
+	isMoving = false;
+	if (UClubhouseSystem* clubhouse = GetClubhouse())
+	{
+		clubhouse->PlaceItem(from.itemData, from.roomID, from.gridPosition, from.quarterTurns, true);
 	}
 }
 
@@ -448,6 +464,11 @@ void UClubhouseDecorSubsystem::Tick(float deltaTime)
 		{
 			course->AddCash(price);
 		}
+		return;
+	}
+	if (skipPress)
+	{
+		skipPress = false;
 		return;
 	}
 	if (controller->WasInputKeyJustPressed(EKeys::LeftMouseButton) || controller->WasInputKeyJustPressed(EKeys::E))

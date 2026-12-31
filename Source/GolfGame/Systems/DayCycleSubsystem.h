@@ -74,6 +74,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Day Cycle")
 	FOnDayStarted onDayStarted;
 
+	// After everybody else has heard about the new day. The autosave waits for this one.
+	UPROPERTY(BlueprintAssignable, Category = "Day Cycle")
+	FOnDayStarted onMorningReady;
+
 	UPROPERTY(BlueprintAssignable, Category = "Day Cycle")
 	FOnMidnightPenaltyTriggered onMidnightPenaltyTriggered;
 

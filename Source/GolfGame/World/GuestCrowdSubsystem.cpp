@@ -306,7 +306,19 @@ void UGuestCrowdSubsystem::RefreshStaff(bool isWorkday)
 			{
 				if (it->ActorHasTag(posts.FindRef(data->role)))
 				{
-					person = world->SpawnActor<AGuestGolfer>(personClass, it->GetActorTransform(), params);
+					// A second clerk stands next to the first, not inside them.
+					FTransform place = it->GetActorTransform();
+					const FVector beside = place.GetUnitAxis(EAxis::Y) * 105.0;
+					for (const double step : { 0.0, 1.0, -1.0, 2.0, -2.0 })
+					{
+						const FVector spot = it->GetActorLocation() + beside * step;
+						if (!workers.ContainsByPredicate([&spot](const FWorker& worker) { return worker.person.IsValid() && FVector::DistSquared(worker.person->GetActorLocation(), spot) < FMath::Square(60.0); }))
+						{
+							place.SetLocation(spot);
+							break;
+						}
+					}
+					person = world->SpawnActor<AGuestGolfer>(personClass, place, params);
 				}
 			}
 			if (person)

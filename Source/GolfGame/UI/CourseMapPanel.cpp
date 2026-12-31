@@ -162,7 +162,7 @@ void UCourseMapPanel::AddMarkers()
 			// The ones in the barn would only pile up on top of it.
 			if (machine && FVector::DistSquared2D(machine->GetActorLocation(), barn->GetActorLocation()) > FMath::Square(1100.0))
 			{
-				AddMarker(machineIcons[FMath::Clamp(static_cast<int32>(machine->GetMachine()), 0, 5)], machine->GetActorLocation(), 38.0f);
+				AddMarker(machineIcons[FMath::Clamp(static_cast<int32>(machine->GetMachine()), 0, static_cast<int32>(UE_ARRAY_COUNT(machineIcons)) - 1)], machine->GetActorLocation(), 38.0f);
 			}
 		}
 	}

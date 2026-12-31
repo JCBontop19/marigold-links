@@ -40,6 +40,9 @@ public:
 	// Takes a placed piece in hand. Putting it back down is free, and Q returns it to where it was.
 	void PickUp(const FPlacedItem& piece);
 
+	// Before a save: what is being moved goes back to where it stood.
+	void PutBackHeld();
+
 	bool IsArranging() const { return isArranging && !heldItem; }
 	bool IsBusy() const { return isArranging || heldItem != nullptr; }
 
@@ -88,6 +91,7 @@ private:
 	FPlacedItem movedFrom;
 
 	bool isMoving = false;
+	bool skipPress = false;
 	bool isArranging = false;
 	bool canPutDown = false;
 	bool ghostLooksGood = true;

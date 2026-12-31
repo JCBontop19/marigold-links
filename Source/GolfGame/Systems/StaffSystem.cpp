@@ -346,6 +346,29 @@ void UStaffSystem::FinishDay(TArray<FString>& outNews)
 	onRosterChanged.Broadcast();
 }
 
+void UStaffSystem::LeaveUnpaid(int32 cash, TArray<FString>& outNews)
+{
+	const FStaffState* costly = nullptr;
+	for (const FStaffState& state : roster)
+	{
+		costly = state.staffData && (!costly || state.wage > costly->wage) ? &state : costly;
+	}
+	if (cash >= 0 || !costly)
+	{
+		return;
+	}
+	UStaffData* staff = costly->staffData;
+	const FString name = staff->staffName.ToString();
+	if (cash > -debtPatience)
+	{
+		outNews.Add(FString::Printf(TEXT("The club is short on cash. %s may have to look for other work"), *name));
+		return;
+	}
+	FireStaff(staff);
+	RejectApplicant(staff);
+	outNews.Add(FString::Printf(TEXT("The club could not pay %s, who found other work. Hire them back when you can"), *name));
+}
+
 FText UStaffSystem::GetRoleName(EStaffRole role)
 {
 	switch (role)

@@ -1,6 +1,7 @@
 // PhotoMode.cpp
 
 #include "World/PhotoMode.h"
+#include "World/CourseDecor.h"
 #include "World/ClubhouseDecorSubsystem.h"
 #include "World/RideSubsystem.h"
 #include "Systems/GolfAudioSubsystem.h"
@@ -66,7 +67,8 @@ void UPhotoModeSubsystem::Tick(float deltaTime)
 	}
 	const UClubhouseDecorSubsystem* decor = world->GetSubsystem<UClubhouseDecorSubsystem>();
 	const URideSubsystem* ride = world->GetSubsystem<URideSubsystem>();
-	const bool isBusy = (decor && decor->IsBusy()) || (ride && ride->IsRiding());
+	const UCourseDecorSubsystem* garden = world->GetSubsystem<UCourseDecorSubsystem>();   // there C is another color
+	const bool isBusy = (decor && decor->IsBusy()) || (garden && garden->IsPlacing()) || (ride && ride->IsRiding());
 	if (controller->WasInputKeyJustPressed(EKeys::C) && (camera || !isBusy))
 	{
 		Toggle(*controller);

@@ -336,6 +336,8 @@ void UCourseJobsSystem::WriteToSave(UGolfSaveGame& save) const
 
 void UCourseJobsSystem::ReadFromSave(const UGolfSaveGame& save)
 {
+	jobs.Reset();
+	onJobsChanged.Broadcast();   // every game counts its jobs from 1, so the old spots have to go first
 	jobs = save.jobs;
 	freshCups = save.freshCups;
 	striped = save.stripedHoles;

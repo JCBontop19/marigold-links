@@ -155,6 +155,9 @@ void UCourseDecorSystem::WriteToSave(UGolfSaveGame& save) const
 
 void UCourseDecorSystem::ReadFromSave(const UGolfSaveGame& save)
 {
+	// Clears what stands on the course first: every game counts its pieces from 1.
+	pieces.Reset();
+	onDecorChanged.Broadcast();
 	pieces = save.courseDecor;
 	pieces.RemoveAll([](const FCourseDecor& piece) { return piece.item < 0 || piece.item >= itemCount; });
 	nextId = 1;
@@ -357,6 +360,14 @@ void UCourseDecorSubsystem::Stop(bool putBack)
 	}
 	heldItem = -1;
 	isMoving = false;
+}
+
+void UCourseDecorSubsystem::PutBackHeld()
+{
+	if (isMoving)
+	{
+		Stop(true);
+	}
 }
 
 FText UCourseDecorSubsystem::GetProblem(const FVector& location, const FVector& normal, const AActor* ground, int32 item) const

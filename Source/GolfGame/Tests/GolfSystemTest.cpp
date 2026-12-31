@@ -697,6 +697,31 @@ void AGolfSystemTest::RunSaveAndControlTests()
 	ExpectTrue(TEXT("Playing from the editor is in no slot"), saves->GetCurrentSlot().IsEmpty());
 	ExpectTrue(TEXT("So there is no morning to go back to"), !saves->CanRestartDay());
 
+	// Debt: a little is forgiven, more sends the most expensive home.
+	{
+		UStaffSystem* crew = GetGI(GetWorld())->GetSubsystem<UStaffSystem>();
+		const TArray<FStaffState> rosterBefore = crew->roster;
+		const TArray<TObjectPtr<UStaffData>> rejectedBefore = crew->rejectedApplicants;
+		crew->roster.Reset();
+		for (const int32 wage : { 40, 90, 60 })
+		{
+			UStaffData* worker = NewObject<UStaffData>(this);
+			worker->staffName = FText::AsNumber(wage);
+			FStaffState& state = crew->roster.AddDefaulted_GetRef();
+			state.staffData = worker;
+			state.wage = wage;
+		}
+		TArray<FString> news;
+		crew->LeaveUnpaid(10, news);
+		ExpectInt(TEXT("Nobody leaves a club with money"), 3, crew->roster.Num() + news.Num());
+		crew->LeaveUnpaid(-100, news);
+		ExpectInt(TEXT("A little debt is only a warning"), 4, crew->roster.Num() + news.Num());
+		crew->LeaveUnpaid(-900, news);
+		ExpectTrue(TEXT("The most expensive leaves"), crew->roster.Num() == 2 && !crew->roster.ContainsByPredicate([](const FStaffState& state) { return state.wage == 90; }));
+		crew->roster = rosterBefore;
+		crew->rejectedApplicants = rejectedBefore;
+	}
+
 	// People: the same number is always the same person, and the manager comes back out of a save.
 	UPeopleSystem* people = GetGI(GetWorld())->GetSubsystem<UPeopleSystem>();
 	bool isSame = true;

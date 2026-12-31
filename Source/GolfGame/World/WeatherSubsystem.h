@@ -54,6 +54,14 @@ private:
 	void Build();
 	void MoveDrops(float deltaTime, const FVector& eye);
 
+	// Before sunrise the ground was too black to mow. More light from the sky, gone by half past six.
+	void BrightenDawn(float hour);
+	TWeakObjectPtr<class USkyLightComponent> sky;
+	TWeakObjectPtr<class APostProcessVolume> lens;
+	float skyByDay = 0.0f;
+	float lensByDay = 0.0f;
+	float dawn = -1.0f;
+
 	UPROPERTY()
 	TObjectPtr<AActor> holder;
 

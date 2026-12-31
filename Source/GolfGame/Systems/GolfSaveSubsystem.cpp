@@ -15,6 +15,7 @@
 #include "Systems/ExtrasSystem.h"
 #include "Systems/PeopleSystem.h"
 #include "Systems/CourseCoverageSubsystem.h"
+#include "World/ClubhouseDecorSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -50,7 +51,7 @@ void UGolfSaveSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		if (UDayCycleSubsystem* dayCycle = gameInstance->GetSubsystem<UDayCycleSubsystem>())
 		{
-			dayCycle->onDayStarted.AddDynamic(this, &UGolfSaveSubsystem::HandleDayStarted);
+			dayCycle->onMorningReady.AddDynamic(this, &UGolfSaveSubsystem::HandleDayStarted);   // once the grass has grown back
 		}
 	}
 }
@@ -75,6 +76,19 @@ bool UGolfSaveSubsystem::SaveCurrent()
 bool UGolfSaveSubsystem::SaveToSlot(const FString& slotName)
 {
 	const bool ok = WriteSlot(slotName);
+	if (ok && slotName != currentSlot && GetSlotNames().Contains(slotName))
+	{
+		// A copy needs this game's morning too, or Restart Day there would bring back whatever was in the slot before.
+		USaveGame* morning = CanRestartDay() ? UGameplayStatics::LoadGameFromSlot(currentSlot + morningSuffix, 0) : nullptr;
+		if (morning)
+		{
+			UGameplayStatics::SaveGameToSlot(morning, slotName + morningSuffix, 0);
+		}
+		else
+		{
+			UGameplayStatics::DeleteGameInSlot(slotName + morningSuffix, 0);
+		}
+	}
 	if (ok)
 	{
 		onGameSaved.Broadcast(slotName);
@@ -151,6 +165,19 @@ bool UGolfSaveSubsystem::WriteSlot(const FString& slotName)
 	{
 		UE_LOG(LogGolfSave, Error, TEXT("Save failed: a system is missing"));
 		return false;
+	}
+
+	// Something carried to another spot is in nobody's list while it is in hand. Put it back first, or it is gone.
+	if (const UWorld* world = gameInstance->GetWorld())
+	{
+		if (UCourseDecorSubsystem* garden = world->GetSubsystem<UCourseDecorSubsystem>())
+		{
+			garden->PutBackHeld();
+		}
+		if (UClubhouseDecorSubsystem* furniture = world->GetSubsystem<UClubhouseDecorSubsystem>())
+		{
+			furniture->PutBackHeld();
+		}
 	}
 
 	UGolfSaveGame* save = Cast<UGolfSaveGame>(UGameplayStatics::CreateSaveGameObject(UGolfSaveGame::StaticClass()));
@@ -424,10 +451,6 @@ void UGolfSaveSubsystem::ResetSystems()
 	{
 		garden->ResetToNewGame();
 	}
-	if (UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>())
-	{
-		goals->ResetToNewGame();
-	}
 	if (UMachineSystem* machines = gameInstance->GetSubsystem<UMachineSystem>())
 	{
 		machines->ResetToNewGame();
@@ -451,6 +474,11 @@ void UGolfSaveSubsystem::ResetSystems()
 	if (UCourseDecorSystem* decor = gameInstance->GetSubsystem<UCourseDecorSystem>())
 	{
 		decor->ResetToNewGame();
+	}
+	// Last: the first goals are set from what the course has, and that has to be the new one.
+	if (UGoalSystem* goals = gameInstance->GetSubsystem<UGoalSystem>())
+	{
+		goals->ResetToNewGame();
 	}
 	if (UWorld* world = gameInstance->GetWorld())
 	{

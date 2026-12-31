@@ -92,6 +92,11 @@ public:
 	// After pay: mood, learning, new raise requests. Fills in lines for the report.
 	void FinishDay(TArray<FString>& outNews);
 
+	// The club ended the day in debt. A little is forgiven with a warning. Past that, whoever costs the most
+	// finds other work, so a bad week can never grow into a hole nobody climbs out of. They can be hired back.
+	void LeaveUnpaid(int32 cash, TArray<FString>& outNews);
+	static constexpr int32 debtPatience = 250;
+
 	static FText GetRoleName(EStaffRole role);
 
 	UFUNCTION(BlueprintCallable, Category = "Staff")

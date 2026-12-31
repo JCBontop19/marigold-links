@@ -67,7 +67,7 @@ struct FHudMotion
 	FTSTicker::FDelegateHandle ticker;
 	float banner = -1.0f;    // seconds since the banner appeared, below 0 = not showing
 	float cashPop = -1.0f;   // same for the "+$50" that floats up beside the cash
-	FString restored;        // waits for the closing banner to finish
+	TArray<FString> restored;   // wait for the closing banner to finish
 	int32 lastCash = 0;
 	int32 lastMask = -1;
 	int32 isDay = -1;
@@ -313,9 +313,9 @@ static bool TickHud(TWeakObjectPtr<UUserWidget> weakHud, float deltaTime)
 			motion.banner = -1.0f;
 			FString title;
 			FString subtitle;
-			if (motion.restored.Split(TEXT("|"), &title, &subtitle))
+			if (motion.restored.Num() > 0 && motion.restored[0].Split(TEXT("|"), &title, &subtitle))
 			{
-				motion.restored.Reset();
+				motion.restored.RemoveAt(0);   // two holes in one day get a banner each
 				ShowBanner(hud, title, subtitle);
 			}
 		}
@@ -586,7 +586,7 @@ void UGolfHudWidget::HandleHoleRestored(int32 holeNumber)
 	{
 		return;
 	}
-	motion.restored = FString::Printf(TEXT("Hole %d is restored!|%s is back to its best"), holeNumber, *course->GetHoleName(holeNumber));
+	motion.restored.Add(FString::Printf(TEXT("Hole %d is restored!|%s is back to its best"), holeNumber, *course->GetHoleName(holeNumber)));
 }
 
 void UGolfHudWidget::HandleDayEnded()

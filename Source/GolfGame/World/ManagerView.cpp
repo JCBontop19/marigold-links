@@ -144,7 +144,11 @@ UMaterialInterface* AManagerView::GetPortrait(UWorld* world, const FString& staf
 		photographer->Hang();
 		photographer->idle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Models/People/AN_Idle.AN_Idle"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	}
-	photographer->waiting.Add(staffName);
+	if (photographer->waiting.Num() > 0 && photographer->waiting[0] == staffName)
+	{
+		photographer->posing = 0.0f;   // again, in the new uniform
+	}
+	photographer->waiting.AddUnique(staffName);
 	return print;
 }
 

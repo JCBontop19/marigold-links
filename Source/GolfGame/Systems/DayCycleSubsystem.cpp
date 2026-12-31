@@ -189,6 +189,7 @@ void UDayCycleSubsystem::RunCloseProcessing()
 	const int32 net = revenue + clubhouseIncome + serviceIncome + report.memberDues + report.rangeIncome + report.cartIncome + report.snackIncome + report.restoredBonus + report.tournamentPrize
 		- wages - report.runningCosts + goalBonus;
 	course->AddCash(net);
+	staff->LeaveUnpaid(course->GetPlayerCash(), report.news);
 	report.revenue = revenue;
 	report.wages = wages;
 	report.net = net;
@@ -268,6 +269,7 @@ bool UDayCycleSubsystem::CloseOutDay()
 		machines->PutAllInBarn();   // before the event, because the autosave listens to it
 	}
 	onDayStarted.Broadcast(currentDay);
+	onMorningReady.Broadcast(currentDay);
 	return true;
 }
 

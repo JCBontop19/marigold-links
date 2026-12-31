@@ -163,6 +163,8 @@ void UGuestSystem::ProcessNight()
 	else if (!course->TrySpendCash(-income))
 	{
 		litHoles.Reset();   // nobody pays the bill, so the lights go off
+		nightNote = TEXT("The night lights went off. There was no money to pay for them");
+		return;
 	}
 	nightNote = FString::Printf(TEXT("Night golf: %d %s, %s$%d after the lights"), golfers, golfers == 1 ? TEXT("golfer") : TEXT("golfers"), income < 0 ? TEXT("-") : TEXT(""), FMath::Abs(income));
 }

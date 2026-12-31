@@ -53,7 +53,7 @@ public:
 
 	// All nine holes restored and four and a half stars. True once, until TakeEnding is called.
 	bool IsEndingReady() const { return isEndingReady; }
-	void TakeEnding() { isEndingReady = false; }
+	void TakeEnding() { isEndingReady = false; hasSeenEnding = true; }
 
 	// "Rake or clean 2 hazards (1/2)"
 	UFUNCTION(BlueprintPure, Category = "Goals")

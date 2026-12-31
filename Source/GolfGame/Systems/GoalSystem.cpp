@@ -383,8 +383,7 @@ int32 UGoalSystem::EvaluateLongGoals(const FGuestDayResult& result)
 	}
 	if (!hasSeenEnding && course && guests && course->GetRestoredCount() >= course->GetRevenueHoleCount() && guests->GetHalfStars() >= 9)
 	{
-		hasSeenEnding = true;
-		isEndingReady = true;
+		isEndingReady = true;   // seen once it is on the screen
 	}
 	return cash;
 }

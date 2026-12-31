@@ -248,7 +248,7 @@ bool AClubCart::IsBlocked() const
 	}
 	for (TActorIterator<AClubCart> it(GetWorld()); it; ++it)
 	{
-		if (*it != this && isAhead(it->GetActorLocation(), reach + 260.0, 190.0) && FVector::DotProduct(it->GetActorForwardVector(), forward) > -0.2)
+		if (*it != this && !it->isWaiting && isAhead(it->GetActorLocation(), reach + 260.0, 190.0) && FVector::DotProduct(it->GetActorForwardVector(), forward) > -0.2)
 		{
 			return true;
 		}
@@ -340,7 +340,7 @@ void AClubCart::Tick(float deltaTime)
 		float target = stopAt.IsValidIndex(nextStop) ? stopAt[nextStop] : total;
 		if (isLoop && !stopAt.IsValidIndex(nextStop))
 		{
-			target = total + (stopAt.Num() > 0 ? stopAt[0] : 0.0f);
+			target = total + (stopAt.Num() > 0 ? FMath::Max(stopAt[0], 100.0f) : 1.0e6f);   // round and round, never "arrived"
 		}
 		const float left = target - along;
 		if (left < 12.0f)

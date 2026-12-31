@@ -134,6 +134,10 @@ public:
 	void Leave(int32 number);
 	const TArray<FKnownGuest>& GetKnownGuests() const { return known; }
 
+	// How many golfers may come back another day.
+	UFUNCTION(BlueprintPure, Category = "People")
+	int32 GetKnownCount() const { return known.Num(); }
+
 	// --- Getting dressed ---
 	// Puts the whole look on the mesh. Tools and bag are hidden: whoever owns the person shows those.
 	static void Dress(USkeletalMeshComponent& mesh, const FPersonLook& look, bool hasClipboard = false, bool hasGlove = true);
