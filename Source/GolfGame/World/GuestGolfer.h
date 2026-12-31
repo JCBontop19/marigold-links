@@ -8,6 +8,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "World/MachineModel.h"
 #include "GuestGolfer.generated.h"
 
 class AGolferPath;
@@ -66,7 +67,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Golfer")
 	TObjectPtr<USkeletalMeshComponent> person;
 
-	// The bag on the ground while they play, or the mower they push.
+	// The bag on the ground while they play.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Golfer")
 	TObjectPtr<UStaticMeshComponent> gear;
 
@@ -96,6 +97,7 @@ private:
 	bool WalkTo(const FVector& target, float deltaTime);   // true once there
 	void TakeSeat();
 	void TickWork(float deltaTime);
+	void PlaceMower(float deltaTime);   // on its own wheels, with the handle in their hands
 	void TickPractice(float deltaTime);
 
 	// One shot from address to finish. True once it is over.
@@ -140,6 +142,11 @@ private:
 	bool isHurrying = false;
 	bool isWorker = false;
 	bool isPushing = false;   // with a mower instead of a rake
+	TArray<FMachinePart> mowerParts;
+	UPROPERTY()
+	TObjectPtr<USceneComponent> mowerRoot;
+	float mowerPitch = 0.0f;
+	float mowerRoll = 0.0f;
 	float walkDirection = 1.0f;
 	float workTime = 0.0f;
 

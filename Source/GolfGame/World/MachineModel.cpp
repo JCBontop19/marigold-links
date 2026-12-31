@@ -285,5 +285,20 @@ float MachineModel::StandOnGround(const UWorld& world, EGolfMachine machine, con
 	outPitch = FMath::Clamp(static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(front - back, reachX * 2.0))), -28.0f, 28.0f);
 	outRoll = FMath::Clamp(static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(left - right, reachY * 2.0))), -22.0f, 22.0f);
 	// The origin is ahead of the middle, so it rides up or down with the pitch.
-	return static_cast<float>((front + back) * 0.5 - center.X * FMath::Tan(FMath::DegreesToRadians(static_cast<double>(outPitch))));
+	const double slopeX = FMath::Tan(FMath::DegreesToRadians(static_cast<double>(outPitch)));
+	const double slopeY = -FMath::Tan(FMath::DegreesToRadians(static_cast<double>(outRoll)));
+	const double origin = (front + back) * 0.5 - center.X * slopeX;
+
+	// Over a crest or on a cambered path one wheel can end up in the ground: lift until none is.
+	double lift = 0.0;
+	for (const FPartSpec& spec : partSpecs)
+	{
+		if (spec.machine != machine || spec.kind != EMachinePart::Wheel)
+		{
+			continue;
+		}
+		const double plane = origin + spec.offset.X * slopeX + (spec.offset.Y - center.Y) * slopeY;
+		lift = FMath::Max(lift, heightAt(spec.offset.X, spec.offset.Y) - plane);
+	}
+	return static_cast<float>(origin + FMath::Min(lift, 14.0));
 }

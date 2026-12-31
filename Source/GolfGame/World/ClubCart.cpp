@@ -304,10 +304,12 @@ void AClubCart::Settle(float deltaTime)
 		const float originHeight = MachineModel::StandOnGround(*GetWorld(), machine, origin, yaw, ignored, wantedPitch, wantedRoll);
 		wantedHeight = originHeight - static_cast<float>(modelOffset.X) * FMath::Tan(FMath::DegreesToRadians(wantedPitch));
 	}
+	// Up close the wheels stay on the path. Easing slowly would leave them behind on every slope, in the ground.
 	const float ease = hasSettled ? deltaTime : 100.0f;
-	height = FMath::FInterpTo(height, wantedHeight, ease, 12.0f);
-	pitch = FMath::FInterpTo(pitch, wantedPitch, ease, 7.0f);
-	roll = FMath::FInterpTo(roll, wantedRoll, ease, 7.0f);
+	const float grip = groundTimer <= 0.0f ? 45.0f : 12.0f;
+	height = FMath::Max(FMath::FInterpTo(height, wantedHeight, ease, grip), groundTimer <= 0.0f ? wantedHeight - 0.5f : -UE_BIG_NUMBER);
+	pitch = FMath::FInterpTo(pitch, wantedPitch, ease, grip * 0.6f);
+	roll = FMath::FInterpTo(roll, wantedRoll, ease, grip * 0.6f);
 	hasSettled = true;
 	const float turned = deltaTime > 0.0f ? FRotator::NormalizeAxis(yaw - static_cast<float>(GetActorRotation().Yaw)) / deltaTime : 0.0f;
 	steering = FMath::FInterpTo(steering, FMath::Clamp(turned / 45.0f, -1.0f, 1.0f), deltaTime, 5.0f);

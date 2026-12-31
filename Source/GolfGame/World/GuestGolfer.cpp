@@ -38,6 +38,7 @@ namespace
 	// Order of the colors in M_Person.
 	namespace Part { enum { Skin, Shirt, Stripe, Pants, Cap, Hair, Shoes, Glove }; }
 
+	constexpr double mowerHandsCm = 50.0;   // how far in front of them the Push animation holds the handle
 	FLinearColor Paint(const TCHAR* hex) { return FLinearColor::FromSRGBColor(FColor::FromHex(hex)); }
 }
 
@@ -263,8 +264,10 @@ void AGuestGolfer::PlaceOnPath(float deltaTime)
 	const FVector side(-direction.Y, direction.X, 0.0f);
 	FVector location = spline->GetLocationAtDistanceAlongSpline(distance, ESplineCoordinateSpace::World) + side * sideOffset;
 
+	// In view the feet have to stay on the grass, up hill and down, so the ground is checked every frame.
+	const bool isInView = IsNearPlayer(6000.0f) || (person && person->WasRecentlyRendered(0.2f));
 	groundTimer -= deltaTime;
-	if (groundTimer <= 0.0f)
+	if (groundTimer <= 0.0f || isInView)
 	{
 		groundTimer = 0.15f;
 		float z = 0.0f;
@@ -278,7 +281,7 @@ void AGuestGolfer::PlaceOnPath(float deltaTime)
 			}
 		}
 	}
-	smoothZ = FMath::FInterpTo(smoothZ, groundZ, deltaTime, 10.0f);
+	smoothZ = FMath::FInterpTo(smoothZ, groundZ, deltaTime, isInView ? 45.0f : 10.0f);
 	location.Z = hasGround ? smoothZ : location.Z;
 
 	// Side-on to the target while playing a shot, like a real stance.
@@ -306,12 +309,67 @@ void AGuestGolfer::StartWork(AGolferPath* inPath, const FString& staffName, bool
 	Hold(hasMower ? NAME_None : FName(TEXT("Rake")), false);
 	if (isPushing)
 	{
-		// The mower's origin is at the shoulders of whoever pushes it.
-		gear->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Models/Jobs/SM_StaffMower.SM_StaffMower"), nullptr, LOAD_NoWarn | LOAD_Quiet));
-		gear->SetRelativeLocation(FVector(17.0, 0.0, 128.0));
-		gear->SetVisibility(true);
+		// The same walk-behind the player can buy, standing on its own wheels.
+		SetActorScale3D(FVector::OneVector);   // everybody has to reach the handle
+		mowerRoot = NewObject<USceneComponent>(this);
+		mowerRoot->SetMobility(EComponentMobility::Movable);
+		mowerRoot->SetupAttachment(GetRootComponent());
+		mowerRoot->SetUsingAbsoluteLocation(true);
+		mowerRoot->SetUsingAbsoluteRotation(true);
+		mowerRoot->RegisterComponent();
+		MachineModel::Build(*this, *mowerRoot, EGolfMachine::WalkBehind, false, mowerParts);
 	}
 	PlaceOnPath(0.0f);
+	PlaceMower(0.0f);
+}
+
+void AGuestGolfer::PlaceMower(float deltaTime)
+{
+	if (!mowerRoot)
+	{
+		return;
+	}
+	const float yaw = static_cast<float>(GetActorRotation().Yaw);
+	const FVector ahead = FRotator(0.0f, yaw, 0.0f).Vector();
+	const FVector handle(-86.0, 0.0, 97.0);   // on the mower
+	const FVector hands = GetActorLocation() + ahead * mowerHandsCm;
+	const auto spotAhead = [&](double reach) { return hands + ahead * reach; };
+
+	// Only as far as the player can see it does every frame matter.
+	const FVector before = mowerRoot->GetComponentLocation();
+	if (deltaTime <= 0.0f || IsNearPlayer(6000.0f) || !hasGround || person->WasRecentlyRendered(0.2f))
+	{
+		TArray<const AActor*> ignored;
+		ignored.Add(this);
+		float pitch = 0.0f;
+		float roll = 0.0f;
+		FVector place = spotAhead(-handle.X);
+		place.Z = MachineModel::StandOnGround(*GetWorld(), EGolfMachine::WalkBehind, FVector(place.X, place.Y, GetActorLocation().Z), yaw, ignored, pitch, roll);
+		mowerPitch = deltaTime > 0.0f ? FMath::FInterpTo(mowerPitch, pitch, deltaTime, 35.0f) : pitch;
+		mowerRoll = deltaTime > 0.0f ? FMath::FInterpTo(mowerRoll, roll, deltaTime, 35.0f) : roll;
+		// Tipping the mower moves the handle: slide it along so the grip stays in their hands.
+		const FRotator tip(mowerPitch, yaw, mowerRoll);
+		const FVector grip = tip.RotateVector(handle);
+		const double slip = FVector::DotProduct(FVector(hands.X, hands.Y, 0.0) - FVector(place.X + grip.X, place.Y + grip.Y, 0.0), ahead);
+		place += ahead * slip;
+		place.Z = MachineModel::StandOnGround(*GetWorld(), EGolfMachine::WalkBehind, FVector(place.X, place.Y, place.Z), yaw, ignored, pitch, roll);
+		mowerRoot->SetWorldLocationAndRotation(place, tip);
+	}
+	else
+	{
+		mowerRoot->SetWorldLocation(spotAhead(-handle.X));
+	}
+
+	const float rolled = deltaTime > 0.0f ? static_cast<float>(FVector::DotProduct(mowerRoot->GetComponentLocation() - before, ahead)) : 0.0f;
+	for (FMachinePart& part : mowerParts)
+	{
+		UStaticMeshComponent* mesh = part.mesh.Get();
+		if (mesh && part.kind == EMachinePart::Wheel && part.radius > 0.0f && FMath::Abs(rolled) < 100.0f)
+		{
+			part.angle = FMath::Fmod(part.angle + FMath::RadiansToDegrees(rolled / part.radius), 360.0f);
+			mesh->SetRelativeRotation(FQuat(FVector::YAxisVector, FMath::DegreesToRadians(part.angle)));
+		}
+	}
 }
 
 void AGuestGolfer::StartPost(const FString& staffName)
@@ -572,6 +630,7 @@ void AGuestGolfer::TickWork(float deltaTime)
 		}
 	}
 	PlaceOnPath(deltaTime);
+	PlaceMower(deltaTime);
 
 	Play(isPushing ? EMove::Push : isWorking ? EMove::Rake : EMove::Carry, 0.4f);
 	walkRate = isPushing ? (isWorking ? 0.0f : walkSpeedCm * 0.8f / pushCmPerSecond) : isWorking ? 1.0f : walkSpeedCm * 0.8f / walkCmPerSecond;
