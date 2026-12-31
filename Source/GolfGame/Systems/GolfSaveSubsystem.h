@@ -103,6 +103,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Save")
 	bool SaveCurrent();
 
+	// A new game, once the player has picked who they are: this morning is what Restart Day goes back to.
+	void SaveFirstMorning();
+
 	UFUNCTION(BlueprintPure, Category = "Save")
 	bool CanRestartDay() const;
 

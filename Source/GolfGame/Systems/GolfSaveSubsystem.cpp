@@ -13,6 +13,7 @@
 #include "Systems/GoalSystem.h"
 #include "Systems/MachineSystem.h"
 #include "Systems/ExtrasSystem.h"
+#include "Systems/PeopleSystem.h"
 #include "Systems/CourseCoverageSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -190,6 +191,10 @@ bool UGolfSaveSubsystem::WriteSlot(const FString& slotName)
 	{
 		extras->WriteToSave(*save);
 	}
+	if (const UPeopleSystem* people = gameInstance->GetSubsystem<UPeopleSystem>())
+	{
+		people->WriteToSave(*save);
+	}
 	if (const UCourseDecorSystem* decor = gameInstance->GetSubsystem<UCourseDecorSystem>())
 	{
 		decor->WriteToSave(*save);
@@ -271,6 +276,10 @@ bool UGolfSaveSubsystem::LoadFromSlot(const FString& slotName)
 	if (UExtrasSystem* extras = gameInstance->GetSubsystem<UExtrasSystem>())
 	{
 		extras->ReadFromSave(*save);
+	}
+	if (UPeopleSystem* people = gameInstance->GetSubsystem<UPeopleSystem>())
+	{
+		people->ReadFromSave(*save);
 	}
 	if (UCourseDecorSystem* decor = gameInstance->GetSubsystem<UCourseDecorSystem>())
 	{
@@ -381,6 +390,15 @@ void UGolfSaveSubsystem::StartNewGameInSlot(const FString& slotName)
 	WriteSlot(slotName + morningSuffix);
 }
 
+void UGolfSaveSubsystem::SaveFirstMorning()
+{
+	SaveCurrent();
+	if (!currentSlot.IsEmpty())
+	{
+		WriteSlot(currentSlot + morningSuffix);
+	}
+}
+
 void UGolfSaveSubsystem::ResetSystems()
 {
 	pendingLoadSlot.Empty();
@@ -425,6 +443,10 @@ void UGolfSaveSubsystem::ResetSystems()
 	if (UExtrasSystem* extras = gameInstance->GetSubsystem<UExtrasSystem>())
 	{
 		extras->ResetToNewGame();
+	}
+	if (UPeopleSystem* people = gameInstance->GetSubsystem<UPeopleSystem>())
+	{
+		people->ResetToNewGame();
 	}
 	if (UCourseDecorSystem* decor = gameInstance->GetSubsystem<UCourseDecorSystem>())
 	{

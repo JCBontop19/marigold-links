@@ -1,8 +1,7 @@
 // GuestGolfer.h
 // One visible person. A guest walks a GolferPath with a bag, stops to swing on the tee, the fairway
 // and the green, then leaves. Staff rake, mow or stand at their post. Others practice on the range.
-// The mesh is /Game/Models/People/SK_Person. Its material takes eight colors (skin, shirt, stripe,
-// pants, cap, hair, shoes, glove) as custom primitive data, so everybody shares one material.
+// UPeopleSystem decides who they are and what they wear, and remembers golfers who come back.
 
 #pragma once
 
@@ -16,6 +15,7 @@ class UAnimSequence;
 class UPersonAnim;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
+struct FPersonLook;
 
 UCLASS(Blueprintable)
 class GOLFGAME_API AGuestGolfer : public AActor
@@ -50,6 +50,9 @@ public:
 	// Drives the snack cart.
 	void StartDriving(AActor* cart, const FVector& inSeat, const FString& staffName);
 
+	// Stands where it was put and does one movement over and over (golf.People, for checking clothes).
+	void StartPosing(const FPersonLook& look, int32 move);
+
 	// Guests only, once a round. Returns what they paid, 0 if they already have something.
 	int32 BuySnack();
 	bool WantsSnack() const { return !isWorker && !hasSnack && swingTime < 0.0f; }
@@ -72,6 +75,7 @@ protected:
 	TObjectPtr<UStaticMeshComponent> gear;
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type reason) override;
 
 private:
 	enum class EMove : uint8 { Swing, Putt, Walk, Idle, Hips, Cheer, Sad, Rake, Carry, Push, Sit, Drive, Count };
@@ -83,10 +87,14 @@ private:
 
 	void PlaceOnPath(float deltaTime);
 
-	// Clothes, skin and hair. The same look number always gives the same person.
-	void Dress(int32 look, bool isStaff);
-	void SetColor(int32 part, const FLinearColor& color);
+	// A stranger or a guest from another day, or somebody who works here.
+	void DressGuest();
+	void DressStaff(const FString& staffName);
+	void Dress(const FPersonLook& look, bool isStaff);
 	void ShowPart(FName slot, bool isShown);
+	class UPeopleSystem* GetPeople() const;
+	int32 guestNumber = 0;   // 0 = works here
+	FString uniformName;     // whose uniform, to change its color later
 
 	// What is in their hands and on their back.
 	void Hold(FName item, bool hasBagOnBack);
@@ -123,7 +131,7 @@ private:
 	float ballSeconds = 1.0f;
 	float ballHeight = 0.0f;
 
-	// One golfer in four is a regular: always the same look, and known by name.
+	// Empty for somebody who has not been here before.
 	FString regularName;
 
 	TWeakObjectPtr<AGolferPath> path;
@@ -157,6 +165,7 @@ private:
 	FName heldItem;
 	bool hasBag = false;
 	bool isPracticing = false;
+	bool isPosing = false;
 
 	ERide ride = ERide::None;
 	bool isDriving = false;

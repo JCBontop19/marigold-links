@@ -1,6 +1,7 @@
 // RideSubsystem.cpp
 
 #include "World/RideSubsystem.h"
+#include "Systems/PeopleSystem.h"
 #include "World/RangeSubsystem.h"
 #include "World/ClubhouseDecorSubsystem.h"
 #include "UI/StaffBoardPanel.h"
@@ -796,7 +797,9 @@ void URideSubsystem::ShowTool(const UObject* worldContext, const TCHAR* tool)
 		ride->toolMesh->SetupAttachment(camera);
 		ride->toolMesh->RegisterComponent();
 	}
+	ride->toolMesh->EmptyOverrideMaterials();
 	ride->toolMesh->SetStaticMesh(mesh);
+	UPeopleSystem::PaintSleeves(ride->toolMesh);
 	ride->toolMesh->SetVisibility(true);
 	ride->toolName = FName(tool);
 	ride->toolTime = 0.0f;

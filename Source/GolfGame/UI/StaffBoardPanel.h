@@ -78,6 +78,12 @@ private:
 	UFUNCTION()
 	void HandleClose();
 
+	// One pot per color, for everybody who works here.
+	void RefreshUniforms();
+
+	UPROPERTY()
+	TObjectPtr<class UHorizontalBox> uniforms;
+
 	UPROPERTY()
 	TObjectPtr<UVerticalBox> list;
 

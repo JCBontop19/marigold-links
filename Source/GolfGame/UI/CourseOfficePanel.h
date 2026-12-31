@@ -31,6 +31,9 @@ private:
 	void HandleNames();
 
 	UFUNCTION()
+	void HandleManager();
+
+	UFUNCTION()
 	void HandleNight();
 
 	UFUNCTION()

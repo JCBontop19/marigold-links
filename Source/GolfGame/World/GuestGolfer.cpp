@@ -6,6 +6,7 @@
 #include "Systems/CourseManager.h"
 #include "Systems/GolfAudioSubsystem.h"
 #include "Systems/GuestSystem.h"
+#include "Systems/PeopleSystem.h"
 #include "UI/ThoughtBubble.h"
 #include "UI/GolfPrefs.h"
 #include "GameFramework/PlayerController.h"
@@ -13,6 +14,7 @@
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Data/GolfData.h"
+#include "Data/GolfSettings.h"
 #include "Engine/GameInstance.h"
 #include "Components/SplineComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -21,6 +23,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
 
 namespace
@@ -35,11 +38,10 @@ namespace
 	constexpr float walkCmPerSecond = 140.6f;
 	constexpr float pushCmPerSecond = 112.5f;
 
-	// Order of the colors in M_Person.
+	// Two of the colors in M_Person, for the bag.
 	namespace Part { enum { Skin, Shirt, Stripe, Pants, Cap, Hair, Shoes, Glove }; }
 
 	constexpr double mowerHandsCm = 50.0;   // how far in front of them the Push animation holds the handle
-	FLinearColor Paint(const TCHAR* hex) { return FLinearColor::FromSRGBColor(FColor::FromHex(hex)); }
 }
 
 AGuestGolfer::AGuestGolfer()
@@ -67,8 +69,6 @@ AGuestGolfer::AGuestGolfer()
 void AGuestGolfer::BeginPlay()
 {
 	Super::BeginPlay();
-	person->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Models/People/SK_Person.SK_Person"), nullptr, LOAD_NoWarn | LOAD_Quiet));
-	person->SetAnimInstanceClass(UPersonAnim::StaticClass());
 	static const TCHAR* names[] = { TEXT("Swing"), TEXT("Putt"), TEXT("Walk"), TEXT("Idle"), TEXT("Hips"), TEXT("Cheer"), TEXT("Sad"), TEXT("Rake"), TEXT("Carry"), TEXT("Push"), TEXT("Sit"), TEXT("Drive") };
 	static_assert(UE_ARRAY_COUNT(names) == static_cast<int32>(EMove::Count));
 	for (const TCHAR* name : names)
@@ -106,18 +106,9 @@ void AGuestGolfer::Stand()
 	}
 }
 
-void AGuestGolfer::SetColor(int32 part, const FLinearColor& color)
-{
-	person->SetCustomPrimitiveDataVector4(part * 4, FVector4(color));
-}
-
 void AGuestGolfer::ShowPart(FName slot, bool isShown)
 {
-	const int32 index = person->GetMaterialIndex(slot);
-	for (int32 lod = 0; index != INDEX_NONE && lod < person->GetNumLODs(); ++lod)
-	{
-		person->ShowMaterialSection(index, index, isShown, lod);
-	}
+	UPeopleSystem::ShowPart(*person, slot, isShown);
 }
 
 void AGuestGolfer::Hold(FName item, bool hasBagOnBack)
@@ -140,34 +131,61 @@ void AGuestGolfer::Hold(FName item, bool hasBagOnBack)
 	}
 }
 
-void AGuestGolfer::Dress(int32 look, bool isStaff)
+UPeopleSystem* AGuestGolfer::GetPeople() const
 {
-	static const TCHAR* skins[] = { TEXT("F0C2A0"), TEXT("D8A27E"), TEXT("B87C55"), TEXT("8F5B3A"), TEXT("6B422B") };
-	static const TCHAR* hairs[] = { TEXT("2A1A12"), TEXT("4A2C18"), TEXT("8A5A2E"), TEXT("C99A55"), TEXT("A8A39A"), TEXT("9C4A22") };
-	// Shirt, stripe and collar, cap.
-	static const TCHAR* outfits[][3] = {
-		{ TEXT("F07F1D"), TEXT("FFF3D6"), TEXT("1D5A3C") }, { TEXT("E23B3B"), TEXT("FFF3D6"), TEXT("F7F1E1") }, { TEXT("2FA3A0"), TEXT("FFE08A"), TEXT("F5A623") },
-		{ TEXT("F7C531"), TEXT("2A5DA8"), TEXT("2A5DA8") }, { TEXT("3F86D9"), TEXT("FFFFFF"), TEXT("FFFFFF") }, { TEXT("F28FB0"), TEXT("FFF6EC"), TEXT("C2417A") },
-		{ TEXT("8A5BC7"), TEXT("F6D55C"), TEXT("F6D55C") }, { TEXT("F8F3E6"), TEXT("E2522B"), TEXT("E2522B") }, { TEXT("7CC04B"), TEXT("FFFFFF"), TEXT("2F6B34") },
-		{ TEXT("1F6F7A"), TEXT("FF9A6B"), TEXT("FF9A6B") } };
-	static const TCHAR* pants[] = { TEXT("D9C49A"), TEXT("EFE6D0"), TEXT("2E3F63"), TEXT("8E9AA6"), TEXT("B5533C"), TEXT("5F7F5A"), TEXT("E8B7A0") };
-	const FRandomStream random(look);
-	auto pick = [&random](const auto& list) { return list[random.RandHelper(UE_ARRAY_COUNT(list))]; };
-	const FLinearColor skin = Paint(pick(skins));
-	SetColor(Part::Skin, skin);
-	SetColor(Part::Hair, Paint(pick(hairs)));
-	const TCHAR* const* outfit = outfits[random.RandHelper(UE_ARRAY_COUNT(outfits))];
-	SetColor(Part::Shirt, Paint(isStaff ? TEXT("2F7A3F") : outfit[0]));   // everybody who works here wears green
-	SetColor(Part::Stripe, Paint(isStaff ? TEXT("F5A623") : outfit[1]));
-	SetColor(Part::Cap, Paint(isStaff ? TEXT("F5A623") : outfit[2]));
-	SetColor(Part::Pants, Paint(isStaff ? TEXT("C2A878") : pick(pants)));
-	SetColor(Part::Shoes, Paint(isStaff ? TEXT("6B4423") : TEXT("F4EFE4")));
-	SetColor(Part::Glove, isStaff ? skin : Paint(TEXT("F7F4EC")));
-	const bool hasCap = isStaff || random.FRand() < 0.7f;
-	ShowPart(TEXT("Cap"), hasCap);
-	ShowPart(TEXT("HairFull"), !hasCap);
-	ShowPart(TEXT("Tail"), random.FRand() < 0.4f);
-	SetActorScale3D(FVector(random.FRandRange(0.94f, 1.05f)));
+	const UGameInstance* gameInstance = GetGameInstance();
+	return gameInstance ? gameInstance->GetSubsystem<UPeopleSystem>() : nullptr;
+}
+
+void AGuestGolfer::DressGuest()
+{
+	if (UPeopleSystem* people = GetPeople())
+	{
+		Dress(people->Arrive(guestNumber, regularName), false);
+	}
+}
+
+void AGuestGolfer::DressStaff(const FString& staffName)
+{
+	UPeopleSystem* people = GetPeople();
+	if (!people)
+	{
+		return;
+	}
+	if (uniformName.IsEmpty())
+	{
+		people->onCrewChanged.AddWeakLambda(this, [this]() { DressStaff(uniformName); });
+	}
+	uniformName = staffName;
+	const FName item = heldItem;
+	const bool wasDressed = isDressed;
+	Dress(people->MakeStaff(staffName), true);
+	if (wasDressed)
+	{
+		Hold(item, hasBag);
+	}
+}
+
+void AGuestGolfer::Dress(const FPersonLook& look, bool isStaff)
+{
+	UPeopleSystem::Dress(*person, look, false, !isStaff);
+	if (!GetAnim())
+	{
+		person->SetAnimInstanceClass(UPersonAnim::StaticClass());
+	}
+	isDressed = false;   // their hands are empty now
+	const FRandomStream size(isStaff ? GetTypeHash(uniformName) : guestNumber);
+	SetActorScale3D(isPushing ? FVector::OneVector : FVector(UPeopleSystem::IsWoman(look) ? size.FRandRange(0.92f, 0.98f) : size.FRandRange(0.97f, 1.04f)));
+}
+
+void AGuestGolfer::EndPlay(const EEndPlayReason::Type reason)
+{
+	UPeopleSystem* people = GetPeople();
+	if (people && guestNumber != 0)
+	{
+		people->Leave(guestNumber);
+	}
+	Super::EndPlay(reason);
 }
 
 void AGuestGolfer::SetDownBag()
@@ -217,11 +235,7 @@ void AGuestGolfer::StartRound(AGolferPath* inPath, float sideOffsetCm, float sta
 	}
 	stops.Add(pathLength * 0.985f);
 
-	static const TCHAR* regulars[] = { TEXT("Walter"), TEXT("June"), TEXT("Agnes"), TEXT("Desmond"), TEXT("Rosa"), TEXT("Clyde"), TEXT("Hattie"), TEXT("Omar") };
-	const int32 regular = FMath::RandHelper(4 * UE_ARRAY_COUNT(regulars));
-	const bool isRegular = regular < UE_ARRAY_COUNT(regulars);
-	regularName = isRegular ? FString(regulars[regular]) : FString();
-	Dress(isRegular ? GetTypeHash(regularName) : FMath::Rand(), false);
+	DressGuest();
 	Hold(NAME_None, true);
 	Stand();
 	PlaceOnPath(0.0f);
@@ -304,8 +318,8 @@ void AGuestGolfer::StartWork(AGolferPath* inPath, const FString& staffName, bool
 	const int32 seed = GetTypeHash(staffName);
 	distance = pathLength * FMath::Frac(FMath::Abs(static_cast<float>(seed % 1000)) * 0.00137f + 0.2f);
 	sideOffset = (seed % 2 ? 1.0f : -1.0f) * 420.0f;   // out of the way of the golfers
-	Dress(seed, true);
 	isPushing = hasMower;
+	DressStaff(staffName);
 	Hold(hasMower ? NAME_None : FName(TEXT("Rake")), false);
 	if (isPushing)
 	{
@@ -375,10 +389,66 @@ void AGuestGolfer::PlaceMower(float deltaTime)
 void AGuestGolfer::StartPost(const FString& staffName)
 {
 	isWorker = true;
-	Dress(GetTypeHash(staffName), true);
+	DressStaff(staffName);
 	Hold(NAME_None, false);
 	Stand();
 }
+
+void AGuestGolfer::StartPosing(const FPersonLook& look, int32 move)
+{
+	isPosing = true;
+	Dress(look, false);
+	const EMove wanted = static_cast<EMove>(FMath::Clamp(move, 0, static_cast<int32>(EMove::Count) - 1));
+	Hold(wanted == EMove::Swing ? FName(TEXT("Iron")) : wanted == EMove::Putt ? FName(TEXT("Putter")) : wanted == EMove::Rake || wanted == EMove::Carry ? FName(TEXT("Rake")) : FName(), wanted == EMove::Walk);
+	Play(wanted, 0.0f);
+	if (UPersonAnim* anim = GetAnim())
+	{
+		anim->isLoopingNow = true;
+	}
+}
+
+// golf.People <first> <count> <movement>: strangers in a row in front of the player.
+// With first below 0 it is every face in turn, in a polo, then in a quarter-zip.
+static FAutoConsoleCommandWithWorldAndArgs GolfPeopleCmd(
+	TEXT("golf.People"),
+	TEXT("golf.People <first> <count> <movement>: line up people to look at."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& args, UWorld* world)
+	{
+		const APlayerController* controller = world ? world->GetFirstPlayerController() : nullptr;
+		const APawn* player = controller ? controller->GetPawn() : nullptr;
+		UClass* personClass = GetDefault<UGolfSettings>()->golferClass.LoadSynchronous();
+		if (!player || !personClass || args.Num() < 2)
+		{
+			return;
+		}
+		const int32 first = FCString::Atoi(*args[0]);
+		const int32 count = FMath::Clamp(FCString::Atoi(*args[1]), 1, 40);
+		const int32 move = args.Num() > 2 ? FCString::Atoi(*args[2]) : 3;
+		const FRotator facing(0.0f, player->GetActorRotation().Yaw, 0.0f);
+		FActorSpawnParameters params;
+		params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		for (int32 i = 0; i < count; ++i)
+		{
+			FVector place = player->GetActorLocation() + facing.RotateVector(FVector(400.0, (i - (count - 1) * 0.5) * 95.0, 0.0));
+			float z = 0.0f;
+			place.Z = AGuestGolfer::FindGround(world, place, z) ? z : place.Z;
+			FPersonLook look = UPeopleSystem::MakeGolfer(first + i);
+			if (first < 0)
+			{
+				const bool hasZip = i >= UPeopleSystem::faceCount;
+				look = UPeopleSystem::MakeGolfer(i + 1);
+				look.face = i % UPeopleSystem::faceCount;
+				look.hasZip = hasZip;
+				look.hasShorts = i % 2 == 1;
+				look.hasCap = hasZip;
+				look.hair = i % UPeopleSystem::hairCount;
+			}
+			if (AGuestGolfer* person = world->SpawnActor<AGuestGolfer>(personClass, FTransform(facing + FRotator(0.0f, 180.0f, 0.0f), place), params))
+			{
+				person->StartPosing(look, move);
+			}
+		}
+	}));
 
 void AGuestGolfer::StartPractice(const FVector& ballSpot, const FVector& target, bool isPutting, float seconds)
 {
@@ -386,7 +456,7 @@ void AGuestGolfer::StartPractice(const FVector& ballSpot, const FVector& target,
 	isPuttPractice = isPutting;
 	practiceLeft = seconds;
 	aim = target;
-	Dress(FMath::Rand(), false);
+	DressGuest();
 	Hold(isPutting ? TEXT("Putter") : TEXT("Iron"), false);
 
 	// Stand side-on, with the target to the left.
@@ -416,7 +486,7 @@ void AGuestGolfer::StartRide(AActor* cart, const FVector& inSeat, bool isDriver,
 	pathLength = inPath && inPath->GetSpline() ? inPath->GetSpline()->GetSplineLength() : 0.0f;
 	stops = shots;
 	sideOffset = sideOffsetCm;
-	Dress(FMath::Rand(), false);
+	DressGuest();
 	TakeSeat();
 }
 
@@ -426,7 +496,7 @@ void AGuestGolfer::StartDriving(AActor* cart, const FVector& inSeat, const FStri
 	cartActor = cart;
 	seat = inSeat;
 	isDriving = true;
-	Dress(GetTypeHash(staffName), true);
+	DressStaff(staffName);
 	TakeSeat();
 }
 
@@ -831,6 +901,14 @@ void AGuestGolfer::Say(const FString& line)
 void AGuestGolfer::Tick(float deltaTime)
 {
 	Super::Tick(deltaTime);
+	if (isPosing)
+	{
+		if (UPersonAnim* anim = GetAnim())
+		{
+			anim->Advance(deltaTime);
+		}
+		return;
+	}
 	walkRate = 1.0f;
 	if (bubble)
 	{

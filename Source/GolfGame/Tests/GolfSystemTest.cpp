@@ -3,6 +3,8 @@
 // the subsystems reset every time PIE starts, and this test spends cash and unlocks holes.
 
 #include "Tests/GolfSystemTest.h"
+#include "Data/GolfSaveGame.h"
+#include "Systems/PeopleSystem.h"
 #include "Systems/CourseManager.h"
 #include "Systems/StaffSystem.h"
 #include "Systems/DayCycleSubsystem.h"
@@ -694,6 +696,45 @@ void AGolfSystemTest::RunSaveAndControlTests()
 	ExpectTrue(TEXT("The autosave is not one of them"), !saves->GetSlotNames().Contains(TEXT("Auto")));
 	ExpectTrue(TEXT("Playing from the editor is in no slot"), saves->GetCurrentSlot().IsEmpty());
 	ExpectTrue(TEXT("So there is no morning to go back to"), !saves->CanRestartDay());
+
+	// People: the same number is always the same person, and the manager comes back out of a save.
+	UPeopleSystem* people = GetGI(GetWorld())->GetSubsystem<UPeopleSystem>();
+	bool isSame = true;
+	int32 different = 0;
+	for (int32 i = 1; i <= 200; ++i)
+	{
+		isSame &= UPeopleSystem::MakeGolfer(i * 7919) == UPeopleSystem::MakeGolfer(i * 7919);
+		different += UPeopleSystem::MakeGolfer(i * 7919) == UPeopleSystem::MakeGolfer((i + 1) * 7919) ? 0 : 1;
+	}
+	ExpectTrue(TEXT("A golfer looks the same every time"), isSame);
+	ExpectTrue(TEXT("Strangers look different"), different >= 198);
+	const FPersonLook before = people->GetManager();
+	const int32 crewBefore = people->GetCrewColor();
+	UGolfSaveGame* memory = NewObject<UGolfSaveGame>(this);
+	people->WriteToSave(*memory);
+	FPersonLook changed = UPeopleSystem::MakeGolfer(12345);
+	people->SetManager(changed);
+	people->SetCrewColor(3);
+	int32 number = 0;
+	FString name;
+	for (int32 i = 0; i < 60; ++i)
+	{
+		people->Arrive(number, name);
+		people->Leave(number);
+	}
+	ExpectTrue(TEXT("Some golfers are remembered"), people->GetKnownGuests().Num() > 0);
+	UGolfSaveGame* later = NewObject<UGolfSaveGame>(this);
+	people->WriteToSave(*later);
+	const int32 knownCount = people->GetKnownGuests().Num();
+	people->ResetToNewGame();
+	ExpectInt(TEXT("A new game knows nobody"), 0, people->GetKnownGuests().Num());
+	people->ReadFromSave(*later);
+	ExpectTrue(TEXT("The manager is saved"), people->GetManager() == changed);
+	ExpectInt(TEXT("The uniform color is saved"), 3, people->GetCrewColor());
+	ExpectInt(TEXT("The regulars are saved"), knownCount, people->GetKnownGuests().Num());
+	ExpectTrue(TEXT("The crew wears that color"), people->MakeStaff(TEXT("Bob")).shirt == 3 && !UPeopleSystem::IsWoman(people->MakeStaff(TEXT("Bob"))) && UPeopleSystem::IsWoman(people->MakeStaff(TEXT("Dot"))));
+	people->ReadFromSave(*memory);
+	ExpectTrue(TEXT("And everything can go back"), people->GetManager() == before && people->GetCrewColor() == crewBefore);
 
 	// A slot of its own, so the player's games are never touched.
 	const FString slot = TEXT("SystemTest");

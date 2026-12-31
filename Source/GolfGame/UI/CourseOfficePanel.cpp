@@ -4,6 +4,7 @@
 #include "UI/GolfUIParts.h"
 #include "UI/GolfUIStyle.h"
 #include "UI/GolfUIManager.h"
+#include "UI/ManagerPanel.h"
 #include "UI/NamesPanel.h"
 #include "UI/NightPanel.h"
 #include "World/WeatherSubsystem.h"
@@ -66,7 +67,7 @@ TSharedRef<SWidget> UCourseOfficePanel::RebuildWidget()
 		summary->SetJustification(ETextJustify::Center);
 		addLeft(summary, 8.0f);
 
-		addLeft(GolfUI::Text(WidgetTree, NSLOCTEXT("Office", "Fee", "Green fee"), 26, true), 54.0f);
+		addLeft(GolfUI::Text(WidgetTree, NSLOCTEXT("Office", "Fee", "Green fee"), 26, true), 34.0f);
 		UHorizontalBox* feeRow = WidgetTree->ConstructWidget<UHorizontalBox>();
 		addLeft(feeRow, 8.0f);
 		UButton* less = GolfUI::Button(WidgetTree, FText::FromString(TEXT("-")), TEXT("Cream"), 26);
@@ -88,7 +89,10 @@ TSharedRef<SWidget> UCourseOfficePanel::RebuildWidget()
 
 		UButton* names = GolfUI::Button(WidgetTree, NSLOCTEXT("Office", "Names", "Name the club and holes"), TEXT("Cream"), 17);
 		names->OnClicked.AddDynamic(this, &UCourseOfficePanel::HandleNames);
-		addLeft(names, 30.0f);
+		addLeft(names, 22.0f);
+		UButton* manager = GolfUI::Button(WidgetTree, NSLOCTEXT("Office", "Manager", "Change how you look"), TEXT("Cream"), 17);
+		manager->OnClicked.AddDynamic(this, &UCourseOfficePanel::HandleManager);
+		addLeft(manager, 8.0f);
 		nightButton = GolfUI::Button(WidgetTree, NSLOCTEXT("Office", "Night", "Night golf"), TEXT("Cream"), 17);
 		nightButton->OnClicked.AddDynamic(this, &UCourseOfficePanel::HandleNight);
 		addLeft(nightButton, 8.0f);
@@ -174,6 +178,16 @@ void UCourseOfficePanel::HandleNames()
 	if (ui)
 	{
 		ui->ShowPanel(UNamesPanel::StaticClass(), nullptr);
+	}
+}
+
+void UCourseOfficePanel::HandleManager()
+{
+	UGolfUIManager* ui = GetGameInstance() ? GetGameInstance()->GetSubsystem<UGolfUIManager>() : nullptr;
+	ClosePanel();
+	if (ui)
+	{
+		ui->ShowPanel(UManagerPanel::StaticClass(), nullptr);
 	}
 }
 

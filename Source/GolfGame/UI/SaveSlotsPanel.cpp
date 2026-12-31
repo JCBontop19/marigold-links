@@ -2,6 +2,7 @@
 
 #include "UI/SaveSlotsPanel.h"
 #include "UI/GolfUIParts.h"
+#include "UI/ManagerPanel.h"
 #include "UI/GolfUIStyle.h"
 #include "Systems/GolfSaveSubsystem.h"
 #include "Blueprint/WidgetTree.h"
@@ -191,7 +192,8 @@ void USaveSlotsPanel::Pick(int32 number)
 	{
 	case ESlotsMode::NewGame:
 		saves->StartNewGameInSlot(slotName);
-		UGameplayStatics::OpenLevel(world, courseLevel);
+		RemoveFromParent();
+		UManagerPanel::OpenForNewGame(world);   // opens the course once they are ready
 		break;
 	case ESlotsMode::Load:
 		if (world->GetName() != menuLevel)

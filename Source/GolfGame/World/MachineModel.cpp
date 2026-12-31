@@ -1,6 +1,7 @@
 // MachineModel.cpp
 
 #include "World/MachineModel.h"
+#include "Systems/PeopleSystem.h"
 #include "Systems/MachineSystem.h"
 #include "CollisionQueryParams.h"
 #include "Components/SpotLightComponent.h"
@@ -162,6 +163,10 @@ bool MachineModel::Build(AActor& owner, USceneComponent& parent, EGolfMachine ma
 			part.radius = spec.radius;
 			part.steers = spec.steers;
 			mesh->SetCastShadow(!isHands);
+			if (isHands)
+			{
+				UPeopleSystem::PaintSleeves(mesh);   // the player's own shirt
+			}
 		}
 	}
 	return true;

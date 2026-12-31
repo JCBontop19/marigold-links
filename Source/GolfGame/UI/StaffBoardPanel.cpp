@@ -3,7 +3,12 @@
 #include "UI/StaffBoardPanel.h"
 #include "Systems/CourseManager.h"
 #include "Systems/GolfAudioSubsystem.h"
+#include "Systems/PeopleSystem.h"
 #include "Systems/StaffSystem.h"
+#include "UI/ManagerPanel.h"
+#include "World/ManagerView.h"
+#include "Materials/MaterialInterface.h"
+#include "Engine/GameInstance.h"
 #include "Data/GolfData.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -53,8 +58,14 @@ TSharedRef<SWidget> UStaffBoardRow::RebuildWidget()
 			}
 		};
 
-		// Same person, same portrait.
-		add(GolfUI::Image(WidgetTree, GetTypeHash(staff->staffName.ToString()) % 2 ? TEXT("Ico_PersonA") : TEXT("Ico_PersonB"), 54.0f), false);
+		// A photograph of whoever is walking around out there.
+		UImage* portrait = GolfUI::Image(WidgetTree, TEXT("Ico_PersonA"), 72.0f);
+		if (UMaterialInterface* photo = AManagerView::GetPortrait(GetWorld(), staff->staffName.ToString()))
+		{
+			portrait->SetBrushFromMaterial(photo);
+			portrait->SetDesiredSizeOverride(FVector2D(72.0, 72.0));
+		}
+		add(portrait, false);
 		UVerticalBox* about = WidgetTree->ConstructWidget<UVerticalBox>();
 		add(about, true);
 		// People sign the board themselves.
@@ -283,6 +294,11 @@ TSharedRef<SWidget> UStaffBoardPanel::RebuildWidget()
 		summarySlot->SetPadding(FMargin(0.0f, 2.0f, 0.0f, 12.0f));
 		summarySlot->SetHorizontalAlignment(HAlign_Center);
 
+		uniforms = WidgetTree->ConstructWidget<UHorizontalBox>();
+		UVerticalBoxSlot* uniformSlot = column->AddChildToVerticalBox(uniforms);
+		uniformSlot->SetHorizontalAlignment(HAlign_Center);
+		uniformSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 10.0f));
+
 		list = WidgetTree->ConstructWidget<UVerticalBox>();
 		UScrollBox* scroll = WidgetTree->ConstructWidget<UScrollBox>();
 		scroll->AddChild(list);
@@ -301,6 +317,31 @@ void UStaffBoardPanel::NativeConstruct()
 {
 	Super::NativeConstruct();
 	Refresh();
+	RefreshUniforms();
+}
+
+void UStaffBoardPanel::RefreshUniforms()
+{
+	UPeopleSystem* people = GetGameInstance() ? GetGameInstance()->GetSubsystem<UPeopleSystem>() : nullptr;
+	if (!uniforms || !people)
+	{
+		return;
+	}
+	uniforms->ClearChildren();
+	UHorizontalBoxSlot* labelSlot = uniforms->AddChildToHorizontalBox(GolfUI::Text(WidgetTree, NSLOCTEXT("Staff", "Uniforms", "Uniforms"), 19));
+	labelSlot->SetVerticalAlignment(VAlign_Center);
+	labelSlot->SetPadding(FMargin(0.0f, 0.0f, 14.0f, 0.0f));
+	for (int32 i = 0; i < UPeopleSystem::clothCount; ++i)
+	{
+		ULookButton* pot = CreateWidget<ULookButton>(this, ULookButton::StaticClass());
+		pot->SetupColor(UPeopleSystem::GetClothColor(i), UPeopleSystem::GetClothName(i), i == people->GetCrewColor(), 42.0f, [this, people, i]()
+		{
+			people->SetCrewColor(i);
+			RefreshUniforms();
+			Refresh();   // new photographs
+		});
+		uniforms->AddChildToHorizontalBox(pot)->SetPadding(FMargin(1.0f, 0.0f));
+	}
 }
 
 void UStaffBoardPanel::HandleClose()

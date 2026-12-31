@@ -14,6 +14,8 @@
 #include "Data/GolfData.h"
 #include "UI/GolfUIStyle.h"
 #include "UI/GolfUIParts.h"
+#include "World/ManagerView.h"
+#include "Materials/MaterialInterface.h"
 #include "Systems/GolfAudioSubsystem.h"
 #include "Components/PanelWidget.h"
 #include "Components/ProgressBar.h"
@@ -174,6 +176,20 @@ static void FillApplicant(const UUserWidget* panel, const UStaffData* staff, con
 	{
 		signature->SetFont(GolfUI::Handwriting(name, 30));   // signed by hand
 	}
+	// Their photograph goes where the drawing is in the layout.
+	const FString drawing = TEXT("T_Ico_Person") + side;
+	UMaterialInterface* photo = AManagerView::GetPortrait(panel->GetWorld(), name);
+	panel->WidgetTree->ForEachWidget([&drawing, photo](UWidget* widget)
+	{
+		UImage* image = Cast<UImage>(widget);
+		const UObject* shown = image ? image->GetBrush().GetResourceObject() : nullptr;
+		if (photo && shown && shown->GetName() == drawing)
+		{
+			const FVector2D size = image->GetBrush().GetImageSize();
+			image->SetBrushFromMaterial(photo);
+			image->SetDesiredSizeOverride(size);
+		}
+	});
 	SetLabel(panel, *FString::Printf(TEXT("Skill%s"), *side), Percent(staff->skillLevel));
 	SetLabel(panel, *FString::Printf(TEXT("Wage%s"), *side), FText::FromString(GolfUI::Dollars(staff->dailyWage).ToString() + TEXT(" a day")));
 	SetBar(panel, *FString::Printf(TEXT("SkillBar%s"), *side), staff->skillLevel);

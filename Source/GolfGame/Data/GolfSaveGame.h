@@ -12,6 +12,7 @@
 #include "Data/GolfTypes.h"
 #include "Systems/CourseJobsSystem.h"
 #include "Systems/MenuSystem.h"
+#include "Systems/PeopleSystem.h"
 #include "World/CourseDecor.h"
 #include "GolfSaveGame.generated.h"
 
@@ -311,6 +312,19 @@ public:
 	// In EGolfBuilding order, 0 = the original color.
 	UPROPERTY()
 	TArray<int32> buildingPaint;
+
+	// --- PeopleSystem (false in saves from before the manager could be picked) ---
+	UPROPERTY()
+	bool hasPeople = false;
+
+	UPROPERTY()
+	FPersonLook manager;
+
+	UPROPERTY()
+	int32 crewColor = 7;
+
+	UPROPERTY()
+	TArray<FKnownGuest> knownGuests;
 
 	// --- Cut mask (mowing progress), downsampled single channel. Empty = nothing mowed. ---
 	UPROPERTY()

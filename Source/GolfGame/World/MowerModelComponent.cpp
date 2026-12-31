@@ -1,6 +1,7 @@
 // MowerModelComponent.cpp
 
 #include "World/MowerModelComponent.h"
+#include "Systems/PeopleSystem.h"
 #include "World/ClubhouseDecorSubsystem.h"
 #include "World/RideSubsystem.h"
 #include "Systems/DayCycleSubsystem.h"
@@ -35,6 +36,20 @@ void UMowerModelComponent::BeginPlay()
 	if (UMachineSystem* machines = gameInstance ? gameInstance->GetSubsystem<UMachineSystem>() : nullptr)
 	{
 		machines->onMachineChanged.AddUniqueDynamic(this, &UMowerModelComponent::HandleMachineChanged);
+	}
+	if (UPeopleSystem* people = gameInstance ? gameInstance->GetSubsystem<UPeopleSystem>() : nullptr)
+	{
+		// Other clothes, other sleeves.
+		people->onManagerChanged.AddWeakLambda(this, [this]()
+		{
+			for (const FMachinePart& part : parts)
+			{
+				if (part.kind == EMachinePart::Hands || part.kind == EMachinePart::SteerHands)
+				{
+					UPeopleSystem::PaintSleeves(part.mesh.Get());
+				}
+			}
+		});
 	}
 	lastYaw = static_cast<float>(GetOwner()->GetActorRotation().Yaw);
 }
