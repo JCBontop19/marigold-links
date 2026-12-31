@@ -112,13 +112,13 @@ TSharedRef<SWidget> UManagerPanel::RebuildWidget()
 		UVerticalBox* left = WidgetTree->ConstructWidget<UVerticalBox>();
 		page->AddChildToHorizontalBox(left)->SetPadding(FMargin(0.0f, 4.0f, 34.0f, 0.0f));
 		USizeBox* photoSize = WidgetTree->ConstructWidget<USizeBox>();
-		photoSize->SetWidthOverride(436.0f);
+		photoSize->SetWidthOverride(440.0f);
 		photoSize->SetHeightOverride(630.0f);
 		photo = WidgetTree->ConstructWidget<UImage>();
 		photoSize->AddChild(photo);
 		UBorder* mat = WidgetTree->ConstructWidget<UBorder>();
 		mat->SetBrush(GolfUI::Box(TEXT("UI_Row"), FVector2D(64.0, 64.0), FMargin(0.25f)));
-		mat->SetPadding(FMargin(12.0f));
+		mat->SetPadding(FMargin(8.0f, 10.0f));
 		mat->AddChild(photoSize);
 		left->AddChildToVerticalBox(mat);
 		UHorizontalBox* turns = WidgetTree->ConstructWidget<UHorizontalBox>();

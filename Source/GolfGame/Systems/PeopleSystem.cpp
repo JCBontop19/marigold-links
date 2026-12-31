@@ -273,6 +273,13 @@ void UPeopleSystem::Leave(int32 number)
 
 // ---------------------------------------------------------------- Getting dressed
 
+void UPeopleSystem::SetUpMesh(USkeletalMeshComponent& mesh)
+{
+	mesh.SkinCacheUsage.Init(ESkinCacheUsage::Disabled, 4);
+	mesh.bVisibleInRayTracing = false;
+	mesh.SetCollisionEnabled(ECollisionEnabled::NoCollision);
+}
+
 void UPeopleSystem::ShowPart(USkeletalMeshComponent& mesh, FName slot, bool isShown)
 {
 	const int32 index = mesh.GetMaterialIndex(slot);

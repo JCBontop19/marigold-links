@@ -29,7 +29,7 @@ AManagerView::AManagerView()
 
 	person = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Person"));
 	person->SetupAttachment(root);
-	person->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	UPeopleSystem::SetUpMesh(*person);
 	person->PrimaryComponentTick.bTickEvenWhenPaused = true;
 	person->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	person->SetForcedLOD(1);   // the best one, whatever the distance
@@ -44,6 +44,8 @@ AManagerView::AManagerView()
 	backdrop->SetupAttachment(root);
 	backdrop->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	backdrop->SetCastShadow(false);
+	backdrop->bAffectDynamicIndirectLighting = false;   // its color stays off their face
+	backdrop->bVisibleInRayTracing = false;
 	backdrop->SetRelativeLocationAndRotation(FVector(-170.0, 0.0, 105.0), FRotator(-90.0f, 0.0f, 0.0f));
 	backdrop->SetRelativeScale3D(FVector(5.0, 5.0, 1.0));
 
@@ -51,7 +53,7 @@ AManagerView::AManagerView()
 	keyLight->SetupAttachment(root);
 	keyLight->SetRelativeLocation(FVector(210.0, -150.0, 235.0));
 	keyLight->SetIntensityUnits(ELightUnits::Candelas);
-	keyLight->SetIntensity(7.0f);
+	keyLight->SetIntensity(12.0f);
 	keyLight->SetLightColor(FLinearColor(1.0f, 0.93f, 0.82f));
 	keyLight->SetAttenuationRadius(900.0f);
 	keyLight->SetSourceRadius(35.0f);
@@ -60,7 +62,7 @@ AManagerView::AManagerView()
 	fillLight->SetupAttachment(root);
 	fillLight->SetRelativeLocation(FVector(190.0, 210.0, 120.0));
 	fillLight->SetIntensityUnits(ELightUnits::Candelas);
-	fillLight->SetIntensity(2.5f);
+	fillLight->SetIntensity(4.0f);
 	fillLight->SetLightColor(FLinearColor(0.85f, 0.92f, 1.0f));
 	fillLight->SetAttenuationRadius(900.0f);
 	fillLight->SetCastShadows(false);
@@ -76,7 +78,7 @@ AManagerView::AManagerView()
 	camera->PostProcessSettings.bOverride_AutoExposureMethod = true;
 	camera->PostProcessSettings.AutoExposureMethod = EAutoExposureMethod::AEM_Histogram;
 	camera->PostProcessSettings.bOverride_AutoExposureBias = true;
-	camera->PostProcessSettings.AutoExposureBias = 0.1f;
+	camera->PostProcessSettings.AutoExposureBias = 0.35f;
 	camera->PostProcessSettings.bOverride_VignetteIntensity = true;
 	camera->PostProcessSettings.VignetteIntensity = 0.0f;
 	camera->ShowFlags.SetVolumetricFog(false);
@@ -90,7 +92,7 @@ AManagerView* AManagerView::Open(UWorld* world)
 		return nullptr;
 	}
 	view->picture = NewObject<UTextureRenderTarget2D>(view);
-	view->picture->InitCustomFormat(720, 1040, PF_B8G8R8A8, false);
+	view->picture->InitCustomFormat(1080, 1560, PF_B8G8R8A8, false);
 	view->camera->TextureTarget = view->picture;
 	view->Hang();
 	view->stand->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
@@ -117,7 +119,7 @@ UMaterialInterface* AManagerView::GetPortrait(UWorld* world, const FString& staf
 	}
 	UTextureRenderTarget2D* film = NewObject<UTextureRenderTarget2D>(people);
 	film->ClearColor = FLinearColor(0.60f, 0.50f, 0.36f);
-	film->InitCustomFormat(192, 192, PF_B8G8R8A8, false);
+	film->InitCustomFormat(320, 320, PF_B8G8R8A8, false);
 	film->UpdateResourceImmediate(true);
 	UMaterialInstanceDynamic* print = UMaterialInstanceDynamic::Create(paper, people);
 	print->SetTextureParameterValue(TEXT("Photo"), film);
@@ -213,8 +215,8 @@ void AManagerView::Tick(float deltaTime)
 	{
 		anim->Advance(deltaTime);
 	}
-	const FVector eye = FMath::Lerp(FVector(385.0, 0.0, 118.0), FVector(118.0, -14.0, 166.0), close);
-	const FVector target = FMath::Lerp(FVector(0.0, 0.0, 88.0), FVector(0.0, 0.0, 158.0), close);
+	const FVector eye = FMath::Lerp(FVector(385.0, 0.0, 118.0), FVector(96.0, -16.0, 166.0), close);
+	const FVector target = FMath::Lerp(FVector(0.0, 0.0, 88.0), FVector(0.0, 0.0, 162.0), close);
 	camera->SetRelativeLocationAndRotation(eye, (target - eye).Rotation());
 	camera->FOVAngle = FMath::Lerp(23.0f, 24.0f, close);
 	camera->CaptureSceneDeferred();

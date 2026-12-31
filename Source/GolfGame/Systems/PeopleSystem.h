@@ -137,6 +137,9 @@ public:
 	// --- Getting dressed ---
 	// Puts the whole look on the mesh. Tools and bag are hidden: whoever owns the person shows those.
 	static void Dress(USkeletalMeshComponent& mesh, const FPersonLook& look, bool hasClipboard = false, bool hasGlove = true);
+	// Call it where the mesh component is made. The skin cache works on every outfit and haircut, hidden or
+	// not, which cost ten times as much as the people themselves.
+	static void SetUpMesh(USkeletalMeshComponent& mesh);
 	static void ShowPart(USkeletalMeshComponent& mesh, FName slot, bool isShown);
 
 	// Photographs of the staff, by name. AManagerView takes them.

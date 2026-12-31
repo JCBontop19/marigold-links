@@ -53,7 +53,7 @@ AGuestGolfer::AGuestGolfer()
 
 	person = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Person"));
 	person->SetupAttachment(root);
-	person->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	UPeopleSystem::SetUpMesh(*person);
 	person->SetCanEverAffectNavigation(false);
 	person->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	person->bEnableUpdateRateOptimizations = true;   // far away people move in fewer steps
@@ -141,7 +141,9 @@ void AGuestGolfer::DressGuest()
 {
 	if (UPeopleSystem* people = GetPeople())
 	{
-		Dress(people->Arrive(guestNumber, regularName), false);
+		FPersonLook look = people->Arrive(guestNumber, regularName);
+		look.hasShorts &= cartActor.IsExplicitlyNull() || !UPeopleSystem::IsWoman(look);   // no skirts on a cart seat
+		Dress(look, false);
 	}
 }
 
