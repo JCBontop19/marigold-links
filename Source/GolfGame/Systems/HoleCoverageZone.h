@@ -64,6 +64,9 @@ public:
 	void GetShapeParams(FVector2D& outCenter, FVector2D& outHalfSize, float& outYawDeg,
 		float& outRadius, FLinearColor& outChannel) const;
 
+	// True on the short grass drawn for this zone, at least marginCm from its edge.
+	bool Covers(const FVector2D& point, float marginCm) const;
+
 	// World-space XY points (cm) spread over the box, for the subsystem to look up in the cut mask.
 	void GetSamplePoints(TArray<FVector2D>& outPoints) const;
 

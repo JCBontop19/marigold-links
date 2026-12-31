@@ -265,7 +265,15 @@ Made in Unreal with cameras on tracks, about 90 seconds.
 - [x] Cart no longer sinks into the path while driving
 - [x] Workers push a real mower: it stays on the grass and the wheels turn
 - [x] Realistic people designed: six golfers, course manager, groundskeeper (pictures only)
-- [ ] Put the realistic people in the game (waiting for Jacob's go-ahead)
+- [x] Realistic people in the game (Dec 31): eleven faces, random clothes, returning golfers keep their look
+- [x] Pick your manager: man or woman, face, skin, hair, clothes (new game, and in the Course Office)
+- [x] Crew uniform color on the staff board
+- [x] 24 new applicants in 12 pairs, with portraits
+- [x] Lighter dawn, so the first hour is easy to see in
+- [x] Debt rule: a warning first, then the most expensive worker leaves
+- [x] Save fixes: copied slots keep their own morning, slots no longer mix, carried pieces are never lost
+- [ ] Check in the game: groundskeepers mow only the fairway, and everybody walks around bunkers (built, not checked yet)
+- [ ] Find out if the graphics crash from Dec 31 (redrawing the fairway mask) can happen again
 - [ ] Reshoot the trailer scenes with people, mowers and the cart, then a new tester build
 
 ## Before release

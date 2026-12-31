@@ -80,6 +80,28 @@ void UHazardLookSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
+bool UHazardLookSubsystem::IsSand(const FVector2D& point, float marginCm) const
+{
+	for (const FSpot& spot : spots)
+	{
+		if (spot.isWater)
+		{
+			continue;
+		}
+		// The sand is the oval inside the box.
+		const FVector2D center = (spot.corners[0] + spot.corners[2]) * 0.5;
+		const FVector2D across = (spot.corners[1] - spot.corners[0]) * 0.5;
+		const FVector2D along = (spot.corners[3] - spot.corners[0]) * 0.5;
+		const double u = FVector2D::DotProduct(point - center, across.GetSafeNormal()) / (across.Size() + marginCm);
+		const double v = FVector2D::DotProduct(point - center, along.GetSafeNormal()) / (along.Size() + marginCm);
+		if (u * u + v * v < 1.0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 float UHazardLookSubsystem::GetTended(int32 holeNumber, bool isWater) const
 {
 	const UHazardSystem* system = hazards.Get();

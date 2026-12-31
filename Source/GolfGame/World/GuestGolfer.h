@@ -122,6 +122,8 @@ private:
 	void HitBall(bool isPutt);
 	void TickBall(float deltaTime);
 	bool IsNearPlayer(float distanceCm) const;
+	void StepAroundSand(float deltaTime);
+	void FindMowingLane();
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> ball;
@@ -156,6 +158,11 @@ private:
 	float mowerPitch = 0.0f;
 	float mowerRoll = 0.0f;
 	float walkDirection = 1.0f;
+	float workFrom = 0.0f;      // staff go up and down between these
+	float workTo = 0.0f;
+	float detour = 0.0f;        // extra steps aside, round a bunker
+	float detourWanted = 0.0f;
+	float detourTimer = 0.0f;
 	float workTime = 0.0f;
 
 	UPROPERTY()

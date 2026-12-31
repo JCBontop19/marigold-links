@@ -26,6 +26,9 @@ public:
 
 	static constexpr float sweepSeconds = 3.0f;
 
+	// True in a bunker, or closer than marginCm to one.
+	bool IsSand(const FVector2D& point, float marginCm) const;
+
 private:
 	UFUNCTION()
 	void HandleHazardChanged(int32 holeNumber);

@@ -2,6 +2,8 @@
 
 #include "World/GuestGolfer.h"
 #include "World/GolferPath.h"
+#include "World/HazardLook.h"
+#include "Systems/HoleCoverageZone.h"
 #include "World/PersonAnim.h"
 #include "Systems/CourseManager.h"
 #include "Systems/GolfAudioSubsystem.h"
@@ -23,6 +25,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
 
@@ -267,6 +270,102 @@ bool AGuestGolfer::FindGround(const UWorld* world, const FVector& location, floa
 	return false;
 }
 
+void AGuestGolfer::StepAroundSand(float deltaTime)
+{
+	const USplineComponent* spline = path.IsValid() ? path->GetSpline() : nullptr;
+	const UHazardLookSubsystem* hazards = GetWorld()->GetSubsystem<UHazardLookSubsystem>();
+	if (!spline || !hazards || isPushing)
+	{
+		return;   // a mower already has a lane without sand
+	}
+	detourTimer -= deltaTime;
+	if (detourTimer <= 0.0f)
+	{
+		detourTimer = 0.4f;
+		// The smallest step aside that keeps the next ten metres on the grass.
+		for (const float aside : { 0.0f, 150.0f, 300.0f, 450.0f, 600.0f, 800.0f, 1000.0f, 1200.0f })
+		{
+			bool isFound = false;
+			for (const float sign : { detour < 0.0f ? -1.0f : 1.0f, detour < 0.0f ? 1.0f : -1.0f })
+			{
+				bool isClear = true;
+				for (float ahead = -100.0f; ahead <= 1000.0f && isClear; ahead += 100.0f)
+				{
+					const float at = FMath::Clamp(distance + ahead * walkDirection, 0.0f, pathLength);
+					const FVector direction = spline->GetDirectionAtDistanceAlongSpline(at, ESplineCoordinateSpace::World).GetSafeNormal2D();
+					const FVector spot = spline->GetLocationAtDistanceAlongSpline(at, ESplineCoordinateSpace::World) + FVector(-direction.Y, direction.X, 0.0) * (sideOffset + aside * sign);
+					isClear = !hazards->IsSand(FVector2D(spot), 60.0f);
+				}
+				if (isClear)
+				{
+					detourWanted = aside * sign;
+					isFound = true;
+					break;
+				}
+			}
+			if (isFound)
+			{
+				break;
+			}
+		}
+	}
+	detour = FMath::FInterpConstantTo(detour, detourWanted, deltaTime, 95.0f);
+}
+
+void AGuestGolfer::FindMowingLane()
+{
+	workFrom = pathLength * 0.06f;
+	workTo = pathLength * 0.94f;
+	const USplineComponent* spline = path.IsValid() ? path->GetSpline() : nullptr;
+	const UHazardLookSubsystem* hazards = GetWorld()->GetSubsystem<UHazardLookSubsystem>();
+	if (!spline)
+	{
+		return;
+	}
+	TArray<const AHoleCoverageZone*> fairways;
+	for (TActorIterator<AHoleCoverageZone> it(GetWorld()); it; ++it)
+	{
+		if (it->holeNumber == path->holeNumber && it->stat == EConditionStat::Fairway)
+		{
+			fairways.Add(*it);
+		}
+	}
+	constexpr float stepCm = 150.0f;
+	const float first = sideOffset;
+	float longest = 1500.0f;
+	for (const float share : { 1.0f, -1.0f, 0.5f, -0.5f, 1.45f, -1.45f, 0.0f, 2.1f, -2.1f })
+	{
+		float from = -1.0f;
+		for (float at = 0.0f; at <= pathLength + stepCm; at += stepCm)
+		{
+			bool isShort = false;
+			if (at <= pathLength)
+			{
+				const FVector direction = spline->GetDirectionAtDistanceAlongSpline(at, ESplineCoordinateSpace::World).GetSafeNormal2D();
+				const FVector2D spot(spline->GetLocationAtDistanceAlongSpline(at, ESplineCoordinateSpace::World) + FVector(-direction.Y, direction.X, 0.0) * first * share);
+				isShort = fairways.ContainsByPredicate([&spot](const AHoleCoverageZone* zone) { return zone->Covers(spot, 60.0f); })
+					&& !(hazards && hazards->IsSand(spot, 120.0f));
+			}
+			if (isShort)
+			{
+				from = from < 0.0f ? at : from;
+			}
+			else if (from >= 0.0f)
+			{
+				const float length = at - stepCm - from;
+				if (length > longest * 1.05f)
+				{
+					longest = length;
+					sideOffset = first * share;
+					workFrom = from + 150.0f;   // the mower is out in front, so stop a little early
+					workTo = at - stepCm - 150.0f;
+				}
+				from = -1.0f;
+			}
+		}
+	}
+}
+
 void AGuestGolfer::PlaceOnPath(float deltaTime)
 {
 	const AGolferPath* route = path.Get();
@@ -278,7 +377,7 @@ void AGuestGolfer::PlaceOnPath(float deltaTime)
 
 	const FVector direction = spline->GetDirectionAtDistanceAlongSpline(distance, ESplineCoordinateSpace::World).GetSafeNormal2D();
 	const FVector side(-direction.Y, direction.X, 0.0f);
-	FVector location = spline->GetLocationAtDistanceAlongSpline(distance, ESplineCoordinateSpace::World) + side * sideOffset;
+	FVector location = spline->GetLocationAtDistanceAlongSpline(distance, ESplineCoordinateSpace::World) + side * (sideOffset + detour);
 
 	// In view the feet have to stay on the grass, up hill and down, so the ground is checked every frame.
 	const bool isInView = IsNearPlayer(6000.0f) || (person && person->WasRecentlyRendered(0.2f));
@@ -321,6 +420,13 @@ void AGuestGolfer::StartWork(AGolferPath* inPath, const FString& staffName, bool
 	distance = pathLength * FMath::Frac(FMath::Abs(static_cast<float>(seed % 1000)) * 0.00137f + 0.2f);
 	sideOffset = (seed % 2 ? 1.0f : -1.0f) * 420.0f;   // out of the way of the golfers
 	isPushing = hasMower;
+	workFrom = pathLength * 0.06f;
+	workTo = pathLength * 0.94f;
+	if (isPushing)
+	{
+		FindMowingLane();   // only the fairway is mowed
+		distance = FMath::Lerp(workFrom, workTo, distance / pathLength);
+	}
 	DressStaff(staffName);
 	Hold(hasMower ? NAME_None : FName(TEXT("Rake")), false);
 	if (isPushing)
@@ -690,16 +796,17 @@ void AGuestGolfer::TickWork(float deltaTime)
 	{
 		const float before = distance;
 		distance += walkSpeedCm * 0.8f * walkDirection * deltaTime;
-		if (distance <= pathLength * 0.06f || distance >= pathLength * 0.94f)
+		if (distance <= workFrom || distance >= workTo)
 		{
-			distance = FMath::Clamp(distance, pathLength * 0.06f, pathLength * 0.94f);
-			walkDirection = -walkDirection;
+			walkDirection = distance <= workFrom ? 1.0f : -1.0f;
+			distance = FMath::Clamp(distance, workFrom, workTo);
 			workTime = 4.0f;
 		}
 		else if (FMath::FloorToInt(before / 900.0f) != FMath::FloorToInt(distance / 900.0f))
 		{
 			workTime = FMath::FRandRange(3.0f, 7.0f);
 		}
+		StepAroundSand(deltaTime);
 	}
 	PlaceOnPath(deltaTime);
 	PlaceMower(deltaTime);
@@ -997,6 +1104,7 @@ void AGuestGolfer::TickRound(float deltaTime)
 		Play(EMove::Walk, 0.35f);
 		walkRate = speed / walkCmPerSecond;
 		distance += speed * deltaTime;
+		StepAroundSand(deltaTime);
 		if (distance >= pathLength)
 		{
 			Destroy();

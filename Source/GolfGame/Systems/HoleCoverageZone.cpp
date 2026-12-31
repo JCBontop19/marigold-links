@@ -75,6 +75,19 @@ void AHoleCoverageZone::GetShapeParams(FVector2D& outCenter, FVector2D& outHalfS
 	}
 }
 
+bool AHoleCoverageZone::Covers(const FVector2D& point, float marginCm) const
+{
+	FVector2D center;
+	FVector2D half;
+	float yaw = 0.0f;
+	float radius = 0.0f;
+	FLinearColor channel;
+	GetShapeParams(center, half, yaw, radius, channel);
+	const FVector2D local = (point - center).GetRotated(-yaw).GetAbs() - half + FVector2D(radius, radius);
+	const double outside = FVector2D(FMath::Max(local.X, 0.0), FMath::Max(local.Y, 0.0)).Size() + FMath::Min(FMath::Max(local.X, local.Y), 0.0) - radius;
+	return outside < -marginCm;
+}
+
 void AHoleCoverageZone::BeginPlay()
 {
 	Super::BeginPlay();
