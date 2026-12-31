@@ -539,7 +539,7 @@ TArray<FVector2D> UGuestCrowdSubsystem::GetWayHome(int32 bay, const FVector2D& f
 	}
 	const auto place = [this](double x, double y) { return FVector2D(cartReturn->GetActorTransform().TransformPosition(FVector(x, y, 0.0))); };
 	const double x = -450.0 + 180.0 * bay;
-	way.Append({ place(-1050.0, -540.0), place(-880.0, -420.0), place(-800.0, -230.0), place(-790.0, 60.0), place(-790.0, 330.0), place(-720.0, 500.0), place(-560.0, 590.0) });
+	way.Append({ place(-1050.0, -540.0), place(-900.0, -420.0), place(-860.0, -230.0), place(-860.0, 60.0), place(-860.0, 330.0), place(-780.0, 500.0), place(-600.0, 590.0) });
 	if (x - 170.0 > -500.0)
 	{
 		way.Add(place(x - 170.0, 590.0));

@@ -276,12 +276,22 @@ void AClubCart::Settle(float deltaTime)
 		// Every frame up close, a few times a second far away.
 		const APlayerController* controller = GetWorld()->GetFirstPlayerController();
 		const APawn* player = controller ? controller->GetPawn() : nullptr;
-		groundTimer = player && FVector::DistSquared2D(player->GetActorLocation(), FVector(here, 0.0)) < FMath::Square(5000.0) ? 0.0f : 0.2f;
+		FVector eye = FVector::ZeroVector;
+		FRotator gaze;
+		if (controller)
+		{
+			controller->GetPlayerViewPoint(eye, gaze);   // the camera, which is not always where the player stands
+		}
+		groundTimer = controller && FVector::DistSquared2D(eye, FVector(here, 0.0)) < FMath::Square(8000.0) ? 0.0f : 0.2f;
 		float z = height;
 		if (!hasSettled)
 		{
 			AGuestGolfer::FindGround(GetWorld(), FVector(here.X, here.Y, 500.0), z);
 			height = z;
+		}
+		else if (AGuestGolfer::FindGround(GetWorld(), FVector(here.X, here.Y, height), z) && FMath::Abs(z - height) > 80.0f)
+		{
+			height = z;   // slipped under a hill or off a ledge: back up onto the course
 		}
 		TArray<const AActor*> ignored;
 		ignored.Add(this);
