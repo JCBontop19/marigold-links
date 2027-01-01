@@ -272,9 +272,20 @@ Made in Unreal with cameras on tracks, about 90 seconds.
 - [x] Lighter dawn, so the first hour is easy to see in
 - [x] Debt rule: a warning first, then the most expensive worker leaves
 - [x] Save fixes: copied slots keep their own morning, slots no longer mix, carried pieces are never lost
-- [ ] Check in the game: groundskeepers mow only the fairway, and everybody walks around bunkers (built, not checked yet)
-- [ ] Find out if the graphics crash from Dec 31 (redrawing the fairway mask) can happen again
-- [ ] Reshoot the trailer scenes with people, mowers and the cart, then a new tester build
+- [x] Groundskeepers mow only the fairway, and everybody walks around bunkers (checked Jan 1)
+- [x] Graphics crash from Dec 31: the same steps and 600 forced redraws did not bring it back
+- [x] Trailer reshot with people, mowers and the cart (Jan 1)
+- [x] Path to the 3rd tee joins the main path and stays above the ground
+- [x] Sunflowers all face the sunrise
+- [x] Rake held higher, so you see it in the bunker
+- [x] No more all-black golfers, and mowers no longer stop halfway
+- [x] Golf cart drives smoothly and its wheels turn; parked wheels stand on the barn floor
+- [x] Golfers at the driving range stand ready between shots
+- [x] Fishing: the fish hangs on the hook, goes up to the rod tip, then drops into your hands
+- [x] Koi look like they are under the water, with thin ripples
+- [x] People far away keep their own cap, hair and shoes
+- [ ] New tester build with all of the above, and measure its frame rate
+- [ ] Dark patch once seen on the wall of a hole 4 bunker, could not bring it back. Watch for it
 
 ## Before release
 

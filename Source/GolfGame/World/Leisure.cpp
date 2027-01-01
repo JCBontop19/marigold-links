@@ -1,6 +1,7 @@
 // Leisure.cpp
 
 #include "World/Leisure.h"
+#include "Systems/PeopleSystem.h"
 #include "Systems/DayCycleSubsystem.h"
 #include "Systems/ExtrasSystem.h"
 #include "Systems/GolfAudioSubsystem.h"
@@ -22,6 +23,9 @@
 
 namespace
 {
+	constexpr float reelSeconds = 1.6f;    // from the pull to the fish hanging at the tip of the rod
+	constexpr float landSeconds = 0.55f;   // from there into the hands
+
 	UStaticMesh* LoadLeisureProp(const TCHAR* name)
 	{
 		return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Models/Props/%s.%s"), name, name), nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -202,6 +206,10 @@ void AFishingDock::Interact_Implementation(APawn* interactor)
 		};
 		rod = add(camera, TEXT("SM_FishRod"));
 		prize = add(camera, TEXT("SM_Fish_0"));
+		hands = add(camera, TEXT("SM_Fish_0"));
+		hands->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Models/Mower/SM_Hands_Fish.SM_Hands_Fish"), nullptr, LOAD_NoWarn | LOAD_Quiet));
+		UPeopleSystem::PaintSleeves(hands);
+		hands->SetVisibility(false);
 		prize->SetVisibility(false);
 		bobber = add(dock, TEXT("SM_Bobber"));
 		bobber->SetAbsolute(true, true, true);
@@ -243,10 +251,21 @@ void AFishingDock::ShowParts(bool isShown)
 			part->SetVisibility(isShown);
 		}
 	}
-	if (prize)
+	for (UStaticMeshComponent* part : { prize.Get(), hands.Get() })
 	{
-		prize->SetVisibility(false);
+		if (part)
+		{
+			part->SetVisibility(false);
+		}
 	}
+}
+
+void AFishingDock::HangFish(const FVector& under, float clock)
+{
+	// Nose up, turning a little on the line.
+	const FRotator hang(90.0f, 0.0f, 0.0f);
+	const FQuat swing = FQuat(FVector::UpVector, FMath::DegreesToRadians(rod->GetComponentRotation().Yaw + 90.0f + 38.0f * FMath::Sin(clock * 3.1f))) * FQuat(FVector::ForwardVector, FMath::Sin(clock * 15.0f) * 0.13f);
+	prize->SetWorldLocationAndRotation(under - swing.RotateVector(FVector(0.0, 0.0, fishHalf + 6.0)), swing * hang.Quaternion());
 }
 
 void AFishingDock::Finish()
@@ -359,6 +378,20 @@ void AFishingDock::Tick(float deltaTime)
 		if (isPulled)
 		{
 			UGolfAudioSubsystem::Play(this, TEXT("reel"), 0.8f);
+			const UExtrasSystem::FCatch result = extras->Catch();
+			const FString name = UExtrasSystem::fish[result.kind].name;
+			words = result.kind == UExtrasSystem::goldenKoi
+				? FString::Printf(TEXT("The golden koi, %.1f inches! You let it go. Everybody will hear about this"), result.inches)
+				: FString::Printf(TEXT("%s, %.1f inches.  Sold for $%d%s"), *(name.Left(1).ToUpper() + name.Mid(1)), result.inches, result.cash, result.isRecord ? TEXT(".  Your biggest yet!") : TEXT(""));
+			isCheering = result.kind == UExtrasSystem::goldenKoi || result.isRecord;
+			if (UStaticMesh* mesh = LoadLeisureProp(*FString::Printf(TEXT("SM_Fish_%d"), result.kind)))
+			{
+				prize->SetStaticMesh(mesh);
+				const float half = FMath::Max(5.0f, static_cast<float>(mesh->GetBounds().BoxExtent.X));
+				const float scale = FMath::Clamp(result.inches * 2.54f / (half * 2.0f), 0.5f, 1.4f);
+				prize->SetRelativeScale3D(FVector(scale));
+				fishHalf = half * scale;
+			}
 			SetStep(EStep::Reel);
 		}
 		else if (stepTime > 1.5f)
@@ -370,47 +403,63 @@ void AFishingDock::Tick(float deltaTime)
 		}
 		break;
 	case EStep::Reel:
-	{
-		const float t = FMath::Min(1.0f, stepTime / 0.9f);
-		floatAt = FMath::Lerp(castTo, castFrom - FVector(0.0, 0.0, 60.0), t * t);
-		lift = 26.0f * FMath::Sin(PI * 0.5f * t) + 2.0f * FMath::Sin(clock * 27.0f);
-		if (t >= 1.0f)
+		// The rod bends back and the line comes up out of the water with the fish on it.
+		lift = 15.0f * FMath::SmoothStep(0.0f, 1.0f, stepTime / 1.3f) + 2.0f * FMath::Sin(clock * 27.0f) * (1.0f - FMath::Min(1.0f, stepTime / 1.3f));
+		if (stepTime >= reelSeconds)
 		{
-			const UExtrasSystem::FCatch result = extras->Catch();
-			const FString name = UExtrasSystem::fish[result.kind].name;
-			words = result.kind == UExtrasSystem::goldenKoi
-				? FString::Printf(TEXT("The golden koi, %.1f inches! You let it go. Everybody will hear about this"), result.inches)
-				: FString::Printf(TEXT("%s, %.1f inches.  Sold for $%d%s"), *(name.Left(1).ToUpper() + name.Mid(1)), result.inches, result.cash, result.isRecord ? TEXT(".  Your biggest yet!") : TEXT(""));
-			ShowParts(false);
-			if (UStaticMesh* mesh = LoadLeisureProp(*FString::Printf(TEXT("SM_Fish_%d"), result.kind)))
-			{
-				prize->SetStaticMesh(mesh);
-				const float scale = result.inches * 2.54f / FMath::Max(10.0f, static_cast<float>(mesh->GetBounds().BoxExtent.X * 2.0));
-				prize->SetRelativeScale3D(FVector(FMath::Clamp(scale, 0.5f, 1.4f)));
-				prize->SetVisibility(true);
-			}
-			UGolfAudioSubsystem::Play(this, TEXT("splash"), 0.6f);
-			UGolfAudioSubsystem::Play(this, result.kind == UExtrasSystem::goldenKoi || result.isRecord ? TEXT("goal_done") : TEXT("cash_gain"), 0.7f);
+			hungAt = prize->GetComponentTransform().GetRelativeTransform(rod->GetAttachParent()->GetComponentTransform());
+			UGolfAudioSubsystem::Play(this, TEXT("splash"), 0.4f);
+			UGolfAudioSubsystem::Play(this, isCheering ? TEXT("goal_done") : TEXT("cash_gain"), 0.7f);
 			SetStep(EStep::Show);
 		}
 		break;
-	}
 	case EStep::Show:
-		if (prize && prize->IsVisible())
-		{
-			const float up = FMath::SmoothStep(0.0f, 0.35f, stepTime);
-			prize->SetRelativeLocationAndRotation(FVector(78.0, 4.0, -46.0 + 34.0 * up), FRotator(FMath::Sin(clock * 9.0f) * 6.0f, 90.0f + FMath::Sin(clock * 1.6f) * 24.0f, 0.0f));
-		}
-		if (stepTime > 3.4f || (stepTime > 0.6f && isPulled))
+	{
+		if (stepTime > landSeconds + 3.0f || (stepTime > landSeconds + 0.4f && isPulled) || (!prize->IsVisible() && stepTime > 3.4f))
 		{
 			Finish();
+			return;
 		}
-		return;
+		if (!prize->IsVisible())
+		{
+			return;   // it got away
+		}
+		// Off the line and into both hands.
+		const float t = FMath::SmoothStep(0.0f, 1.0f, stepTime / landSeconds);
+		const FVector held(74.0, 2.0, -25.0 + 1.2 * FMath::Sin(clock * 2.1f));
+		const FQuat across = FRotator(FMath::Sin(clock * 8.0f) * 2.5f, 90.0f + FMath::Sin(clock * 1.4f) * 7.0f, -14.0f).Quaternion();
+		prize->SetRelativeLocationAndRotation(FMath::Lerp(hungAt.GetLocation(), held, t) + FVector(0.0, 0.0, 9.0 * FMath::Sin(PI * t)), FQuat::Slerp(hungAt.GetRotation(), across, t));
+		const float ready = FMath::SmoothStep(0.25f, 1.0f, stepTime / landSeconds);
+		hands->SetVisibility(hands->GetStaticMesh() != nullptr);
+		hands->SetRelativeLocationAndRotation(held + FVector(0.0, 0.0, -38.0 * (1.0 - ready)), FRotator::ZeroRotator);
+		lift = 15.0f * (1.0f - t);
+		if (t >= 1.0f && rod->IsVisible())
+		{
+			rod->SetVisibility(false);
+			bobber->SetVisibility(false);
+			line->SetVisibility(false);
+		}
+		break;
+	}
 	default:
 		return;
 	}
 
 	rod->SetRelativeLocationAndRotation(FVector(44.0, 21.0, -27.0), FRotator(17.0f + lift, -7.0f, 0.0f));
+	if (step == EStep::Reel || (step == EStep::Show && prize->IsVisible()))
+	{
+		// Up to just below the tip of the rod, never at the player.
+		const FVector tipNow = rod->GetComponentTransform().TransformPosition(FVector(210.0, 0.0, 10.0));
+		const float t = step == EStep::Show ? 1.0f : FMath::SmoothStep(0.0f, 1.0f, stepTime / (reelSeconds - 0.25f));
+		const FVector top = tipNow - FVector(0.0, 0.0, 34.0);
+		floatAt = FMath::Lerp(castTo, top, t);
+		floatAt.Z = FMath::Lerp(castTo.Z, top.Z, FMath::Pow(t, 1.25f));
+		if (step == EStep::Reel)
+		{
+			prize->SetVisibility(true);
+			HangFish(floatAt, clock);
+		}
+	}
 	bobber->SetWorldLocation(floatAt);
 	bobber->SetWorldRotation(FRotator(FMath::Sin(clock * 1.3f) * 7.0f, 0.0f, FMath::Sin(clock * 1.7f) * 7.0f));
 	// A thin line from the tip of the rod to the bobber.

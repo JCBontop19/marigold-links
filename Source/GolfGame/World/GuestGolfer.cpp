@@ -72,7 +72,7 @@ AGuestGolfer::AGuestGolfer()
 void AGuestGolfer::BeginPlay()
 {
 	Super::BeginPlay();
-	static const TCHAR* names[] = { TEXT("Swing"), TEXT("Putt"), TEXT("Walk"), TEXT("Idle"), TEXT("Hips"), TEXT("Cheer"), TEXT("Sad"), TEXT("Rake"), TEXT("Carry"), TEXT("Push"), TEXT("Sit"), TEXT("Drive") };
+	static const TCHAR* names[] = { TEXT("Swing"), TEXT("Putt"), TEXT("Walk"), TEXT("Idle"), TEXT("Hips"), TEXT("Cheer"), TEXT("Sad"), TEXT("Rake"), TEXT("Carry"), TEXT("Push"), TEXT("Sit"), TEXT("Drive"), TEXT("Ready") };
 	static_assert(UE_ARRAY_COUNT(names) == static_cast<int32>(EMove::Count));
 	for (const TCHAR* name : names)
 	{
@@ -94,7 +94,7 @@ void AGuestGolfer::Play(EMove move, float fadeSeconds)
 		return;
 	}
 	const bool isOnce = move == EMove::Swing || move == EMove::Putt || move == EMove::Cheer || move == EMove::Sad;
-	const bool isAnywhere = move == EMove::Idle || move == EMove::Hips || move == EMove::Rake;   // a group does not breathe in step
+	const bool isAnywhere = move == EMove::Idle || move == EMove::Hips || move == EMove::Rake || move == EMove::Ready;   // a group does not breathe in step
 	const UAnimSequence* sequence = moves[index];
 	anim->Play(moves[index], !isOnce, fadeSeconds, isAnywhere && sequence ? FMath::FRand() * sequence->GetPlayLength() : 0.0f);
 }
@@ -103,7 +103,11 @@ void AGuestGolfer::Stand()
 {
 	const UPersonAnim* anim = GetAnim();
 	const UAnimSequence* playing = anim ? anim->GetPlaying() : nullptr;
-	if (moves.Num() > 0 && playing != moves[static_cast<int32>(EMove::Idle)] && playing != moves[static_cast<int32>(EMove::Hips)])
+	if (heldItem == TEXT("Iron") || heldItem == TEXT("Putter"))
+	{
+		Play(EMove::Ready, 0.5f);   // the club stands on the ground beside them
+	}
+	else if (moves.Num() > 0 && playing != moves[static_cast<int32>(EMove::Idle)] && playing != moves[static_cast<int32>(EMove::Hips)])
 	{
 		Play(FMath::FRand() < 0.65f ? EMove::Idle : EMove::Hips, 0.45f);
 	}
@@ -790,7 +794,7 @@ void AGuestGolfer::TickWork(float deltaTime)
 	const bool isWorking = workTime > 0.0f;
 	if (isWorking)
 	{
-		workTime -= isPushing ? deltaTime * 4.0f : deltaTime;   // hardly stands still with a mower
+		workTime -= deltaTime;
 	}
 	else
 	{
@@ -800,9 +804,9 @@ void AGuestGolfer::TickWork(float deltaTime)
 		{
 			walkDirection = distance <= workFrom ? 1.0f : -1.0f;
 			distance = FMath::Clamp(distance, workFrom, workTo);
-			workTime = 4.0f;
+			workTime = isPushing ? 0.0f : 4.0f;
 		}
-		else if (FMath::FloorToInt(before / 900.0f) != FMath::FloorToInt(distance / 900.0f))
+		else if (!isPushing && FMath::FloorToInt(before / 900.0f) != FMath::FloorToInt(distance / 900.0f))
 		{
 			workTime = FMath::FRandRange(3.0f, 7.0f);
 		}

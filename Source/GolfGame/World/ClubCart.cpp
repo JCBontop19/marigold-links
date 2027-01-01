@@ -185,6 +185,23 @@ bool AClubCart::IsFarFromPlayer(double distanceCm) const
 	return !player || FVector::DistSquared2D(player->GetActorLocation(), GetActorLocation()) > FMath::Square(distanceCm);
 }
 
+bool AClubCart::IsOnScreen() const
+{
+	const APlayerController* controller = GetWorld()->GetFirstPlayerController();
+	FVector eye = FVector::ZeroVector;
+	FRotator gaze;
+	if (controller)
+	{
+		controller->GetPlayerViewPoint(eye, gaze);   // the camera, which is not always where the player stands
+	}
+	if (!controller || FVector::DistSquared2D(eye, GetActorLocation()) > FMath::Square(25000.0))
+	{
+		return false;
+	}
+	return FVector::DistSquared2D(eye, GetActorLocation()) < FMath::Square(3000.0)
+		|| FVector::DotProduct(gaze.Vector().GetSafeNormal2D(), (GetActorLocation() - eye).GetSafeNormal2D()) > 0.45;
+}
+
 bool AClubCart::StartSnackRound(const TArray<FVector2D>& loop, const TArray<FVector2D>& stopsNear, UClass* personClass, const FString& staffName)
 {
 	if (!StartLoop(EGolfMachine::SnackCart, loop, personClass, staffName))
@@ -319,6 +336,13 @@ void AClubCart::Settle(float deltaTime)
 void AClubCart::Tick(float deltaTime)
 {
 	Super::Tick(deltaTime);
+	if (isWaiting && checksLeft > 0)
+	{
+		--checksLeft;
+		hasSettled = false;
+		groundTimer = 0.0f;
+		Settle(0.0f);
+	}
 	if (route.Num() < 3 || deltaTime <= 0.0f || isWaiting)
 	{
 		return;
@@ -386,7 +410,7 @@ void AClubCart::Tick(float deltaTime)
 		}
 	}
 	const bool isBetween = along < outUntil - 3000.0f || (along > homeFrom + 1500.0f && along < total - 3500.0f);
-	if (isBetween && wanted > 0.0f && IsFarFromPlayer(9000.0))
+	if (isBetween && wanted > 0.0f && IsFarFromPlayer(9000.0) && !IsOnScreen())
 	{
 		// Nobody can see it on the way there, so it does not have to take minutes. Never past the player.
 		const APawn* player = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;

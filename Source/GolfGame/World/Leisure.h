@@ -96,4 +96,13 @@ private:
 	bool isKeyHeld = false;
 	bool hasNibbled = false;
 	FString words;
+
+	// The fish hangs on the line under the bobber until it is in the player's hands.
+	void HangFish(const FVector& under, float clock);
+	float fishHalf = 20.0f;     // cm, half its length
+	bool isCheering = false;
+	FTransform hungAt;          // seen from the camera, when the line came all the way up
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> hands;
 };

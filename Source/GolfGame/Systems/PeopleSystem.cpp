@@ -12,6 +12,8 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Rendering/SkeletalMeshLODRenderData.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 
 namespace
 {
@@ -209,6 +211,17 @@ FPersonLook UPeopleSystem::MakeGolfer(int32 number)
 	} while (look.pants == look.shirt);
 	look.cap = random.FRand() < 0.4f ? look.shirt : random.FRand() < 0.5f ? look.trim : pick({ 0, 0, 5, 12, 1 });
 	look.shoes = pick({ 0, 0, 0, 1, 2, 3 });
+
+	// Nobody in dark clothes from head to toe: from a distance that is only a silhouette.
+	const auto isDarkCloth = [](int32 cloth) { return GetClothColor(cloth).GetLuminance() < 0.10f; };
+	if (isDarkCloth(look.shirt) && isDarkCloth(look.pants))
+	{
+		look.pants = number % 3 == 0 ? 0 : 9;
+	}
+	if (isDarkCloth(look.shirt) && isDarkCloth(look.cap))
+	{
+		look.cap = look.trim != look.shirt && !isDarkCloth(look.trim) ? look.trim : 0;
+	}
 	return look;
 }
 
@@ -283,9 +296,25 @@ void UPeopleSystem::SetUpMesh(USkeletalMeshComponent& mesh)
 void UPeopleSystem::ShowPart(USkeletalMeshComponent& mesh, FName slot, bool isShown)
 {
 	const int32 index = mesh.GetMaterialIndex(slot);
-	for (int32 lod = 0; index != INDEX_NONE && lod < mesh.GetNumLODs(); ++lod)
+	const USkeletalMesh* model = mesh.GetSkeletalMeshAsset();
+	const FSkeletalMeshRenderData* data = model ? model->GetResourceForRendering() : nullptr;
+	if (index == INDEX_NONE || !data)
 	{
-		mesh.ShowMaterialSection(index, index, isShown, lod);
+		return;
+	}
+	// The simpler models for far away have their parts in another order, so look each one up.
+	for (int32 lod = 0; lod < data->LODRenderData.Num(); ++lod)
+	{
+		const TArray<FSkelMeshRenderSection>& sections = data->LODRenderData[lod].RenderSections;
+		const FSkeletalMeshLODInfo* info = model->GetLODInfo(lod);
+		for (int32 section = 0; section < sections.Num(); ++section)
+		{
+			const int32 mapped = info && info->LODMaterialMap.IsValidIndex(section) ? info->LODMaterialMap[section] : INDEX_NONE;
+			if ((mapped != INDEX_NONE ? mapped : static_cast<int32>(sections[section].MaterialIndex)) == index)
+			{
+				mesh.ShowMaterialSection(index, section, isShown, lod);
+			}
+		}
 	}
 }
 

@@ -78,7 +78,7 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type reason) override;
 
 private:
-	enum class EMove : uint8 { Swing, Putt, Walk, Idle, Hips, Cheer, Sad, Rake, Carry, Push, Sit, Drive, Count };
+	enum class EMove : uint8 { Swing, Putt, Walk, Idle, Hips, Cheer, Sad, Rake, Carry, Push, Sit, Drive, Ready, Count };
 	enum class ERide : uint8 { None, Seated, ToBall, Playing, ToCart };
 
 	void Play(EMove move, float fadeSeconds = 0.3f);

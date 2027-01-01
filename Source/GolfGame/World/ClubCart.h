@@ -50,6 +50,7 @@ public:
 private:
 	bool StartLoop(EGolfMachine inMachine, const TArray<FVector2D>& loop, UClass* personClass, const FString& staffName);
 	bool IsFarFromPlayer(double distanceCm) const;
+	bool IsOnScreen() const;
 	void SetRoute(const TArray<FVector2D>& points);
 	FVector2D PointAt(float along) const;
 	bool IsBlocked() const;
@@ -85,6 +86,7 @@ private:
 	float outUntil = 0.0f;
 	float homeFrom = 1.0e9f;
 	bool isWaiting = false;
+	int32 checksLeft = 30;      // while it waits: the floor of the cart barn can come later than the cart
 
 	float height = 0.0f;
 	float pitch = 0.0f;

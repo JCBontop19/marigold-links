@@ -59,7 +59,7 @@ void AKoiPond::BeginPlay()
 		one.angle = random.FRandRange(0.0f, 2.0f * PI);
 		one.speed = random.FRandRange(0.05f, 0.11f) * (i % 3 == 0 ? -1.0f : 1.0f);
 		one.width = random.FRandRange(0.35f, 0.95f);
-		one.depth = random.FRandRange(17.0f, 34.0f);
+		one.depth = random.FRandRange(24.0f, 42.0f);
 		one.ripple = random.FRandRange(-3.0f, 0.5f);
 		fish.Add(one);
 		UStaticMeshComponent* mesh = add(kinds[i % 3], FVector::ZeroVector, 0.0f, random.FRandRange(1.1f, 1.7f));
