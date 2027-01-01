@@ -287,9 +287,21 @@ Made in Unreal with cameras on tracks, about 90 seconds.
 - [x] Tester build of Jan 1: 100 frames per second at 1080p on the laptop, 99% of frames under 12 ms
 - [x] Your own character does the jobs (mow, drive, rake, net, weeds, fish), in the clothes you picked, with the camera behind you. V or Settings: at work, always, never
 - [x] Trailer: mowing, raking and fishing filmed again with your own character
-- [ ] New tester build with your own character in it
+- [x] New tester build with your own character in it (packaged Jan 1, not played yet)
 - [x] Path at the 3rd tee ends in a small loop around a flower bed
 - [ ] Dark patch once seen on the wall of a hole 4 bunker, could not bring it back. Watch for it
+
+## Next session: Jacob's notes on the people (Jan 1)
+
+- [ ] Hands really on the mower handle, for the player and the grounds crew. Lock them to the handle, also on slopes
+- [ ] Feet on the ground, for the player and the grounds crew (they float now)
+- [ ] Nobody stands in the sand: rake from the edge of the bunker, and keep the player out of it
+- [ ] The rake handle goes into his stomach: hold it beside the body
+- [ ] Golf cart: hands on the wheel, and the wheel and hands turn when the cart turns
+- [ ] Fishing pole bends with a fish on the line
+- [ ] Driving range: golfers pick up a new ball and set it on the mat or tee before each swing
+- [ ] Jacob films himself doing the motions, and the animations are made from his videos
+- [ ] Check all of this from up close, then film the mowing, raking, crew and cart scenes of the trailer again
 
 ## Before release
 
