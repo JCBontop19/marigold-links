@@ -28,6 +28,9 @@ AActor* UInteractionComponent::FindInteractableInView(APawn* pawn) const
 	FRotator viewRotation;
 	controller->GetPlayerViewPoint(viewLocation, viewRotation);
 
+	// With the camera behind them, reach is still measured from the player.
+	const FVector eyes = pawn->GetPawnViewLocation();
+	viewLocation += viewRotation.Vector() * FMath::Max(0.0, FVector::DotProduct(eyes - viewLocation, viewRotation.Vector()));
 	const FVector traceEnd = viewLocation + viewRotation.Vector() * interactRange;
 
 	FCollisionQueryParams params(SCENE_QUERY_STAT(GolfInteract), false, pawn);

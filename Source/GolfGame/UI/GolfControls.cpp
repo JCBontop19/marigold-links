@@ -468,6 +468,7 @@ const TArray<FGolfControl>& UGolfControls::GetAll()
 		{ TEXT("Turn, or call the mower"), EKeys::R, EKeys::Gamepad_LeftShoulder, true },
 		{ TEXT("Sell what you hold"), EKeys::X, EKeys::Gamepad_DPad_Down, true },
 		{ TEXT("Sell snacks"), EKeys::F, EKeys::Gamepad_FaceButton_Top, true },
+		{ TEXT("See yourself"), EKeys::V, EKeys::Gamepad_RightThumbstick, true },
 		{ TEXT("Course map"), EKeys::M, EKeys::Gamepad_Special_Left, true },
 		{ TEXT("Garden catalogue"), EKeys::B, EKeys::Gamepad_DPad_Left, true },
 		{ TEXT("Photo mode, or change color"), EKeys::C, EKeys::Gamepad_DPad_Up, true },

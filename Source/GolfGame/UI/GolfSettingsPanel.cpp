@@ -86,11 +86,14 @@ TSharedRef<SWidget> UGolfSettingsPanel::RebuildWidget()
 		UButton* motionSwitch = GolfUI::Button(WidgetTree, FText::GetEmpty(), TEXT("Cream"), 16);
 		motionSwitch->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandleCameraMotion);
 		motionLabel = Cast<UTextBlock>(motionSwitch->GetChildAt(0));
+		UButton* viewSwitch = GolfUI::Button(WidgetTree, FText::GetEmpty(), TEXT("Cream"), 16);
+		viewSwitch->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandlePlayerView);
+		viewLabel = Cast<UTextBlock>(viewSwitch->GetChildAt(0));
 		UHorizontalBox* moreSwitches = WidgetTree->ConstructWidget<UHorizontalBox>();
 		column->AddChildToVerticalBox(moreSwitches)->SetPadding(FMargin(0.0f, 6.0f, 0.0f, 0.0f));
 		UButton* controls = GolfUI::Button(WidgetTree, NSLOCTEXT("Settings", "Controls", "Controls"), TEXT("Cream"), 16);
 		controls->OnClicked.AddDynamic(this, &UGolfSettingsPanel::HandleControls);
-		for (UButton* each : { quality, window, controls, ball, units, motionSwitch })
+		for (UButton* each : { quality, window, controls, ball, units, motionSwitch, viewSwitch })
 		{
 			UHorizontalBoxSlot* eachSlot = (each == quality || each == window || each == controls ? switches : moreSwitches)->AddChildToHorizontalBox(each);
 			eachSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -218,6 +221,10 @@ void UGolfSettingsPanel::Refresh()
 	{
 		motionLabel->SetText(prefs.cameraMotion ? NSLOCTEXT("Settings", "MotionOn", "Camera sway: on") : NSLOCTEXT("Settings", "MotionOff", "Camera sway: off"));
 	}
+	if (viewLabel)
+	{
+		viewLabel->SetText(prefs.playerView == 0 ? NSLOCTEXT("Settings", "ViewJobs", "See yourself: at work") : prefs.playerView == 1 ? NSLOCTEXT("Settings", "ViewAlways", "See yourself: always") : NSLOCTEXT("Settings", "ViewNever", "See yourself: never"));
+	}
 	if (const UGameUserSettings* video = qualityLabel && windowLabel ? UGameUserSettings::GetGameUserSettings() : nullptr)
 	{
 		static const TCHAR* levels[] = { TEXT("low"), TEXT("medium"), TEXT("high"), TEXT("very high") };
@@ -274,6 +281,14 @@ void UGolfSettingsPanel::HandleCameraMotion()
 {
 	FGolfPrefs& prefs = FGolfPrefs::Get();
 	prefs.cameraMotion = !prefs.cameraMotion;
+	prefs.Changed();
+	Refresh();
+}
+
+void UGolfSettingsPanel::HandlePlayerView()
+{
+	FGolfPrefs& prefs = FGolfPrefs::Get();
+	prefs.playerView = (prefs.playerView + 1) % 3;
 	prefs.Changed();
 	Refresh();
 }

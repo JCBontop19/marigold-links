@@ -3,6 +3,7 @@
 #include "World/MowerModelComponent.h"
 #include "Systems/PeopleSystem.h"
 #include "World/ClubhouseDecorSubsystem.h"
+#include "World/PlayerBody.h"
 #include "World/RideSubsystem.h"
 #include "Systems/DayCycleSubsystem.h"
 #include "Systems/GardenSystem.h"
@@ -155,12 +156,18 @@ void UMowerModelComponent::TickComponent(float deltaTime, ELevelTick tickType, F
 		const float minutes = dayCycle ? dayCycle->GetCurrentTimeMinutes() : 720.0f;
 		lamp->SetIntensity(minutes < 6.5f * 60.0f || minutes > 19.0f * 60.0f ? 350.0f : 0.0f);
 	}
+	const UPlayerBodySubsystem* body = world->GetSubsystem<UPlayerBodySubsystem>();
+	const bool hasLooseHands = !(body && body->IsOut());   // the character has hands of their own
 	for (FMachinePart& part : parts)
 	{
 		UStaticMeshComponent* mesh = part.mesh.Get();
 		if (!mesh)
 		{
 			continue;
+		}
+		if (part.kind == EMachinePart::Hands || part.kind == EMachinePart::SteerHands)
+		{
+			mesh->SetVisibility(hasLooseHands);
 		}
 		switch (part.kind)
 		{

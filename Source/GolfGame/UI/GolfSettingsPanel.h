@@ -45,6 +45,9 @@ private:
 	void HandleCameraMotion();
 
 	UFUNCTION()
+	void HandlePlayerView();
+
+	UFUNCTION()
 	void HandleQuality();
 
 	UFUNCTION()
@@ -76,6 +79,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> motionLabel;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> viewLabel;
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> qualityLabel;

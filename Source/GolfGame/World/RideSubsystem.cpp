@@ -2,6 +2,7 @@
 
 #include "World/RideSubsystem.h"
 #include "Systems/PeopleSystem.h"
+#include "World/PlayerBody.h"
 #include "World/RangeSubsystem.h"
 #include "World/ClubhouseDecorSubsystem.h"
 #include "UI/StaffBoardPanel.h"
@@ -781,6 +782,10 @@ void URideSubsystem::ShowTool(const UObject* worldContext, const TCHAR* tool)
 {
 	const UWorld* world = worldContext ? worldContext->GetWorld() : nullptr;
 	URideSubsystem* ride = world ? world->GetSubsystem<URideSubsystem>() : nullptr;
+	if (UPlayerBodySubsystem* body = UPlayerBodySubsystem::Get(worldContext); body && body->DoJob(FName(tool)))
+	{
+		return;   // their own character does it
+	}
 	ACharacter* driver = ride ? ride->GetDriver() : nullptr;
 	UCameraComponent* camera = driver ? driver->FindComponentByClass<UCameraComponent>() : nullptr;
 	const FString meshName = FString::Printf(TEXT("SM_Tool_%s"), tool);

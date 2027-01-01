@@ -82,6 +82,7 @@ void UPersonAnim::Advance(float deltaTime, float rate)
 	}
 	const float length = now->GetPlayLength();
 	nowTime += deltaTime * rate;
+	nowTime = nowTime < 0.0f && isLoopingNow ? nowTime + length : nowTime;   // walking backwards
 	nowTime = isLoopingNow ? FMath::Fmod(nowTime, length) : FMath::Min(nowTime, length);
 	fade = FMath::Min(1.0f, fade + deltaTime / fadeLength);
 }

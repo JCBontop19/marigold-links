@@ -8,6 +8,7 @@
 #include "Systems/HazardSystem.h"
 #include "UI/GolfUIManager.h"
 #include "UI/LetterPanel.h"
+#include "World/PlayerBody.h"
 #include "World/RideSubsystem.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
@@ -335,6 +336,14 @@ void AFishingDock::Tick(float deltaTime)
 	isKeyHeld = isKeyHeld && controller->IsInputKeyDown(EKeys::E);
 	const bool isPulled = !isKeyHeld && controller->WasInputKeyJustPressed(EKeys::E);
 	const float clock = GetWorld()->GetTimeSeconds();
+	// Their own character holds the rod, unless they play through their own eyes.
+	UPlayerBodySubsystem* body = UPlayerBodySubsystem::Get(this);
+	const float faceYaw = static_cast<float>((castTo - player->GetActorLocation()).Rotation().Yaw);
+	if (body)
+	{
+		step == EStep::Show && prize->IsVisible() ? body->ShowCatch(faceYaw) : body->Fish(rodLift, faceYaw);
+	}
+	const bool isInBody = body && body->IsOut();
 	FVector floatAt = castTo + FVector(0.0, 0.0, FMath::Sin(clock * 1.9f) * 1.4f);
 	float lift = 0.0f;   // of the rod, in degrees
 
@@ -407,7 +416,7 @@ void AFishingDock::Tick(float deltaTime)
 		lift = 15.0f * FMath::SmoothStep(0.0f, 1.0f, stepTime / 1.3f) + 2.0f * FMath::Sin(clock * 27.0f) * (1.0f - FMath::Min(1.0f, stepTime / 1.3f));
 		if (stepTime >= reelSeconds)
 		{
-			hungAt = prize->GetComponentTransform().GetRelativeTransform(rod->GetAttachParent()->GetComponentTransform());
+			hungAt = isInBody ? prize->GetComponentTransform() : prize->GetComponentTransform().GetRelativeTransform(rod->GetAttachParent()->GetComponentTransform());
 			UGolfAudioSubsystem::Play(this, TEXT("splash"), 0.4f);
 			UGolfAudioSubsystem::Play(this, isCheering ? TEXT("goal_done") : TEXT("cash_gain"), 0.7f);
 			SetStep(EStep::Show);
@@ -428,6 +437,21 @@ void AFishingDock::Tick(float deltaTime)
 		const float t = FMath::SmoothStep(0.0f, 1.0f, stepTime / landSeconds);
 		const FVector held(74.0, 2.0, -25.0 + 1.2 * FMath::Sin(clock * 2.1f));
 		const FQuat across = FRotator(FMath::Sin(clock * 8.0f) * 2.5f, 90.0f + FMath::Sin(clock * 1.4f) * 7.0f, -14.0f).Quaternion();
+		if (isInBody)
+		{
+			// Down off the line, into their two open hands.
+			const FTransform palms = body->GetPalms();
+			const FQuat flat = palms.GetRotation() * FRotator(FMath::Sin(clock * 8.0f) * 2.5f, 90.0f, 0.0f).Quaternion();
+			prize->SetWorldLocationAndRotation(FMath::Lerp(hungAt.GetLocation(), palms.GetLocation(), t), FQuat::Slerp(hungAt.GetRotation(), flat, t));
+			lift = 15.0f * (1.0f - t);
+			if (t >= 0.5f && rod->IsVisible())
+			{
+				rod->SetVisibility(false);
+				bobber->SetVisibility(false);
+				line->SetVisibility(false);
+			}
+			break;
+		}
 		prize->SetRelativeLocationAndRotation(FMath::Lerp(hungAt.GetLocation(), held, t) + FVector(0.0, 0.0, 9.0 * FMath::Sin(PI * t)), FQuat::Slerp(hungAt.GetRotation(), across, t));
 		const float ready = FMath::SmoothStep(0.25f, 1.0f, stepTime / landSeconds);
 		hands->SetVisibility(hands->GetStaticMesh() != nullptr);
@@ -445,7 +469,15 @@ void AFishingDock::Tick(float deltaTime)
 		return;
 	}
 
-	rod->SetRelativeLocationAndRotation(FVector(44.0, 21.0, -27.0), FRotator(17.0f + lift, -7.0f, 0.0f));
+	rodLift = lift;
+	if (isInBody)
+	{
+		rod->SetWorldTransform(body->GetHeld());
+	}
+	else
+	{
+		rod->SetRelativeLocationAndRotation(FVector(44.0, 21.0, -27.0), FRotator(17.0f + lift, -7.0f, 0.0f));
+	}
 	if (step == EStep::Reel || (step == EStep::Show && prize->IsVisible()))
 	{
 		// Up to just below the tip of the rod, never at the player.

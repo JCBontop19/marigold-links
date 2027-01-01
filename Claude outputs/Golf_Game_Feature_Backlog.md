@@ -284,7 +284,11 @@ Made in Unreal with cameras on tracks, about 90 seconds.
 - [x] Fishing: the fish hangs on the hook, goes up to the rod tip, then drops into your hands
 - [x] Koi look like they are under the water, with thin ripples
 - [x] People far away keep their own cap, hair and shoes
-- [ ] New tester build with all of the above, and measure its frame rate
+- [x] Tester build of Jan 1: 100 frames per second at 1080p on the laptop, 99% of frames under 12 ms
+- [x] Your own character does the jobs (mow, drive, rake, net, weeds, fish), in the clothes you picked, with the camera behind you. V or Settings: at work, always, never
+- [x] Trailer: mowing, raking and fishing filmed again with your own character
+- [ ] New tester build with your own character in it
+- [x] Path at the 3rd tee ends in a small loop around a flower bed
 - [ ] Dark patch once seen on the wall of a hole 4 bunker, could not bring it back. Watch for it
 
 ## Before release

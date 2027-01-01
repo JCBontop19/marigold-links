@@ -18,6 +18,7 @@ struct FGolfPrefs
 	float mouseSensitivity = 1.0f;    // 1 = the speed the game shipped with
 	bool useMeters = false;           // distances on signs and maps: yards, or meters when this is on
 	bool cameraMotion = true;         // the view moves a little with steps, turns and bumps
+	int32 playerView = 0;             // your own character: 0 during jobs, 1 always, 2 never
 	FSimpleMulticastDelegate onUnitsChanged;
 	int32 revision = 0;               // goes up on every change, so others can notice
 
@@ -38,6 +39,7 @@ struct FGolfPrefs
 			GConfig->GetFloat(section, TEXT("MouseSensitivity"), prefs.mouseSensitivity, GGameUserSettingsIni);
 			GConfig->GetBool(section, TEXT("Meters"), prefs.useMeters, GGameUserSettingsIni);
 			GConfig->GetBool(section, TEXT("CameraMotion"), prefs.cameraMotion, GGameUserSettingsIni);
+			GConfig->GetInt(section, TEXT("PlayerView"), prefs.playerView, GGameUserSettingsIni);
 			prefs.Tidy();
 		}
 		return prefs;
@@ -63,6 +65,7 @@ struct FGolfPrefs
 			GConfig->SetFloat(section, TEXT("MouseSensitivity"), mouseSensitivity, GGameUserSettingsIni);
 			GConfig->SetBool(section, TEXT("Meters"), useMeters, GGameUserSettingsIni);
 			GConfig->SetBool(section, TEXT("CameraMotion"), cameraMotion, GGameUserSettingsIni);
+			GConfig->SetInt(section, TEXT("PlayerView"), playerView, GGameUserSettingsIni);
 			GConfig->Flush(false, GGameUserSettingsIni);
 		}
 	}
@@ -73,6 +76,7 @@ private:
 	void Tidy()
 	{
 		hudStyle = FMath::Clamp(hudStyle, 0, 2);
+		playerView = FMath::Clamp(playerView, 0, 2);
 		masterVolume = FMath::Clamp(masterVolume, 0.0f, 1.0f);
 		effectsVolume = FMath::Clamp(effectsVolume, 0.0f, 1.0f);
 		natureVolume = FMath::Clamp(natureVolume, 0.0f, 1.0f);

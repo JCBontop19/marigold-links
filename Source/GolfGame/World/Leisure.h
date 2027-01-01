@@ -101,6 +101,7 @@ private:
 	void HangFish(const FVector& under, float clock);
 	float fishHalf = 20.0f;     // cm, half its length
 	bool isCheering = false;
+	float rodLift = 0.0f;       // in degrees
 	FTransform hungAt;          // seen from the camera, when the line came all the way up
 
 	UPROPERTY()
